@@ -561,7 +561,7 @@ window.SUB_SHOP_READY = true;
       from = mu.from || ''; to = mu.to || '';
       desc = '2품목 이상 동시 신규 구독 시 약정 기간별 월 구독료 추가 할인 <b>' + esc(multiRatesText(mu)) + '</b>' + (mu.exclude && mu.exclude.length ? ' <small>(' + esc(mu.exclude.join('·')) + ' 제외 · 상담 때 별도 안내)</small>' : '') +
         /* 2026-11-30: 12월 본사 품목별 정책(냉김정·조리기기 엑셀)의 동시 구독 행사 — 12월 정책 기간일 때만 */
-        (mu.from >= '2026-12-01' && mu.from <= '2026-12-31' ? '<br><small>12월 함께 구독하기 좋은 제품 — 냉장고 + 김치냉장고 구독 패키지 · 1도어 냉장·냉동·김치 동시 구독 최대 20만 포인트 · 식기세척기·인덕션 추천 모델 6개월 구독료 지원</small>' : '');
+        (mu.from >= '2026-12-01' && mu.from <= '2026-12-31' ? '<br><small>12월 함께 구독하기 좋은 제품 — 냉장고 + 김치냉장고 구독 패키지 · 1도어 냉장·냉동·김치 동시 구독 최대 20만 포인트</small><br><small>12월 1일부터 구독 선납금 카드사별 무이자할부 (12개월 이상 장기 무이자 미적용)</small>' : '');
     } else {
       ps.forEach(function (p) {
         if (p.months !== +EV.k) return;
