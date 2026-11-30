@@ -1074,7 +1074,7 @@ window.SUB_SHOP_READY = true;
     if (CFG.page === 'cat' && p) crumbs.push({ name: p.name + ' 구독', url: catHref(p.key) });
     if (CFG.page === 'card') crumbs.push({ name: '제휴카드 혜택', url: LINK.card });
     if (CFG.page === 'guide') crumbs.push({ name: '구독 안내', url: LINK.guide });
-    if (CFG.page === 'event') crumbs.push({ name: '구독료 지원 이벤트', url: LINK.event });
+    if (CFG.page === 'event') crumbs.push({ name: '구독 이벤트', url: LINK.event });
     ld({ '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: crumbs.map(function (c, i) {
       return { '@type': 'ListItem', position: i + 1, name: c.name, item: abs(c.url) };
     }) });
