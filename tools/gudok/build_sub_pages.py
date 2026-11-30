@@ -238,14 +238,14 @@ def home_body():
     <!-- 이달의 혜택 — 시흥몰 맨 위 혜택 띠와 같은 내용 (기간 지난 카드는 data-until 로 sub_shop.js 가 지운다) -->
     <section class="ss-sec ss-month ss-x-gray" id="benefit">
         <p class="ss-kicker">BENEFITS</p>
-        <h2>이달의 구독 혜택 <small>2026.11.01 ~ 11.30</small></h2>
+        <h2>이달의 구독 혜택 <small>2026.12.01 ~ 12.31</small></h2>
         <p class="ss-sub">상담완료 시 네이버 페이 1만원 · 매장 방문 구매 완료 시 와인을 드립니다.</p>
         <ul class="ss-month-list ss-benefits">
-            <li data-until="2026-11-30"><span class="ss-bf-ic" aria-hidden="true">🎉</span><b>구독 페스티벌<br>최대 20%% 할인</b><p>삼성 AI 구독 11월 행사 · 품목별 할인과 구독료 지원</p>
-                <span><a href="https://www.samsungsh.co.kr/main/html.php?htmid=service/subscribe_festival.html" data-cta="month_festival">자세히 보기</a><a class="is-main" href="https://www.samsungsh.co.kr/main/html.php?htmid=service/SamSungSubscription.html" data-cta="month_festival_consult">상담 신청</a></span></li>
-            <li><span class="ss-bf-ic" aria-hidden="true">💍</span><b>혼수 · 입주 · 이사<br>최대 1645만원 혜택</b><p>여러 대를 한 번에 — 상시 진행</p>
+            <li data-until="2026-12-31"><span class="ss-bf-ic" aria-hidden="true">🎄</span><b>송년 기획전<br>구독 상담 최대 혜택 제공</b><p>삼성 AI 구독 12월 행사 · 혼수·입주·이사 사전예약 3배 혜택 · 12월 31일(목) 마감</p>
+                <span><a href="https://www.samsungsh.co.kr/board/view.php?bdId=blog&amp;sno=213&amp;utm_source=samsungsh&amp;utm_medium=banner&amp;utm_campaign=2612_yearend&amp;utm_content=gudok_month" data-cta="month_yearend">자세히 보기</a><a class="is-main" href="https://www.samsungsh.co.kr/main/html.php?htmid=service/SamSungSubscription.html" data-cta="month_yearend_consult">상담 신청</a></span></li>
+            <li><span class="ss-bf-ic" aria-hidden="true">💍</span><b>혼수 · 입주 · 이사<br>최대 1605만원 혜택</b><p>여러 대를 한 번에 — 상시 진행</p>
                 <span><a href="https://www.samsungsh.co.kr/board/view.php?&amp;bdId=blog&amp;sno=83" data-cta="month_wedding">자세히 보기</a><a class="is-main" href="https://www.samsungsh.co.kr/main/html.php?htmid=service/SamSungSubscription.html?evt=wedding" data-cta="month_wedding_consult">상담 신청</a></span></li>
-            <li data-until="2026-11-30" id="b2b"><span class="ss-bf-ic" aria-hidden="true">🏢</span><b>사업자 전용<br>B2B 구독 페스티벌</b><p>기본 20%% 할인 + 최대 30%% 할인 · 삼성전자 B2B AI 구독 파트너</p>
+            <li data-until="2026-12-31" id="b2b"><span class="ss-bf-ic" aria-hidden="true">🏢</span><b>사업자 전용<br>B2B 구독 페스티벌</b><p>기본 20%% 할인 + 최대 30%% 할인 · 삼성전자 B2B AI 구독 파트너</p>
                 <span><a href="https://www.samsungsh.co.kr/board/view.php?&amp;bdId=blog&amp;sno=121" data-cta="month_b2b">자세히 보기</a><a class="is-main" href="https://www.samsungsh.co.kr/main/html.php?htmid=service/SamSungSubscription.html?evt=b2b" data-cta="month_b2b_consult">사업자 견적 문의</a></span></li>
             <li><span class="ss-bf-ic" aria-hidden="true">📱</span><b>갤럭시 탭 · 북<br>구독</b><p>갤럭시 자급제·탭·북도 월 구독으로</p>
                 <span><a href="https://www.samsungsh.co.kr/board/view.php?page=1&amp;bdId=blog&amp;sno=132" data-cta="month_galaxy">자세히 보기</a><a class="is-main" href="/main/html.php?htmid=subscribe/sub_c_galaxy.html" data-cta="month_galaxy_list">구독 가격 보기</a></span></li>
