@@ -300,9 +300,11 @@ window.SUB_SHOP_READY = true;
     return v > 0 ? v : 0;
   }
   var TODAY = (function () { var d = new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); })();
+  /* 2026-11-30 사용자 결정: 12월은 N개월 구독료 지원 미운영 — 이 날짜 전에 끝나는 행사는 카드·이벤트 화면에 표시하지 않는다(상품 화면 계산기는 행사 마지막 날까지 그대로) */
+  var PROMO_SHOW_FROM = '2026-12-01';
   function livePromos() {
     return ((POL && POL.promos) || []).filter(function (p) {
-      return p && p.months > 0 && !p.hidden && !(p.from && p.from > TODAY) && !(p.to && p.to < TODAY) && p.models && p.models.length;   // 품목 전체 행사는 상세에서 (카드에선 모델 지정 행사만)
+      return p && p.months > 0 && !p.hidden && !(p.from && p.from > TODAY) && !(p.to && (p.to < TODAY || p.to < PROMO_SHOW_FROM)) && p.models && p.models.length;   // 품목 전체 행사는 상세에서 (카드에선 모델 지정 행사만)
     });
   }
   // 이 모델의 구독료 지원 — 개월 수가 가장 많은 행사 { months, term: '6년'·'최장' … , p }
@@ -357,7 +359,7 @@ window.SUB_SHOP_READY = true;
      판촉 기간(라이온즈 11/13~24) 안이면 판촉 개월 값, 아니면 평소 값 · 색상이 여럿이면 가장 큰 값 */
   function supAmtOf(r) {
     var A = window.SUB_PROMO_AMT; if (!A || !A.m) return 0;
-    var on = function (w) { return w && !(w.from && w.from > TODAY) && !(w.to && w.to < TODAY); }, inWin = on(A.win), inBase = !A.base || on(A.base), v = 0;
+    var on = function (w) { return w && !(w.from && w.from > TODAY) && !(w.to && (w.to < TODAY || w.to < PROMO_SHOW_FROM)); }, inWin = on(A.win), inBase = !A.base || on(A.base), v = 0;
     (r.variants || [r]).forEach(function (x) { var a = A.m[x.model]; if (!a) return; var n = inWin && a[1] > 0 ? a[1] : inBase ? a[0] : 0; if (n > v) v = n; });
     return v;
   }
