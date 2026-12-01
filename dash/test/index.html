@@ -2520,6 +2520,10 @@ document.addEventListener('keydown',e=>{
 selLoad();buildControls();syncScopeBtns();drawFinds();
 { const m0=lastD.slice(0,7);   /* 시작 기간 = 이번 달(자료 마지막 날이 든 달 · 1일~마지막 날). 그 달 자료가 없으면 전체 (2026-10-16) */
   if(mB[m0]&&mB[m0].lo>=0){a=mB[m0].lo;b=lastA;preset='tm';}else{a=firstA;b=lastA;preset='all';} }
+/* v419 — 집계 기준(원장·DPS·수기입력)을 바꿔도 보던 기간 그대로: 바꾸기 직전에 날짜를 적어 두고(__dashKeep) 새로 열릴 때 한 번만 되살린다. 그냥 새로고침은 전처럼 이번 달 */
+window.__dashKeep=()=>{ try{ sessionStorage.setItem('dash_keep',JSON.stringify({f:DAYS[a],t:DAYS[b],p:preset})); }catch(e){} };
+try{ const k=JSON.parse(sessionStorage.getItem('dash_keep')||'null'); sessionStorage.removeItem('dash_keep');
+  if(k&&k.f&&k.t){ const lo=exactIdx(k.f), hi=exactIdx(k.t); if(lo>=0&&hi>=lo){ a=lo; b=hi; preset=k.p||'custom'; } } }catch(e){}
 render();
 }
 </script>
@@ -2542,7 +2546,7 @@ render();
     document.body.classList.add('embed');
     window.addEventListener('message', e=>{
       const d=e.data; if(!d || d.type!=='dash-payload' || !d.data || !d.data.days) return;
-      if(DATA) { location.reload(); return; }
+      if(DATA) { if(window.__dashKeep) window.__dashKeep(); location.reload(); return; }
       DATA=d.data; startDash();
       /* 다 그렸다고 부모(관리자 콘솔)에 알린다 — 진행 카드가 이걸 받고 닫힌다 (2026-10-03) */
       try{ requestAnimationFrame(()=>setTimeout(()=>{ try{ parent.postMessage({type:'dash-rendered'}, '*'); }catch(e){} }, 0)); }catch(e){}
@@ -2571,6 +2575,7 @@ render();
       bs.querySelector('#m-ledger').setAttribute('aria-pressed', mode==='ledger');
       const md=bs.querySelector('#m-dps'); if(md) md.setAttribute('aria-pressed', mode==='dps');
       bs.querySelectorAll('button').forEach(b=>b.onclick=()=>{ const want=b.id==='m-ledger'?'ledger':b.id==='m-dps'?'dps':'manual'; if(want===mode) return;
+        if(window.__dashKeep) window.__dashKeep();
         try{ sessionStorage.setItem('dash_basis', want); }catch(e){} const u=new URL(location.href); u.searchParams.set('mode', want); location.href=u.toString(); });
     }
     const sn=document.getElementById('srcnote');

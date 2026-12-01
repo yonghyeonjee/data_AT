@@ -1536,7 +1536,7 @@ button[role=radio][aria-checked=true]::before,button[role=radio].on::before{bord
 
       <!-- ═══ 대시보드 ═══ -->
       <div class="view hidden" id="v-dash">
-        <div class="filters" style="margin-bottom:12px;align-items:center;row-gap:8px">
+        <div class="filters" style="margin-bottom:8px;align-items:center;row-gap:6px">
           <!-- 출처 [현행 시스템 | 기존 app] 은 2026-10-30 가림 — 늘 현행 시스템 -->
           <div class="seg2 hidden" aria-hidden="true"><button class="on" id="ds-dc" onclick="setDashSrc('dc')">현행 시스템</button><button id="ds-gas" onclick="setDashSrc('gas')">대시보드 v4 (기존 app)</button></div>
           <span style="font-size:calc(12.5px * var(--font-scale));color:var(--muted)">집계 기준</span>
@@ -1545,6 +1545,7 @@ button[role=radio][aria-checked=true]::before,button[role=radio].on::before{bord
           <span class="note" id="dashNote">Datacenter 데이터 · 최근 12개월 · 기간·채널·지표는 아래 대시보드 안에서 고릅니다</span>
           <button class="btn sm hidden" id="dashFreshBtn" onclick="dashApplyFresh()">새 자료 보기</button>
           <button class="btn sm ghost" id="btnDashRefresh" onclick="refreshDash()" title="원천 자료로 다시 집계합니다 — 서버가 1~3분 안에 끝내면 화면이 저절로 바뀝니다 (자료가 바뀌면 15분 안에 자동으로도 다시 굽습니다)">다시 집계</button>
+          <button class="btn sm ghost" id="btnDashHelp" onclick="dashHelp()" aria-expanded="false" title="이 화면 안내와 데이터 기준을 펴고 접습니다">사용 방법</button>
           <button class="btn sm ghost" id="btnDashFull" onclick="dashFullscreen()" title="대시보드만 화면 가득 (Esc 로 돌아옴)">전체 화면 ⛶</button>
           <button class="btn sm ghost hidden" id="btnGasUrl" onclick="setGasUrl()">기존 앱 주소</button>
           <a class="btn sm ghost" id="dashShareLink" href="/dash/" target="_blank">외부 공유 화면 ↗</a>
@@ -6411,7 +6412,7 @@ async function setGasUrl(){
   $('dashFrame').src='about:blank'; loadDash();
 }
 let DASH_PAY=null, DASH_READY=false;
-const DASH_V='417';   /* 대시보드 iframe 주소의 판 — dash/index.html 을 바꾸면 올린다 (전엔 Date.now() 라 열 때마다 160KB 를 새로 받았다) */
+const DASH_V='419';   /* 대시보드 iframe 주소의 판 — dash/index.html 을 바꾸면 올린다 (전엔 Date.now() 라 열 때마다 160KB 를 새로 받았다) */
 window.addEventListener('message',e=>{ const t=e.data&&e.data.type;
   if(t==='dash-ready'){ DASH_READY=true; dpSet({frame:1}); dashSend(); }
   else if(t==='dash-rendered'){ dpDone(); } });
@@ -6421,7 +6422,7 @@ function dashSend(){ const fr=$('dashFrame'); if(!DASH_PAY||!DASH_READY||!fr.con
 function dashFullscreen(){ const el=$('dashFull'); if(!el) return;
   if(document.fullscreenElement){ document.exitFullscreen(); return; }
   (el.requestFullscreen||el.webkitRequestFullscreen||function(){ toast('이 브라우저는 전체 화면을 지원하지 않습니다','bad'); }).call(el); }
-document.addEventListener('fullscreenchange', ()=>{ const fr=$('dashFrame'); if(fr) fr.style.height = document.fullscreenElement ? '100vh' : 'calc(100vh - 150px)'; const b=$('btnDashFull'); if(b) b.textContent = document.fullscreenElement ? '전체 화면 끝 ⛶' : '전체 화면 ⛶'; });
+document.addEventListener('fullscreenchange', ()=>{ const fr=$('dashFrame'); if(fr){ if(document.fullscreenElement) fr.style.height='100vh'; else { fr.style.height='calc(100vh - 150px)'; dashFit(); } } const b=$('btnDashFull'); if(b) b.textContent = document.fullscreenElement ? '전체 화면 끝 ⛶' : '전체 화면 ⛶'; });
 
 /* ── 진행 카드 (2026-10-03) — "불러오는 중" 한 줄 대신 지금 무엇을 하는지 단계·퍼센트·초로 보여 준다 ──
    화면 준비(iframe) 와 자료(서버 → 받기) 는 동시에 가고, 둘 다 끝나면 그리기. 받기는 실제 받은 바이트로 찬다
@@ -6579,6 +6580,7 @@ async function loadDash(){
   $('btnGasUrl').classList.toggle('hidden',dc);
   $('periodBar').classList.add('hidden');
   $('dashFull').classList.remove('hidden'); $('dashLite').classList.add('hidden');
+  dashFit();
   return dc ? loadDashDc() : loadDashGas();
 }
 async function loadDashLite(){
@@ -8978,7 +8980,14 @@ function renderIntro(v){
       <ol>${p.s.map((x,i)=>`<li><i>${i+1}</i><span>${esc(x)}</span></li>`).join('')}</ol>
       ${p.t?`<div class="tips">참고 — ${esc(p.t)}</div>`:''}
     </details>`;
+  if(v==='dash'){ el.classList.toggle('hidden', !DASH_HELP); const d=el.querySelector('details'); if(d&&DASH_HELP) d.open=true; }   /* v419 — 매출 대시보드는 안내 카드를 접어 둔다(위 고정 영역을 짧게) · [사용 방법] 버튼으로 편다 */
 }
+var DASH_HELP=false;
+function dashHelp(){ DASH_HELP=!DASH_HELP; renderIntro('dash'); const b=$('btnDashHelp'); if(b) b.setAttribute('aria-expanded',String(DASH_HELP)); dashFit(); }
+/* 대시보드 틀 높이 = 화면 아래 끝까지 (전엔 100vh - 150px 고정이라 안내 카드만큼 아래가 잘렸다) */
+function dashFit(){ const fr=$('dashFrame'); if(!fr||document.fullscreenElement) return;
+  requestAnimationFrame(()=>{ const top=fr.getBoundingClientRect().top; if(!(top>0)) return; fr.style.height=Math.max(420, Math.round(window.innerHeight-top-10))+'px'; }); }
+window.addEventListener('resize', ()=>{ if(typeof VIEW!=='undefined'&&VIEW==='dash') dashFit(); });
 async function loadStamp(){
   try{ const d=await rpc('fn_data_stamp');
     DATA_STAMP=`<b>데이터 기준</b> 원장 ~${esc(d.orders_to||'-')}<br>${n(d.orders_rows)}행 · 고객 ${n(d.customers)}명 · ${esc(d.now)} 기준`;
