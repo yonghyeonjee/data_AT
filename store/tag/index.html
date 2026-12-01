@@ -142,6 +142,12 @@ body.ev #priceSec{display:none}
 .b-month .b-price small{font-size:30px;font-weight:800;margin-left:2px}
 .b-cond{background:#fbf5dc;border-top:1px solid #efe4b4;padding:11px 22px;font-size:14.5px;font-weight:700;color:#3a3420;display:flex;align-items:center;gap:6px;white-space:nowrap}
 .b-cond>span:last-child{flex:1;min-width:0;white-space:normal}
+.condsel{font:inherit;font-weight:700;color:inherit;background:transparent;border:0;border-radius:6px;padding:3px 2px;cursor:pointer;min-width:0;max-width:100%;outline:1.5px dashed transparent;text-overflow:ellipsis}
+.condsel.cus{flex:0 0 auto;width:auto;opacity:.6;font-weight:600}
+.condsel:hover{outline-color:rgba(30,136,229,.55)}
+.condsel:focus{outline:2px solid #1e88e5}
+.b-cond .condsel{flex:0 1 auto}
+.c-cond .condsel{max-width:92%;text-align:center;text-align-last:center}
 .board [contenteditable]{outline-offset:3px;border-radius:6px}
 .board .c-pic .ph{font-size:13px;gap:8px}.board .c-pic .ph small{font-size:12px}.board .c-pic .ph button,.board .c-pic .pa button{font-size:12px;padding:6px 10px;border-radius:7px}
 .srv{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
@@ -369,6 +375,8 @@ body.ev #priceSec{display:none}
   .blankpg{display:none!important}
   .c-pic.noimg{border:0;background:transparent}
   [contenteditable]{outline:0!important;background:transparent!important}
+  .condsel{appearance:none;-webkit-appearance:none;outline:0!important;padding:0}
+  .condsel.cus{display:none!important}
   [contenteditable]:empty:before{content:none}
   .empty{display:none!important}
 }
@@ -557,6 +565,10 @@ function applyPromo(c){
 function themeVars(){ const t=S.custom||THEMES[S.theme]||THEMES[0]; return `--main:${t.m};--main2:${t.m2};--acc:${t.a};--accInk:${t.ai}`; }
 function rich(t){ let h=esc(t); h=h.replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>'); h=h.replace(/(^|\s)\+(\s|$)/g,'$1<span class="pl">+</span>$2'); return h; }
 function E(i,k,ph,cls,money){ const v=S.cards[i][k]??''; return `<span class="${cls||''} ${v===''?'empty':''}" contenteditable="plaintext-only" spellcheck="false" data-i="${i}" data-k="${k}" ${money?'data-money="1"':''} data-ph="${esc(ph)}">${esc(money?won(v):v)}</span>`; }
+/* 적용 조건 — 카드 혜택 조건을 골라 넣는다 (직접 입력 · 표시 안 함) */
+const CONDS=['삼성 구독 제휴카드 전월 실적 매월 70만원 이상 사용 조건','삼성 구독 제휴카드 전월 실적 매월 30만원 이상 사용 조건','삼성 구독 제휴카드 전월 실적 매월 130만원 이상 사용 조건','제휴카드 미사용 기준 (카드 청구할인 미반영)'];
+function condSel(i){ const c=S.cards[i], custom=c.condCustom||(c.cond&&!CONDS.includes(c.cond)), v=custom?'__c':(c.cond||'');
+  return `<select class="condsel ${custom?'cus':''}" data-cond="${i}" aria-label="적용 조건">${CONDS.map(x=>`<option ${v===x?'selected':''}>${esc(x)}</option>`).join('')}<option value="__c" ${v==='__c'?'selected':''}>직접 입력…</option><option value="" ${v===''?'selected':''}>표시 안 함</option></select>${custom?E(i,'cond','조건을 입력하세요'):''}`; }
 function board(i){
   const c=S.cards[i]; if(S.ev) applyPromo(c);
   const img=imgOf(c);
@@ -580,7 +592,7 @@ function board(i){
     bh=`<div class="t"><i>♛</i>AI 구독 구매 시 체감 혜택가</div>${ok?`<div class="tag">▼ ${amt} 혜택</div>`:''}`;
     bb=`<div class="b-final"><div><div class="t">구독 최종 혜택가</div><div class="d">${ok?'일시불 대비 약 '+(diff/l*100).toFixed(1)+'% 할인 효과':''}</div></div><div class="b-price">${E(i,'fin','0','',1)}<small>원</small></div></div>
         <div class="b-month ${c.mon?'':'empty'}"><div><div class="t">월 구독 납부 금액</div><div class="d">제휴카드 청구할인 반영 기준</div></div><div class="b-price"><em>월</em>${E(i,'mon','0','',1)}<small>원</small></div></div>`;
-    cond=`<div class="b-cond ${c.cond?'':'empty'}"><span>💳 적용 조건 :</span>${E(i,'cond','적용 조건 (비우면 인쇄 안 됨)')}</div>`;
+    cond=`<div class="b-cond ${c.cond?'':'empty'}"><span>💳 적용 조건 :</span>${condSel(i)}</div>`;
   }
   return `<div class="board" style="${st}">
     <div class="b-top"><div class="sub">${sub}</div>${cta?`<div class="cta">${cta}</div>`:''}</div>
@@ -622,7 +634,7 @@ function card(i){
       <div class="pr-row pr-lump ${c.lump?'':'empty'}"><div class="t">일반 일시불 구매 시<small>정상 판매 기준가</small></div><div class="v">${E(i,'lump','0','',1)}원</div></div>
       <div class="pr-row pr-fin ${c.fin?'':'empty'}"><div class="t">구독 최종 혜택가${pct(c)}</div><div class="v">${E(i,'fin','0','',1)}<small>원</small></div></div>
       <div class="pr-row pr-mon ${c.mon?'':'empty'}"><div class="t">월 구독 납부 금액<small>제휴카드 청구할인 반영 기준</small></div><div class="v"><em>월</em>${E(i,'mon','0','',1)}<small>원</small></div></div></div>`;
-    foot=`<div class="c-cond ${c.cond?'':'empty'}">💳 ${E(i,'cond','적용 조건 (비우면 인쇄 안 됨)')}</div>`;
+    foot=`<div class="c-cond ${c.cond?'':'empty'}">💳 ${condSel(i)}</div>`;
   }
   return `<div class="card" style="${themeVars()}">
     <div class="c-top"><span class="tg">${esc(tag)}</span></div>
@@ -691,6 +703,9 @@ $('btnMore').onclick=()=>$('moreRow').classList.toggle('on');
 $('out').addEventListener('input',e=>{ const el=e.target.closest('[contenteditable]'); if(!el)return; const i=+el.dataset.i,k=el.dataset.k; let v=el.textContent;
   if(el.dataset.money) v=v.replace(/[^\d]/g,''); S.cards[i][k]=v; if(['num','amt','memo'].includes(k)) S.cards[i]['_own_'+k]=1; if(k==='lump') delete S.cards[i].lump0;
   el.classList.toggle('empty',!v); const box=el.closest('.ev-amt,.pr-row,.c-desc,.c-cond,.c-model,.b-lump,.b-month,.b-cond,.desc,.model'); if(box) box.classList.toggle('empty',!v); save(); });
+$('out').addEventListener('change',e=>{ const sel=e.target.closest('select[data-cond]'); if(!sel) return; const c=S.cards[+sel.dataset.cond], v=sel.value;
+  if(v==='__c'){ c.condCustom=1; if(CONDS.includes(c.cond)) c.cond=''; } else { c.condCustom=0; c.cond=v; }
+  render(); if(v==='__c'){ const el=document.querySelector(`.cell[data-i="${sel.dataset.cond}"] [data-k="cond"]`); el&&el.focus(); } });
 /* 칸을 떠날 때: 금액은 바로 콤마만 넣고, 다시 그리기는 다른 칸으로 옮겨 가지 않았을 때만 (옮겨 간 칸의 입력이 날아가지 않게) */
 let tRe; $('out').addEventListener('focusout',e=>{ const el=e.target.closest('[contenteditable]'); if(!el)return;
   if(el.dataset.money){ const v=S.cards[+el.dataset.i][el.dataset.k]; el.textContent=won(v); }
@@ -823,7 +838,7 @@ function drawHits(){ const q=$('q').value; HITS=search(q); HI=Math.min(HI,Math.m
     :`<div class="pempty">${$('q').value&&pool().length?'찾는 제품이 없습니다':DPS?'모델명이나 제품명을 입력하세요':'먼저 위 <b>진열 재고 엑셀</b>(또는 행사 POP 에서 <b>본사 행사 엑셀</b>)을 올려 주세요.<br>엑셀 없이 쓰려면 아래 [빈 카드로 직접 쓰기].'}</div>`; }
 function openPick(i){ PI=i; $('q').value=''; HI=0; $('pick').classList.add('on'); drawHits(); setTimeout(()=>$('q').focus(),30); }
 function closePick(){ $('pick').classList.remove('on'); }
-function makeCard(x){ const base={model:'',cat:'',name:'',desc:'',lump:'',fin:'',mon:'',cond:(S.cards.find(c=>c.cond)||{}).cond||'',num:'',amt:'',memo:''};
+function makeCard(x){ const base={model:'',cat:'',name:'',desc:'',lump:'',fin:'',mon:'',cond:S.cards.length?(S.cards[S.cards.length-1].cond||''):CONDS[0],condCustom:S.cards.length?(S.cards[S.cards.length-1].condCustom||0):0,num:'',amt:'',memo:''};
   let c=base; if(x){ const p=promoOf(x.model), ct=catOf(x.model), sp=specOf(x.model); c=Object.assign(base,{model:x.model,cat:x.sub||x.cat||'',name:(sp&&sp.name)||(ct&&ct.name)||tvName(x.model,x.cat||(p&&p.cat)||'')||(p&&p.cat)||x.cat||'',desc:(sp&&sp.desc)||'',lump:priceOf(x.model)?String(priceOf(x.model)):''}); }
   return c; }
 function choose(x){ const c=makeCard(x);
