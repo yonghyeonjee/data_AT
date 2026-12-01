@@ -63,3 +63,4 @@ DB 에 넣으려면 `SUPABASE_URL` · `SUPABASE_SERVICE_ROLE_KEY` 환경변수�
 
 - `tools/sub/build_sub.mjs` checkPolicy 가 `points` 모양(모델 키 · rate/base 0~100 · add/total 양의 정수)을 검사한다.
 - 상품 1000000941 · 1000000827 구독탭, `db.samsungat.co.kr/gudok/view.html?model=WD90H25AHW` 결제 예상 내역에 "적립 예정 멤버십 포인트" 줄.
+- 2026-12-01 09:50 12월 포인트율(3%) 반영 위해 수동으로 다시 돌림 — 06시 정기 실행이 아직 안 돌았음
