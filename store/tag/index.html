@@ -418,13 +418,13 @@ body.ev #priceSec{display:none}
   </div>
   <div class="side-foot">
     <div class="more" id="moreRow">
-      <span class="chip" id="srvSt">확인 중…</span>
       <div class="two"><input class="in" id="docTitle" placeholder="목록 이름" style="flex:1;text-align:left"><button class="btn sm pri" id="btnSrvSave" style="flex:0 0 auto">이 이름으로 저장</button></div>
       <div class="two"><button class="btn sm" id="btnSrvDel" title="위에서 고른 목록 지우기">고른 목록 삭제</button><button class="btn sm" id="btnClear" style="color:#c62828">카드 모두 지우기</button></div>
       <div class="two"><button class="btn sm" id="btnExport">파일로 저장</button><label class="btn sm">파일 열기<input type="file" id="impF" accept=".json" hidden></label></div>
       <button class="btn sm" id="btnHtml">사진 넣은 HTML 로 저장</button>
       <span class="chip" id="libSt"></span><span class="chip" id="catSt"></span>
     </div>
+    <span class="chip" id="srvSt" style="flex:1 1 100%">확인 중…</span>
     <select class="in" id="docSel"><option value="">📂 저장한 목록 불러오기…</option></select>
     <div class="two"><button class="btn" id="btnQuick" title="지금 카드 목록을 이름 붙여 저장">💾 저장</button><button class="btn" id="btnMore" style="flex:0 0 auto;width:auto" title="이름 바꿔 저장 · 삭제 · 파일">더보기 ▴</button></div>
     <button class="btn pri big" id="btnPrint">🖨 인쇄</button>
@@ -869,9 +869,10 @@ function drawDocs(){ const L=LDOCS(), lk=Object.keys(L).sort((a,b)=>(L[b].at||''
     (SRV_DOCS.length?`<optgroup label="서버 (모두 함께 씀)">${SRV_DOCS.map(d=>o('srv:'+d.id,`${d.title} · ${d.n}장 · ${d.by} ${String(d.at).slice(5,16).replace('T',' ')}`)).join('')}</optgroup>`:'')+
     (lk.length?`<optgroup label="이 컴퓨터">${lk.map(k=>o('loc:'+k,`${L[k].title} · ${(L[k].data.cards||[]).length}장 · ${String(L[k].at).slice(5,16).replace('T',' ')}`)).join('')}</optgroup>`:'');
   if(DOC) $('docSel').value=DOC; }
+addEventListener('focus',()=>{ if(!SRV_OK) srvInit(); });   /* 다른 탭에서 로그인하고 돌아오면 바로 서버 저장으로 */
 async function srvInit(){
-  try{ const j=await rpc('fn_pop_list',{p_code:null}); SRV_OK=true; srvSt(`✓ ${j.me} 님 · 서버에 저장`, 'good'); SRV_DOCS=j.docs||[]; SRV_IMAGES=new Set(j.images||[]); pullImages(); }
-  catch(e){ SRV_OK=false; SRV_DOCS=[]; srvSt(e.status===404||/fn_pop_/.test(e.message)?'이 컴퓨터에 저장 (서버 저장은 준비 중)':'이 컴퓨터에 저장 (담당자 화면에 로그인하면 서버에 저장)','warn'); }
+  try{ const j=await rpc('fn_pop_list',{p_code:null}); SRV_OK=true; srvSt(`✓ ${j.me} 님 · 서버에 저장됩니다`, 'good'); { const l=$('srvLogin'); if(l) l.remove(); } SRV_DOCS=j.docs||[]; SRV_IMAGES=new Set(j.images||[]); pullImages(); }
+  catch(e){ SRV_OK=false; SRV_DOCS=[]; const noFn=e.status===404||/fn_pop_/.test(e.message); srvSt(noFn?'이 컴퓨터에만 저장 중 (서버 저장 준비 중)':'이 컴퓨터에만 저장 중 — 담당자 화면에 로그인하면 서버에 저장됩니다','warn'); if(!noFn&&!$('srvLogin')){ const l=document.createElement('a'); l.id='srvLogin'; l.href='/store'; l.target='_blank'; l.className='btn sm'; l.style.textDecoration='none'; l.textContent='담당자 화면 로그인 ↗'; $('srvSt').after(l); } }
   drawDocs(); }
 async function pullImages(){ if(!SRV_OK) return; const need=[...new Set(S.cards.map(c=>(c.model||'').toUpperCase()).filter(k=>k&&!LIB[k]&&SRV_IMAGES.has(k)))]; if(!need.length) return;
   try{ const m=await rpc('fn_pop_images',{p_code:null,p_models:need}); Object.assign(LIB,m||{}); saveLib(); render(); }catch(e){} }
