@@ -858,6 +858,7 @@ let stBasis='ch';   /* 매장 칸 기준 — 2026-11-11(mvp_295) 부터 채널 �
 if(!ST){const se=document.querySelector('#st-sec'); if(se) se.remove();}
 if(KD<0&&!ST){const ke=document.querySelector('#kd-sec'); if(ke) ke.remove();}   /* 구독 전표도 사원 실적도 없는 payload(옛 캐시·수기)면 비교 카드 없음 (v287) */
 const SUBC=(DATA.subc&&Array.isArray(DATA.subc.rows))?DATA.subc:null;   /* 구독 계약 현황(올인원) [일, 0 실계약일|1 신청일, 상태(0 접수·1 구독·2 해지완료), 건, 총구독료, 제품구독료, 월요금] (mvp_300) */
+const SSUB=!!SUBC;   /* v417 — 매장 일반·구독 카드는 어느 기준(DPS·원장)이든 같은 정의: 일반 = 매장 사원 DPS 실적 전부(사원별목표/실적과 같은 금액) · 구독 = 구독 계약. 전엔 DPS 기준만 구독 전표로 일반을 갈라 두 기준 숫자가 달랐다 */
 const LSUB=DATA.mode==='ledger'&&!!SUBC;   /* 원장 기준(mvp_301): 매장 = 매장 사원의 DPS 실적 전부(일반) · 구독 = 구독 계약(신청일 기준) — 전표로 가르지 않는다 */
 const CC=DATA.ccells||[];   /* 고객 셀 [일, 채널, 구매 고객(고객×일), 그중 첫 구매] (2026-09-19) */
 let pMall=-1, pCat=null, pQ='', pLimit=30, pTab='p', wfTab='ch';
@@ -964,7 +965,8 @@ function kdBuckets(ci){ if(ci===undefined)ci=STORE_CH; const bk=buckets(),key=mk
   if(useStaff()&&ci===STORE_CH){ for(const c of ST.rows){ const i=pos[c[0]]; if(i===undefined||!ST.store[c[1]])continue; const v=key==='g'?c[3]:key==='r'?c[4]:c[3]-c[4]; rows[i].v+=v; if(c[2]===1)rows[i].v1+=v; } }
   else{ for(const c of CELLS){ if(c[1]!==ci)continue; const i=pos[c[0]]; if(i===undefined)continue; rows[i].v+=val(c);
     rows[i].v1+=key==='g'?(c.sg||0):key==='r'?(c.sr||0):(c.sg||0)-(c.sr||0); } }   /* 구독 몫 = 셀의 sg/sr (합친 매장구독 셀은 전부 · 다른 몰은 kcells) */
-  if(LSUB&&ci===STORE_CH){ for(const r of SUBC.rows){ if(r[1]!==1||r[2]===2)continue; const i=pos[r[0]]; if(i===undefined)continue; rows[i].v+=r[4]; rows[i].v1+=r[4]; } }   /* 구독 = 신청일 기준 계약(해지 제외) */
+  if(SSUB&&ci===STORE_CH){ for(const x of rows)x.v1=0;   /* v417 — 구독 전표 몫은 일반에 둔다 */
+    for(const r of SUBC.rows){ if(r[1]!==1||r[2]===2)continue; const i=pos[r[0]]; if(i===undefined)continue; rows[i].v+=r[4]; rows[i].v1+=r[4]; } }   /* 구독 = 신청일 기준 계약(해지 제외) */
   return {mode:bk.mode,rows:rows}; }
 function kdPill(a1,t){ return (t>0&&a1>0)?'<em class="kdp">구독 '+pct(a1,t).toFixed(0)+'%</em>':''; }
 function kdShareTxt(a1,t,p1,pt){ if(!(t>0)||(!(a1>0)&&!(p1>0)))return ''; const sh=pct(a1,t); let x='구독 비중 '+sh.toFixed(1)+'%';
@@ -1284,7 +1286,9 @@ function drawKpis(){
         +(c1.a2?' · 일반 중 다른 채널 판매번호 '+(c1.a2<0?'−'+wonS(-c1.a2):wonS(c1.a2)):'')});
   }else if(stv+sv>0){
     d=dOf(stv+sv,prv?stp+svp:null);
-    K.push({k:'매장 (일반 · 구독)'+stbHtml(),v:won(stv+sv)+'<span class="v2">'+wonS(stv)+' · '+wonS(sv)+(KD>=0?kdPill(sv,stv+sv):'')+'</span>',cls:'',d:d[0],dc:d[1],
+    if(SSUB) K.push({k:'매장 · 일반 (DPS 실적)',v:won(stv+sv),cls:'',d:d[0],dc:d[1],   /* v417 — 두 기준 같은 정의 */
+      sub:'매장 사원 실적 · DPS 사원별목표/실적(판매 속보)과 같은 금액'+(prv?' · 전기 '+wonS(stp+svp):'')+' · 구독은 계약 기준 (아래 카드)'+((!LSUB&&sv>0)?' · 이 중 구독 전표 판매번호 '+wonS(sv):'')});
+    else K.push({k:'매장 (일반 · 구독)'+stbHtml(),v:won(stv+sv)+'<span class="v2">'+wonS(stv)+' · '+wonS(sv)+(KD>=0?kdPill(sv,stv+sv):'')+'</span>',cls:'',d:d[0],dc:d[1],
       sub:(KD>=0?kdShareTxt(sv,stv+sv,svp,stp+svp):'')+'일반 '+wonS(stv)+(prv?' (전기 '+wonS(stp)+')':'')+' · 구독 '+wonS(sv)+(prv?' (전기 '+wonS(svp)+')':'')+(ST?' · 판매번호의 DPS 채널 기준':'')});
   }
   // 7 VMS · 렌탈 중 값이 있는 것을 한 칸에
@@ -1372,7 +1376,7 @@ function drawOO(){
     +'<span class="nums">'
     +'<span>온라인<b>'+wonS(on)+'</b>'+dd(on,onP)+'</span>'
     +'<span>오프라인<b>'+wonS(off)+'</b>'+dd(off,offP)+'</span>'
-    +(st>0?'<span title="'+stTitle+'">매장<b>'+wonS(st)+'</b>'+(LSUB?'<em>DPS 실적</em>':'<em>일반 '+wonS(st1)+' · 구독 '+wonS(st2)+((useStaff()||KD>=0)?' · 구독 '+pct(st2,st).toFixed(0)+'%':'')+'</em>')+'</span>':'')
+    +(st>0?'<span title="'+stTitle+'">매장<b>'+wonS(st)+'</b>'+(SSUB?'<em>DPS 실적</em>':'<em>일반 '+wonS(st1)+' · 구독 '+wonS(st2)+((useStaff()||KD>=0)?' · 구독 '+pct(st2,st).toFixed(0)+'%':'')+'</em>')+'</span>':'')
     +(rv>0?'<span>렌탈<b>'+wonS(rv)+'</b></span>':'')
     +(vv>0?'<span>VMS<b>'+wonS(vv)+'</b></span>':'')
     +'</span>';
@@ -1386,8 +1390,9 @@ function drawKind(){
   const ci=kdCh(), nm=ci>=0?CH[ci].name:'매장(시흥)';
   if(tt)tt.textContent=nm+' 일반 · 구독'; const sec=$('#kd-sec'); if(sec)sec.dataset.title=nm+' 일반 · 구독';
   if(ci<0||!inScope(ci)){ el.innerHTML='<div class="empty">범위에 '+esc(nm)+' 이(가) 없습니다</div>'; tr.innerHTML=''; nt.textContent=''; tn.textContent=''; return; }
-  if(LSUB&&ci===STORE_CH){ const c1=kdNow(cur), c0=prv?kdNow(prv):null; if(!c1||c1.t<=0){ el.innerHTML='<div class="empty">이 기간에 매장 매출이 없습니다</div>'; tr.innerHTML=''; nt.textContent=''; tn.textContent=''; return; } el.innerHTML=subcHtml(c1,c0);
-    nt.textContent='일반 = 매장 사원 DPS 실적 (사원별목표/실적 · 판매 속보와 같은 금액) · 구독 = 구독계약조회(올인원) 신청일 기준';
+  if(SSUB&&ci===STORE_CH){ const c1=kdNow(cur), c0=prv?kdNow(prv):null; if(!c1||c1.t<=0){ el.innerHTML='<div class="empty">이 기간에 매장 매출이 없습니다</div>'; tr.innerHTML=''; nt.textContent=''; tn.textContent=''; return; } el.innerHTML=subcHtml(c1,c0);
+    nt.textContent='일반 = 매장 사원 DPS 실적 (사원별목표/실적 · 판매 속보와 같은 금액) · 구독 = 구독계약조회(올인원) 신청일 기준'
+      +((!LSUB&&c1.a1>0)?' · 일반 '+wonS(c1.t)+' 중 구독 전표가 붙은 판매번호 '+wonS(c1.a1)+' (임시 전표 · 함께 산 일시불 품목)':'');
     const kb=kdBuckets(), n=kb.rows.length;
     tr.innerHTML=n?barChart(kb.rows,'#1428A0',true,{label:r=>r.v>0?Math.round(pct(r.v1,r.v))+'%':''}):'<div class="empty">자료 없음</div>';
     tn.innerHTML=({d:'일별',w:'주별',m:'월별'})[kb.mode]+' · '+n+'구간 · <i class="kdl"></i>일반 (DPS 실적) <i class="kdl sub"></i>구독 (계약 · 해지 제외) · 막대 위 숫자 = 구독 비중';
@@ -1425,11 +1430,11 @@ function scAgg(lo,hi){ if(!SUBC)return null; const o={n:0,tot:0,prod:0,cn:0,ctot
   return o; }
 function subcHtml(c1,c0){ const A=scAgg(a,b); if(!A)return '';
   const P=cmp?scAgg(cmp.lo,cmp.hi):null;
-  const gen=Math.max(0,c1?(LSUB?c1.t:c1.a0):0), genP=c0?(LSUB?c0.t:c0.a0):null, t=gen+A.live;
+  const gen=Math.max(0,c1?(SSUB?c1.t:c1.a0):0), genP=c0?(SSUB?c0.t:c0.a0):null, t=gen+A.live;
   const chip=(v,p)=>{ if(p===null||p===undefined||!(p>0))return '<span class="dchip flat">–</span>'; const x=(v-p)/p*100;
     return '<span class="dchip '+(Math.abs(x)<0.5?'flat':x>0?'up':'down')+'" title="전기 '+wonS(p)+'">'+(x>=0?'+':'')+x.toFixed(1)+'%</span>'; };
   const ym=x=>x?String(x).slice(0,7).replace('-','.'):'';
-  const gl=LSUB?'일반 (DPS 실적)':'일반 (전표)';
+  const gl=SSUB?'일반 (DPS 실적)':'일반 (전표)';
   let h='';
   if(t>0){ const w0=gen/t*100, w1=A.live/t*100;
     h+='<div class="kdbar"><i style="width:'+w0+'%" title="'+gl+' '+wonS(gen)+'">'+(w0>=16?'일반 '+w0.toFixed(0)+'%':'')+'</i><i class="sub" style="width:'+w1+'%" title="구독 계약 '+wonS(A.live)+'">'+(w1>=16?'구독 '+w1.toFixed(0)+'%':'')+'</i></div>';
@@ -1442,7 +1447,7 @@ function subcHtml(c1,c0){ const A=scAgg(a,b); if(!A)return '';
         :'<div class="kdc-sub" style="color:var(--muted)">이 기간에 신청된 계약이 없습니다</div>';
   h+='<div class="kdc-sub">이 기간에 실계약된 계약 <b>'+A.cn.toLocaleString()+'</b>건 · <b>'+wonS(A.ctot)+'</b>'
     +((A.chg[0]||A.chg[1])?' · 상태 변경: 구독 확정 <b>'+(A.chg[0]||0)+'</b>건 · 해지 <b>'+(A.chg[1]||0)+'</b>건'+(SUBC.chg_from?' <span style="color:var(--muted)">('+ym(SUBC.chg_from)+' 부터 기록)</span>':''):'')+'</div>';
-  h+='<p class="kdc-note">'+(LSUB
+  h+='<p class="kdc-note">'+(SSUB
       ?'일반은 매장 사원의 DPS 실적(사원별목표/실적 · 판매 속보와 같은 금액)입니다. 구독은 판매 전표가 자동으로 생기지 않아 실적에 계약 금액이 들어가지 않으므로, 구독계약조회의 총구독료를 따로 보입니다(매출 합계에는 더하지 않습니다).'
       :'위쪽 구독(전표 기준)은 DPS 판매 전표 금액입니다. 구독은 판매 전표가 자동으로 생기지 않아 임시 전표(1,000원 등)나 함께 산 일시불 품목 금액이 들어가므로 계약 금액과 다릅니다.')
     +(SUBC.full_from?' 계약 현황은 신청일 '+ym(SUBC.full_from)+' 이후분입니다.':'')+' 스마트 구독은 총액이 없어 빠져 있습니다.</p></div>';
