@@ -30,7 +30,9 @@ CENTER = [('aicombo', 'AI 콤보', 'laundry', r'콤보'), ('washer', '세탁기'
 
 def load_js_obj(path):
     src = open(path, encoding='utf-8').read()
-    return json.loads(re.search(r'=\s*(\{.*\})\s*;?\s*$', src, re.S).group(1))
+    # 2026-12-01: 파일 끝에 덧붙은 코드(sub_policy.js 의 행사 조기 종료 줄)가 있어도 첫 객체만 읽는다
+    m = re.search(r'=\s*(?=\{)', src)
+    return json.JSONDecoder().raw_decode(src, m.end())[0]
 
 
 def seg_label(seg):
