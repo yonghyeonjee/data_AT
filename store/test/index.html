@@ -76,7 +76,9 @@ html.resuming body::after{content:'이어서 여는 중…';position:fixed;inset
 .side .brand .pill{background:rgba(255,255,255,.08);border-color:transparent;color:#DCE1F5;font-size:calc(11.5px * var(--font-scale));padding:3px 9px}
 .side .brand .pill.warn{background:#3A2A08;color:#F2C46A}
 .side nav{flex:1;overflow-y:auto;padding:10px 10px 12px}
-.side .grp{font-size:calc(10.5px * var(--font-scale));letter-spacing:.14em;color:#6B7499;font-weight:700;padding:14px 12px 6px;text-transform:uppercase}
+.side .grp{font-size:calc(13.5px * var(--font-scale));letter-spacing:.04em;color:#A9B8DA;font-weight:800;padding:18px 12px 7px;text-transform:uppercase}   /* v — 묶음 이름 크게 (10.5 → 13.5px) */
+.side a.it{text-decoration:none;box-sizing:border-box}
+.side .it .ext{margin-left:auto;font-size:calc(11px * var(--font-scale));font-weight:500;opacity:.62;white-space:nowrap}
 .side .it{display:flex;align-items:center;gap:10px;width:100%;padding:10px 12px;border:0;background:transparent;color:#C6E0DC;
   font:inherit;font-size:calc(14px * var(--font-scale));font-weight:600;border-radius:9px;cursor:pointer;text-align:left;letter-spacing:-.01em}
 .side .it svg{width:18px;height:18px;flex:0 0 auto;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;opacity:.85}
@@ -4293,6 +4295,8 @@ NAV_ICON.alerts  ='<svg viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 
 /* 메뉴(서랍·하단 탭바)에서 가린 탭 — 2026-10-29 판매 입력·일 마감. 탭 자체는 살아 있어 [구매 확정]·흐름 띠 링크로는 열린다 */
 /* 2026-11-18: 상담 입력은 [상담] 화면 위 전환 버튼으로 (메뉴 하나로) · 견적서는 머리 [견적서 발행]·홈 마감 임박 카드에서 */
 const NAV_HIDE=new Set(['sale','daily','consult','quote']);
+/* 매장 묶음 [가격표 관리] — 매장 POP·가격표 메이커(/store/tag/)를 새 창으로. 탭이 아니라 따로 있는 화면이고 로그인은 이 화면 것을 같이 쓴다 */
+const TAG_LINK='<a class="it" href="/store/tag/" target="_blank" rel="noopener" onclick="sideClose()" title="매장 POP · 가격표 만들기 (새 창)"><svg viewBox="0 0 24 24"><path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg><span>가격표 관리</span><span class="ext">새 창 ↗</span></a>';
 const NAV_GROUPS=[['상담',['home','inbox','consult','quote','sub','customer','alerts']],['매장',['display','lucky','stock','order','daily','sale']],['현황',['stats','leave','report','online','assign','salechk']]];
 const NAV_LABEL={home:'홈', inbox:'상담', salechk:'전표 미확인', consult:'상담 입력', quote:'견적서', sub:'구독 관리', customer:'내 고객', alerts:'CRM', assign:'배정', stats:'상담 현황', leave:'일정(휴가)', lucky:'행운 이벤트'};
 /* 사이드바 바로가기 — 홈페이지 견적서·계산기를 새 창으로 */
@@ -4337,8 +4341,8 @@ function tabInfo(t){ const b=document.querySelector(`.tab[data-tab="${t}"]`); if
     badge:n?n.textContent:'', alarm:!!(n&&n.classList.contains('alarm'))}; }
 function syncNav(){
   const side=$('sideNav'), bn=$('bnav'); if(!side||!bn) return;
-  side.innerHTML=NAV_GROUPS.map(([g,ts])=>{ const items=ts.filter(t=>!NAV_HIDE.has(t)).map(tabInfo).filter(x=>x&&!x.hidden); if(!items.length) return '';
-    return `<div class="grp">${g}</div>`+items.map(x=>`<button class="it${x.active?' active':''}" onclick="goTab('${x.t}');sideClose()">${NAV_ICON[x.t]||''}<span>${esc(x.label)}</span>${x.badge?`<span class="n${x.alarm?'':' soft'}">${esc(x.badge)}</span>`:''}</button>`).join(''); }).join('');
+  side.innerHTML=NAV_GROUPS.map(([g,ts])=>{ const items=ts.filter(t=>!NAV_HIDE.has(t)).map(tabInfo).filter(x=>x&&!x.hidden); if(!items.length && g!=='매장') return '';
+    return `<div class="grp">${g}</div>`+items.map(x=>`<button class="it${x.active?' active':''}" onclick="goTab('${x.t}');sideClose()">${NAV_ICON[x.t]||''}<span>${esc(x.label)}</span>${x.badge?`<span class="n${x.alarm?'':' soft'}">${esc(x.badge)}</span>`:''}</button>`).join('')+(g==='매장'?TAG_LINK:''); }).join('');
   /* 하단 탭바 : 앞 4개 + 더보기(서랍) */
   /* 하단 4칸은 매장에서 손이 가장 많이 가는 순서 — 판매 입력이 [더보기] 안에 숨지 않게 */
   const vis=['home','inbox','customer','alerts','consult','sale','assign','stock','order','daily','report','online','quote','sub','customer','alerts','stats','salechk'].filter(t=>!NAV_HIDE.has(t)).map(tabInfo).filter(x=>x&&!x.hidden);

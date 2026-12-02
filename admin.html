@@ -1486,6 +1486,13 @@ button[role=radio][aria-checked=true]::before,button[role=radio].on::before{bord
 
       <!-- ═══ 품목 ═══ -->
       <div class="view hidden" id="v-items">
+        <div class="card" id="popCard">
+          <h3>매장 가격표(POP) <span>상담센터 <b>매장 › 가격표 관리</b>에서 서버에 저장한 목록입니다. 여기서는 <b>보기만</b> 하고, 만들고 고치는 일은 가격표 관리에서 합니다</span>
+            <span style="margin-left:auto;display:flex;gap:6px;align-items:center;flex-wrap:wrap"><label class="chk"><input type="checkbox" id="popRm" onchange="loadPopAdmin()"> 지운 목록도 보기</label><button class="btn sm ghost" onclick="loadPopAdmin()">새로고침</button><a class="btn sm" href="/store/tag/" target="_blank" rel="noopener" style="text-decoration:none">가격표 관리 열기 ↗</a></span></h3>
+          <div class="qmeta" id="popMeta"></div>
+          <div class="tw"><table><thead><tr><th>목록 이름</th><th class="num">장수</th><th>종류</th><th>마지막 저장</th><th>처음 만든 사람</th><th></th></tr></thead><tbody id="tbPop"><tr><td colspan="6" class="note">-</td></tr></tbody></table></div>
+          <div id="popImgs" style="margin-top:12px"></div>
+        </div>
         <div class="card" id="setCard">
           <h3>세트 품목 구성 <span>세트(1+1 · 3색세트 · 4색 패키지)가 팔리면 주문서와 재고는 <b>구성품 각각</b>으로 들어갑니다. 이름 규칙으로 자동 구성한 것은 확인하고, 비어 있는 세트는 구성품을 넣어 주세요</span>
             <span style="margin-left:auto;display:flex;gap:6px"><input class="in" id="setQ" placeholder="세트 검색" style="min-width:160px" onkeydown="if(event.key==='Enter')loadSets()"><button class="btn sm ghost" onclick="loadSets()">조회</button><button class="btn sm" onclick="openSetModal()">+ 세트 지정</button></span></h3>
@@ -5691,7 +5698,7 @@ const NAV_SUB={sms:[
   utm:[{k:'camp',label:'캠페인 · 링크',ids:['nsc-utm-0']},{k:'base',label:'단축 링크 주소',ids:['nsc-utm-1','nsc-utm-2']}],
   flow:[{k:'flow',label:'주문 · 판매 · 매출',ids:['nsc-flow-0','nsc-flow-1']},{k:'test',label:'테스트 주문',ids:['flowTestCard']}],
   online:[{k:'daily',label:'채널별 일별 매출',ids:['nsc-online-0']},{k:'recon',label:'월 대사',ids:['nsc-online-1']},{k:'settle',label:'오픈마켓 정산',ids:['nsc-online-2']},{k:'listing',label:'상품 등록 요청',ids:['nsc-online-3']}],
-  items:[{k:'items',label:'품목',ids:['nsc-items-2']},{k:'set',label:'세트 구성',ids:['setCard']},{k:'sub',label:'구독 상품 · 요금',ids:['subCard']}],
+  items:[{k:'items',label:'품목',ids:['nsc-items-2']},{k:'set',label:'세트 구성',ids:['setCard']},{k:'sub',label:'구독 상품 · 요금',ids:['subCard']},{k:'pop',label:'가격표(POP)',ids:['popCard']}],
   oq:[{k:'queue',label:'주문서 · 전송',ids:['nsc-oq-1']},{k:'req',label:'판매 요청',ids:['oqReqCard']}],
   upload:[{k:'src',label:'데이터 소스 · 가져오기',ids:['nsc-upload-0','nsc-upload-1','nsc-upload-3']},{k:'hist',label:'업로드 이력',ids:['nsc-upload-2']}],
   settings:[{k:'pool',label:'문의 자동 배정',ids:['poolCard']},{k:'staff',label:'담당자 · 입력 코드',ids:['nsc-settings-1']},{k:'acct',label:'계정 · 권한',ids:['nsc-settings-2']}],
@@ -6087,7 +6094,36 @@ document.addEventListener('click', e=>{
     toast(`${lbl.replace(/[▸›]/g,'').trim()} 완료 · ${hhmm()}`,'ok'); }, 60);
 }, true);
 function hhmm(){ const d=new Date(); return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')+':'+String(d.getSeconds()).padStart(2,'0'); }
-const LOADERS={home:loadHome,exec:loadExec,stock:loadStock,moves:()=>loadMoves(0),items:()=>{loadItems(0);loadSubPlans();loadSubPolicy();},oq:()=>loadOq(0),wiz:loadWiz,dash:loadDash,flow:loadFlow,orders:()=>loadOrders(0),online:loadOnline,daily:loadDaily,inbox:()=>{loadInquiry(0);loadInbox();},consults:()=>loadConsults(0),customers:()=>{ if(!IF.d) loadIflow(); return loadCustomers(0); },crm:()=>{setBasis(TG_BASIS);loadCrmFunnel();utmCampsEnsure().then(utmFillList); if(PENDING_TG){ tgApplyPending(); } else if(PENDING_PROD){ const o=PENDING_PROD; PENDING_PROD=null; setBasisQuiet('product'); prodSet(o.toks); $('crmFrom').value=''; $('crmTo').value=o.to||''; if(o.reason && !$('crmReason').value.trim()) $('crmReason').value=o.reason; loadTargets(0); } },upload:loadUploads,log:()=>loadLog(0),settings:()=>{loadSettings();loadPool();},option:loadOption,notify:loadNotify,utm:loadUtm,cdash:loadCdash,followup:loadFollowup,sms:loadSms,lucky:()=>loadLucky()};
+/* ═══ 매장 가격표(POP) — 상담센터 [가격표 관리](/store/tag/)가 서버에 저장한 목록 보기 (fn_pop_admin · 읽기만) ═══ */
+let POP_ADM=null; const POP_OPEN=new Set();
+async function loadPopAdmin(){ const tb=$('tbPop'); if(!tb) return;
+  try{ POP_ADM=await rpc('fn_pop_admin',{p_removed:!!($('popRm')&&$('popRm').checked)}); }
+  catch(e){ POP_ADM=null; $('popMeta').textContent=''; tb.innerHTML=`<tr><td colspan="6" class="note">불러오지 못했습니다 · ${esc(e.message||'')}</td></tr>`; return; }
+  renderPopAdmin(); }
+function popWon(v){ if(v==null||String(v).trim()==='') return ''; const n=Number(String(v).replace(/[^\d.-]/g,'')); return isFinite(n)&&/\d/.test(String(v))?n.toLocaleString('ko-KR')+'원':esc(v); }
+function popToggle(id){ POP_OPEN.has(id)?POP_OPEN.delete(id):POP_OPEN.add(id); renderPopAdmin(); }
+function popCardsHtml(d){ const cs=d.cards||[]; if(!cs.length) return '<div class="note">카드가 없는 목록입니다</div>';
+  const ev=!!d.ev;
+  return `<div class="tw"><table><thead><tr><th class="num">#</th><th>모델</th><th>제품명</th><th>분류</th><th class="num">일반가</th><th class="num">구독 최종 혜택가</th><th class="num">월 구독료</th>${ev?'<th>행사 혜택</th>':''}<th>적용 조건</th><th>메모</th><th>사진</th></tr></thead><tbody>`
+    + cs.map((c,i)=>`<tr><td class="num">${i+1}</td><td><b>${esc(c.model||'')}</b></td><td>${esc(c.name||'')}</td><td>${esc(c.cat||'')}</td><td class="num">${popWon(c.lump)}</td><td class="num">${popWon(c.fin)}</td><td class="num">${popWon(c.mon)}</td>${ev?`<td>${esc([c.num,c.amt].filter(x=>x!=null&&String(x).trim()!=='').join(' · '))}</td>`:''}<td>${esc(c.cond||'')}</td><td>${esc(c.memo||'')}</td><td>${c.img?'있음':''}</td></tr>`).join('')
+    + '</tbody></table></div>'; }
+function renderPopAdmin(){ const tb=$('tbPop'), d=POP_ADM; if(!tb||!d) return;
+  if(!d.ready){ $('popMeta').innerHTML='<b>아직 서버 저장이 켜지지 않았습니다.</b> 지금은 가격표 관리가 만든 목록이 <b>각 컴퓨터에만</b> 저장돼 여기서 볼 수 없습니다. 서버 저장이 켜지면 담당자가 저장한 목록이 이 표에 나옵니다';
+    tb.innerHTML='<tr><td colspan="6" class="note">서버에 저장된 목록이 없습니다</td></tr>'; $('popImgs').innerHTML=''; return; }
+  const docs=d.docs||[], live=docs.filter(x=>!x.removed), im=d.images||{};
+  $('popMeta').innerHTML=`저장한 목록 <b>${live.length}</b>개 · 카드 <b>${live.reduce((a,x)=>a+(Number(x.n)||0),0)}</b>장`
+    + (Number(d.removed_n)?` · 지운 목록 ${d.removed_n}개`:'') + ` · 사진 보관함 <b>${Number(im.n)||0}</b>개` + (Number(im.bytes)?` (${(im.bytes/1048576).toFixed(1)}MB)`:'');
+  tb.innerHTML = docs.length ? docs.map(x=>{ const op=POP_OPEN.has(x.id);
+      const kind=x.ev?`행사 · ${esc(x.ev_name||'')}${x.ev_from||x.ev_to?` <small>${esc(x.ev_from||'')} ~ ${esc(x.ev_to||'')}</small>`:''}`:'일반';
+      return `<tr${x.removed?' style="opacity:.55"':''}><td><b>${esc(x.title||'')}</b>${x.removed?' <small>(지움)</small>':''}</td><td class="num">${Number(x.n)||0}장</td><td>${kind}</td><td>${esc(x.at||'')} · ${esc(x.by||'')}</td><td>${esc(x.made_at||'')} · ${esc(x.made_by||'')}</td>`
+        + `<td><button class="btn sm ghost" aria-expanded="${op}" onclick="popToggle(${Number(x.id)})">${op?'접기':'내용 보기'}</button></td></tr>`
+        + (op?`<tr><td colspan="6" style="background:var(--zone,#F3F6FB);padding:10px 12px">${popCardsHtml(x)}</td></tr>`:''); }).join('')
+    : '<tr><td colspan="6" class="note">서버에 저장된 목록이 아직 없습니다 — 상담센터 › 매장 › 가격표 관리에서 [저장]하면 여기에 나옵니다</td></tr>';
+  const rows=im.rows||[];
+  $('popImgs').innerHTML = rows.length ? `<details><summary style="cursor:pointer;font-weight:700">사진 보관함 ${Number(im.n)||rows.length}개 — 모델별로 올린 사진 (담당자 모두 함께 씀)</summary><div class="tw" style="margin-top:8px"><table><thead><tr><th>모델</th><th>종류</th><th class="num">크기</th><th>올린 사람</th><th>올린 때</th></tr></thead><tbody>`
+      + rows.map(r=>`<tr><td><b>${esc(r.model)}</b></td><td>${r.link?'주소(링크)':'올린 파일'}</td><td class="num">${r.link?'-':Math.max(1,Math.round((Number(r.bytes)||0)/1024)).toLocaleString('ko-KR')+'KB'}</td><td>${esc(r.by||'')}</td><td>${esc(r.at||'')}</td></tr>`).join('')
+      + '</tbody></table></div></details>' : ''; }
+const LOADERS={home:loadHome,exec:loadExec,stock:loadStock,moves:()=>loadMoves(0),items:()=>{loadItems(0);loadSubPlans();loadSubPolicy();loadPopAdmin();},oq:()=>loadOq(0),wiz:loadWiz,dash:loadDash,flow:loadFlow,orders:()=>loadOrders(0),online:loadOnline,daily:loadDaily,inbox:()=>{loadInquiry(0);loadInbox();},consults:()=>loadConsults(0),customers:()=>{ if(!IF.d) loadIflow(); return loadCustomers(0); },crm:()=>{setBasis(TG_BASIS);loadCrmFunnel();utmCampsEnsure().then(utmFillList); if(PENDING_TG){ tgApplyPending(); } else if(PENDING_PROD){ const o=PENDING_PROD; PENDING_PROD=null; setBasisQuiet('product'); prodSet(o.toks); $('crmFrom').value=''; $('crmTo').value=o.to||''; if(o.reason && !$('crmReason').value.trim()) $('crmReason').value=o.reason; loadTargets(0); } },upload:loadUploads,log:()=>loadLog(0),settings:()=>{loadSettings();loadPool();},option:loadOption,notify:loadNotify,utm:loadUtm,cdash:loadCdash,followup:loadFollowup,sms:loadSms,lucky:()=>loadLucky()};
 /* ═══ 행운 이벤트 (mvp_290) — 현황 · 참여 고객 · 1회 확인 추첨 · 회차 설정 ═══ */
 let LKA=null, LKA_EV=null, LKA_MODE='draw';
 const lkaNo=n=>'No.'+String(n).padStart(4,'0');
