@@ -1476,6 +1476,14 @@ html.fs-big .home-kpi{grid-template-columns:1fr 1fr}
 @media(max-width:480px){ .deep-btns{grid-template-columns:1fr} }
 /* ── v393 : 새 문의 응대 표시 ── */
 #cs_list .cs-this{margin:6px 0 -2px;font-size:calc(11.5px * var(--font-scale));font-weight:800;color:#1D4ED8}
+/* ── 오피스콘 버튼 주황 (머리의 상담 견적 파랑 · 견적서 발행 청록과 구분) · 계정 팝업 ── */
+.gtop .gtb{background:#C2410C;border-color:#C2410C;color:#fff} .gtop .gtb:hover{background:#9A3412;border-color:#9A3412}
+.gtop.open .gtb{background:#9A3412;border-color:#9A3412;color:#fff}
+#gaDlg .lvdlg{width:min(460px,100%)}
+.ga-row{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:8px 12px;padding:10px 0;border-top:1px solid var(--line)} .ga-row:first-child{border-top:0}
+.ga-l{font-size:calc(12.5px * var(--font-scale));font-weight:700;color:var(--muted);min-width:84px} .ga-v{font-weight:800;font-size:calc(15px * var(--font-scale));letter-spacing:.02em;word-break:break-all}
+.ga-row .btn{width:auto;min-height:40px;padding:0 14px;white-space:nowrap}
+@media(max-width:480px){ .ga-row{grid-template-columns:1fr auto} .ga-l{grid-column:1/-1} }
 </style>
 </head>
 <body>
@@ -1561,6 +1569,15 @@ try{ if(localStorage.getItem('staff_code') && (sessionStorage.getItem('st_open')
     <div class="csv-l">무엇을 할까요?</div>
     <div class="deep-btns"><button type="button" class="btn" id="deepView" onclick="deepView()">이 고객 상담 보기<small>상담 목록에서 찾고 상세를 엽니다</small></button><button type="button" class="btn ghost" onclick="deepAdd()">추가 상담 입력<small>같은 고객으로 한 건 더 남깁니다</small></button></div>
     <div class="btns" style="display:flex;margin-top:12px"><button type="button" class="btn ghost" style="width:auto;min-width:96px;margin-left:auto" onclick="deepClose()">닫기</button></div>
+  </div>
+</div>
+<div class="lvmask hidden" id="gaDlg" onclick="if(event.target===this)gaClose()" onkeydown="if(event.key==='Escape')gaClose()">
+  <div class="lvdlg" role="dialog" aria-modal="true" aria-labelledby="gaTitle">
+    <button type="button" class="lvx" onclick="gaClose()" aria-label="닫기">✕</button>
+    <h3 id="gaTitle">오피스콘 계정</h3>
+    <div id="gaBody"></div>
+    <p class="hint" style="margin:10px 0 0">비밀번호는 화면에 보이지 않게 가려 두었습니다. [비밀번호 복사]를 눌러 로그인 칸에 붙여 넣으세요.</p>
+    <div class="btns" style="display:flex;margin-top:14px"><button type="button" class="btn ghost" style="width:auto;min-width:96px;margin-left:auto" onclick="gaClose()">닫기</button></div>
   </div>
 </div>
 <div class="lvmask hidden" id="cSaveDlg" onclick="if(event.target===this)cSaveClose()" onkeydown="if(event.key==='Escape')cSaveClose()">
@@ -7820,10 +7837,19 @@ function gfabShow(){ const f=$('gtop'); if(!f) return;
   f.classList.toggle('hidden', !on); if(!on) f.classList.remove('open'); }
 document.addEventListener('click', e=>{ const f=$('gtop'); if(f && !e.target.closest('#gtop')) f.classList.remove('open'); });
 function pickGift(pre,name,price){ $(pre+'_gift').value=name; const a=$(pre+'_gift_amt'); a.value=price?Number(price).toLocaleString('ko-KR'):''; }
-function giftAcct(){ const L=(GIFTS&&GIFTS.links)||{};
-  const txt=`오피스콘 아이디: ${L.login_id||'-'}\n비밀번호: ${L.login_pw||'-'}\n기프티콘 전송 비밀번호: ${L.send_pw||'-'}`;
-  try{ navigator.clipboard&&navigator.clipboard.writeText(`${L.login_id||''}\t${L.login_pw||''}`); }catch(e){}
-  alert(txt+'\n\n(아이디·비밀번호는 클립보드에 복사됨)'); }
+/* [오피스콘 계정 보기] — 레이어 팝업에서 계정·비밀번호를 각각 복사 (전엔 alert 로 보여 주고 둘을 한꺼번에 복사) */
+async function gaCopy(v, what){ v=String(v||''); if(!v) return toast(what+'이(가) 등록돼 있지 않습니다','bad');
+  let ok=false; try{ if(navigator.clipboard&&window.isSecureContext){ await navigator.clipboard.writeText(v); ok=true; } }catch(e){}
+  if(!ok){ try{ const t=document.createElement('textarea'); t.value=v; t.setAttribute('readonly',''); t.style.cssText='position:fixed;left:-9999px;top:0'; document.body.appendChild(t); t.select(); ok=document.execCommand('copy'); t.remove(); }catch(e){} }
+  toast(ok?`${what} 복사했습니다 — 붙여 넣으세요`:'복사하지 못했습니다 — 길게 눌러 직접 복사하세요', ok?'ok':'bad'); }
+function giftAcct(){ const L=(GIFTS&&GIFTS.links)||{}; const f=$('gtop'); if(f) f.classList.remove('open');
+  const mask=v=>v?'•'.repeat(Math.min(String(v).length,10)):'(없음)';
+  const row=(lab,val,shown,btn,key)=>`<div class="ga-row"><div class="ga-l">${lab}</div><div class="ga-v">${esc(shown)}</div><button type="button" class="btn sm" ${val?'':'disabled'} onclick="gaCopy(GIFTS.links.${key},'${btn}')">${btn} 복사</button></div>`;
+  $('gaBody').innerHTML = row('아이디', L.login_id, L.login_id||'(없음)', '계정', 'login_id')
+    + row('비밀번호', L.login_pw, mask(L.login_pw), '비밀번호', 'login_pw')
+    + (L.send_pw ? row('기프티콘 전송 비밀번호', L.send_pw, mask(L.send_pw), '전송 비밀번호', 'send_pw') : '');
+  $('gaDlg').classList.remove('hidden'); setTimeout(()=>{ const b=$('gaDlg').querySelector('.ga-row .btn'); if(b) b.focus(); },50); }
+function gaClose(){ $('gaDlg').classList.add('hidden'); }
 
 /* ═══ 진행중 상담 : 보류 · 콜백 일정 · 종료 ═══ */
 async function ocAct(id, action, at, memo){ /* 재연락·보류 등 — 목록도 같이 새로 그린다 */
