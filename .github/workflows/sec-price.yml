@@ -1,0 +1,41 @@
+name: 삼성닷컴 주소·가격·포인트
+
+# 삼성닷컴 분류 목록(/sec/cxhr/pf/goodsList · 일반·구독)에서 모델 ↔ 상품번호·판매/구독 주소·정가·판매가·공용 쿠폰·적립 포인트를 받아
+# sec.page / sec.price 에 넣고, 바뀐 가격은 sec.price_hist 에 남긴다 (mvp_331). 관심 모델(구독 활성·고도몰 상품·진열 재고)인데
+# 목록에 없거나 옵션 형제라 가격이 없는 모델은 판매 페이지 원본 HTML(JSON-LD)로 보충한다(하루 400쪽까지).
+# 매일 05:20 KST (사진 05:40 · 포인트 06:00 앞) · 수동 실행 가능.
+# Secrets: SUPABASE_URL · SUPABASE_SERVICE_ROLE_KEY
+on:
+  schedule:
+    - cron: "20 20 * * *"   # 매일 05:20 KST
+  workflow_dispatch:
+    inputs:
+      models:
+        description: "지정 모델만 판매 페이지로 (쉼표 · 비우면 전체 목록 + 관심 모델 보충)"
+        type: string
+        default: ""
+      pages:
+        description: "보충 페이지 상한"
+        type: string
+        default: "400"
+
+concurrency:
+  group: sec-price
+  cancel-in-progress: false
+
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "20" }
+      - name: 수집 · 저장
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          ARGS="--pages ${{ inputs.pages || '400' }}"
+          [ -n "${{ inputs.models }}" ] && ARGS="$ARGS --models ${{ inputs.models }} --no-list"
+          node tools/secprice/collect.mjs $ARGS
