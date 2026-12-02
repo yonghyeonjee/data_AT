@@ -873,7 +873,7 @@ $('btnHtml').onclick=()=>{ const html=SELF_SRC.replace(/\/\*LIB\*\/[\s\S]*?\/\*L
 $('btnClear').onclick=()=>{ if(confirm('카드를 모두 지울까요? (사진 보관함은 남습니다)')){ S.cards=[]; render(); } };
 
 /* ── 저장한 목록: 서버(담당자 로그인) + 이 컴퓨터 ── */
-let DOC=null /* 'srv:7' | 'loc:L123' */, SRV_OK=false, SRV_IMAGES=new Set(), SRV_DOCS=[];
+let DOC=null /* 'srv:7' | 'loc:L123' */, SRV_OK=false, SRV_IMAGES=new Set(), SRV_DOCS=[], SRV_ME='';
 const LDOCS=()=>get('popc_docs_v1')||{};
 function srvSt(t,cls){ $('srvSt').textContent=t; $('srvSt').className='chip '+(cls||''); }
 function drawDocs(){ const L=LDOCS(), lk=Object.keys(L).sort((a,b)=>(L[b].at||'').localeCompare(L[a].at||''));
@@ -881,22 +881,33 @@ function drawDocs(){ const L=LDOCS(), lk=Object.keys(L).sort((a,b)=>(L[b].at||''
   $('docSel').innerHTML='<option value="">저장한 목록 불러오기…</option>'+
     (SRV_DOCS.length?`<optgroup label="서버 (모두 함께 씀)">${SRV_DOCS.map(d=>o('srv:'+d.id,`${d.title} · ${d.n}장 · ${d.by} ${String(d.at).slice(5,16).replace('T',' ')}`)).join('')}</optgroup>`:'')+
     (lk.length?`<optgroup label="이 컴퓨터">${lk.map(k=>o('loc:'+k,`${L[k].title} · ${(L[k].data.cards||[]).length}장 · ${String(L[k].at).slice(5,16).replace('T',' ')}`)).join('')}</optgroup>`:'');
-  if(DOC) $('docSel').value=DOC; }
+  if(DOC) $('docSel').value=DOC; try{ namePh(); }catch(e){} }
 addEventListener('focus',()=>{ if(!SRV_OK) srvInit(); });   /* 다른 탭에서 로그인하고 돌아오면 바로 서버 저장으로 */
 async function srvInit(){
-  try{ const j=await rpc('fn_pop_list',{p_code:null}); SRV_OK=true; srvSt(`✓ ${j.me} 님 · 서버에 저장됩니다`, 'good'); { const l=$('srvLogin'); if(l) l.remove(); } SRV_DOCS=j.docs||[]; SRV_IMAGES=new Set(j.images||[]); pullImages(); }
+  try{ const j=await rpc('fn_pop_list',{p_code:null}); SRV_OK=true; SRV_ME=j.me||''; srvSt(`✓ ${j.me} 님 · 서버에 저장됩니다`, 'good'); { const l=$('srvLogin'); if(l) l.remove(); } SRV_DOCS=j.docs||[]; SRV_IMAGES=new Set(j.images||[]); pullImages(); }
   catch(e){ SRV_OK=false; SRV_DOCS=[]; const noFn=e.status===404||/fn_pop_/.test(e.message); srvSt(noFn?'이 컴퓨터에만 저장 중 (서버 저장 준비 중)':'이 컴퓨터에만 저장 중 — 담당자 화면에 로그인하면 서버에 저장됩니다','warn'); if(!noFn&&!$('srvLogin')){ const l=document.createElement('a'); l.id='srvLogin'; l.href='/store'; l.target='_blank'; l.className='btn sm'; l.style.textDecoration='none'; l.textContent='담당자 화면 로그인 ↗'; $('srvSt').after(l); } }
   drawDocs(); }
 async function pullImages(){ if(!SRV_OK) return; const need=[...new Set(S.cards.map(c=>(c.model||'').toUpperCase()).filter(k=>k&&!LIB[k]&&SRV_IMAGES.has(k)))]; if(!need.length) return;
   try{ const m=await rpc('fn_pop_images',{p_code:null,p_models:need}); Object.assign(LIB,m||{}); saveLib(); render(); }catch(e){} }
 function cleanData(){ const data=JSON.parse(JSON.stringify(S)); data.cards.forEach(c=>{ Object.keys(c).forEach(k=>{ if(k[0]==='_'&&!k.startsWith('_own_')) delete c[k]; }); if(c.img&&c.img.startsWith('data:')&&c.img.length>400000) c.img=''; }); return data; }
+/* 저장 (2026-12-02) — 목록은 여러 개. 이름이 다르면 새 목록, 같은 이름이 이미 있으면 덮어쓸지 묻는다. 이름을 비우면 '사용자명 1', '사용자명 2' … 로 */
+function docTitles(){ const L=LDOCS(); return SRV_OK ? SRV_DOCS.map(d=>({key:'srv:'+d.id,title:String(d.title||'').trim(),by:d.by,at:d.at,n:d.n})) : Object.keys(L).map(k=>({key:'loc:'+k,title:String(L[k].title||'').trim(),at:L[k].at,n:(L[k].data.cards||[]).length})); }
+function nextName(){ const base=(SRV_ME||'내 목록').trim(), used=new Set(docTitles().map(x=>x.title)); for(let n=1;n<1000;n++){ const t=base+' '+n; if(!used.has(t)) return t; } return base+' '+Date.now(); }
+function namePh(){ const el=$('docTitle'); if(el) el.placeholder=`목록 이름 (비우면 '${nextName()}')`; }
 async function saveDoc(){
-  let title=$('docTitle').value.trim(); if(!title){ title=prompt('목록 이름을 넣어 주세요 (예: 12월 김치냉장고 진열가)', `${S.ev?(S.evName||'행사')+' ':''}POP ${today().slice(5)}`); if(!title) return; $('docTitle').value=title; }
-  const data=cleanData();
-  if(SRV_OK){ try{ const id=DOC&&DOC.startsWith('srv:')?+DOC.slice(4):null; const r=await rpc('fn_pop_save',{p_code:null,p_id:id,p_title:title,p_data:data}); DOC='srv:'+r.id; toast(`「${title}」 서버에 저장했습니다`); await srvInit(); return; }catch(e){ toast('서버 저장 못 함 — 이 컴퓨터에 저장합니다: '+e.message); } }
-  const L=LDOCS(); const id=DOC&&DOC.startsWith('loc:')?DOC.slice(4):'L'+Date.now(); L[id]={title,at:new Date().toISOString(),data};
+  let title=$('docTitle').value.trim(); if(!title){ title=nextName(); $('docTitle').value=title; }
+  const same=docTitles().find(x=>x.title===title);
+  if(same){ const who=same.by?` · ${same.by} 님`:'', when=same.at?` · ${String(same.at).slice(5,16).replace('T',' ')}`:'';
+    if(!confirm(`「${title}」 이름으로 저장한 목록이 이미 있습니다 (${same.n||0}장${who}${when}).
+
+지금 카드로 덮어쓸까요?
+
+[취소] = 저장하지 않음 — 따로 남기려면 이름을 바꿔 저장하세요.`)) return toast('저장하지 않았습니다 — 이름을 바꾸면 새 목록으로 저장됩니다'); }
+  const data=cleanData(), how=same?'덮어썼습니다':'새 목록으로 저장했습니다';
+  if(SRV_OK){ try{ const id=same&&same.key.startsWith('srv:')?+same.key.slice(4):null; const r=await rpc('fn_pop_save',{p_code:null,p_id:id,p_title:title,p_data:data}); DOC='srv:'+r.id; toast(`「${title}」 서버에 ${how}`); await srvInit(); namePh(); return; }catch(e){ toast('서버 저장 못 함 — 이 컴퓨터에 저장합니다: '+e.message); } }
+  const L=LDOCS(); const lid=same&&same.key.startsWith('loc:')?same.key.slice(4):'L'+Date.now(); L[lid]={title,at:new Date().toISOString(),data};
   if(!put('popc_docs_v1',L)) return toast('이 컴퓨터 저장공간이 찼습니다 — [파일로 저장]을 써 주세요');
-  DOC='loc:'+id; drawDocs(); toast(`「${title}」 이 컴퓨터에 저장했습니다`); }
+  DOC='loc:'+lid; drawDocs(); namePh(); toast(`「${title}」 이 컴퓨터에 ${how}`); }
 $('btnSrvSave').onclick=saveDoc; $('btnQuick').onclick=saveDoc;
 $('docSel').onchange=async e=>{ const v=e.target.value; if(!v) return;
   try{ let d; if(v.startsWith('srv:')){ d=await rpc('fn_pop_get',{p_code:null,p_id:+v.slice(4)}); } else { const x=LDOCS()[v.slice(4)]; if(!x) throw new Error('목록을 찾지 못했습니다'); d={title:x.title,data:x.data}; }
