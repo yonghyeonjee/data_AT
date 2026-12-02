@@ -324,6 +324,16 @@ button:focus-visible,input:focus-visible,[tabindex]:focus-visible{outline:3px so
 .catchip{font-family:var(--mono);font-size:11px;color:var(--ink-2);background:#F2F4F7;border:1px solid var(--rule-soft);
   border-radius:3px;padding:2px 6px;white-space:nowrap}
 .moreline{text-align:center;padding-top:11px}
+/* 상품 구분 탭 — 전체 · 대물 · 소모품 (2026-12-03) */
+.tabs.pkind{margin:0 0 12px;justify-content:flex-start}
+/* 상품 20개씩 페이지 (2026-12-03) */
+.pager{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:4px;padding-top:12px}
+.pager button{font-family:var(--sans);font-size:13px;font-weight:650;min-width:32px;height:30px;padding:0 9px;background:#F2F4F7;color:var(--ink-2);border:1px solid transparent;border-radius:8px;cursor:pointer}
+.pager button:hover:not(:disabled){background:var(--navy-soft)}
+.pager button[aria-current="page"]{background:var(--ink);color:#fff;border-color:var(--ink)}
+.pager button:disabled{opacity:.4;cursor:default}
+.pager .pg-gap{color:#8A9099;padding:0 2px}
+.pager .pg-info{font-family:var(--sans);font-size:12.5px;color:#6B727C;margin-left:8px}
 .moreline button{font-family:var(--sans);font-size:13px;font-weight:600;background:#F2F4F7;color:var(--ink-2);
   border:1px solid var(--rule-soft);border-radius:6px;padding:8px 24px;cursor:pointer}
 .moreline button:hover{background:var(--navy-soft)}
@@ -752,7 +762,7 @@ body{background:
             <button data-t="c" aria-pressed="false">카테고리</button>
           </div>
         </div>
-        <div class="card-b"><div id="toppr"></div></div>
+        <div class="card-b"><div class="tabs pkind" role="group" aria-label="상품 구분"><button data-k="a" aria-pressed="true">전체</button><button data-k="b" aria-pressed="false">대물</button><button data-k="c" aria-pressed="false">소모품</button></div><div id="toppr"></div><div class="pager" id="tppager"></div></div>
       </div>
       <div class="sp5" id="finds"></div>
     </div>
@@ -789,13 +799,14 @@ body{background:
         <div class="tabs" id="psort"><button data-s="n" aria-pressed="true">금액순</button><button data-s="q" aria-pressed="false">수량순</button></div>
         <input class="psearch" id="psearch" type="search" placeholder="상품명·모델 검색"></div>
       <div class="card-b">
+        <div class="tabs pkind" role="group" aria-label="상품 구분"><button data-k="a" aria-pressed="true">전체</button><button data-k="b" aria-pressed="false">대물</button><button data-k="c" aria-pressed="false">소모품</button></div>
         <div class="chips tight" id="mallchips" style="margin-bottom:12px"></div>
         <div class="chips tight" id="catchips" style="margin-bottom:14px"></div>
         <table class="tbl"><thead><tr>
           <th class="l" style="width:34px">#</th><th class="l">상품</th>
           <th class="hide-s">카테고리</th><th class="hide-s sortable" data-s="q" title="수량순 정렬">수량</th><th class="sortable" data-s="n" title="금액순 정렬">금액</th>
         </tr></thead><tbody id="prows"></tbody></table>
-        <div class="moreline"><button id="pmore">더 보기</button></div>
+        <div class="pager" id="ppager"></div>
       </div>
     </div>
     <div class="card sp12 fold" data-fk="d_mx" data-open="0">
@@ -918,7 +929,13 @@ const SUBC=(DATA.subc&&Array.isArray(DATA.subc.rows))?DATA.subc:null;   /* 구�
 const SSUB=!!SUBC;   /* v417 — 매장 일반·구독 카드는 어느 기준(DPS·원장)이든 같은 정의: 일반 = 매장 사원 DPS 실적 전부(사원별목표/실적과 같은 금액) · 구독 = 구독 계약. 전엔 DPS 기준만 구독 전표로 일반을 갈라 두 기준 숫자가 달랐다 */
 const LSUB=DATA.mode==='ledger'&&!!SUBC;   /* 원장 기준(mvp_301): 매장 = 매장 사원의 DPS 실적 전부(일반) · 구독 = 구독 계약(신청일 기준) — 전표로 가르지 않는다 */
 const CC=DATA.ccells||[];   /* 고객 셀 [일, 채널, 구매 고객(고객×일), 그중 첫 구매] (2026-09-19) */
-let pMall=-1, pCat=null, pQ='', pLimit=30, pTab='p', wfTab='ch';
+let pMall=-1, pCat=null, pQ='', pPage=0, tpPage=0, pTab='p', wfTab='ch';
+const P_PER=20;   /* 상품은 한 페이지에 20개 (2026-12-03) */
+/* 상품 구분 (2026-12-03) — a 전체 · b 대물(소모품이 아닌 것) · c 소모품(카테고리 토너·잉크 / 필터·소모품 / 리모컨·액세서리) */
+const P_CONS=new Set(['토너·잉크','필터·소모품','리모컨·액세서리']), P_KIND_NM={a:'전체',b:'대물',c:'소모품'};
+let pKind='a'; try{ const v=sessionStorage.getItem('dash_pkind'); if(v==='b'||v==='c') pKind=v; }catch(e){}
+function kindOk(cat,k){ return k==='c'?P_CONS.has(cat):k==='b'?!P_CONS.has(cat):true; }
+function syncKind(){ document.querySelectorAll('.pkind button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.k===pKind?'true':'false')); }
 let pSort='n'; try{ if(sessionStorage.getItem('dash_psort')==='q') pSort='q'; }catch(e){}   /* 상품 목록 정렬: n 금액 · q 수량 */
 let dirtyDetail=true;
 
@@ -1249,9 +1266,9 @@ function drawAbar(){
       if(k==='mall')pMall=-1;
       if(k==='cat')pCat=null;
       if(k==='q'){pQ='';$('#psearch').value='';}
-      pLimit=30;render();});
+      pPage=0;render();});
     $('#clr-all').onclick=()=>{
-      focus=null;pMall=-1;pCat=null;pQ='';pLimit=30;$('#psearch').value='';
+      focus=null;pMall=-1;pCat=null;pQ='';pPage=0;$('#psearch').value='';
       SEL=new Set(CH.map((c,i)=>i));scope='all';selSave();syncScopeBtns();
       render(); if($('#cpop'))drawChPick(); if(view==='c')setView('o');};
   }
@@ -1282,13 +1299,26 @@ function donut(segs,size,thick){
       +' transform="rotate(-90 '+cx+' '+cx+')"><title>'+esc(g.l)+' '+wonS(g.v)+'</title></circle>';
     off+=len;});
   return '<svg class="dn" viewBox="0 0 '+size+' '+size+'" role="img">'+s+'</svg>';}
-function hbars(list,color){
-  const mx=list.length?Math.max(...list.map(x=>x.v)):1;
+/* 페이지 버튼 — 20개씩 (2026-12-03) · 한 페이지면 숨긴다 */
+function drawPager(el,page,n,go){
+  const tp=Math.max(1,Math.ceil(n/P_PER));
+  if(tp<=1){el.style.display='none';el.innerHTML='';return;}
+  el.style.display='';
+  const nums=[];for(let i=0;i<tp;i++)if(i===0||i===tp-1||Math.abs(i-page)<=2)nums.push(i);
+  let h='<button data-g="'+(page-1)+'"'+(page<=0?' disabled':'')+' aria-label="이전 페이지">‹</button>',last=-1;
+  nums.forEach(i=>{if(i-last>1)h+='<span class="pg-gap">…</span>';
+    h+='<button data-g="'+i+'"'+(i===page?' aria-current="page"':'')+'>'+(i+1)+'</button>';last=i;});
+  h+='<button data-g="'+(page+1)+'"'+(page>=tp-1?' disabled':'')+' aria-label="다음 페이지">›</button>'
+    +'<span class="pg-info">'+(page*P_PER+1)+'–'+Math.min(n,(page+1)*P_PER)+' / '+n.toLocaleString()+'</span>';
+  el.innerHTML=h;
+  el.querySelectorAll('button').forEach(b=>b.onclick=()=>{const g=+b.dataset.g;if(g>=0&&g<tp&&g!==page)go(g);});}
+function hbars(list,color,opt){
+  const st=(opt&&opt.start)||0, mx=(opt&&opt.mx)||(list.length?Math.max(...list.map(x=>x.v)):1);
   return list.map((x,i)=>'<div class="rk"'+(x.id!==undefined?' data-id="'+x.id+'" tabindex="0" role="button"':' style="cursor:default"')+'>'
-    +'<span class="rk-n">'+(i+1)+'</span><div class="rk-b"><div class="rk-t">'
+    +'<span class="rk-n">'+(st+i+1)+'</span><div class="rk-b"><div class="rk-t">'
     +'<span class="rk-nm">'+esc(x.l)+(x.sub?'<em>'+esc(x.sub)+'</em>':'')+'</span>'
     +'<span class="rk-v">'+wonS(x.v)+'</span></div>'
-    +'<div class="rk-tr"><i style="width:'+Math.max(1,x.v/mx*100)+'%;background:'+(typeof color==='function'?color(i):color)+'"></i></div></div>'
+    +'<div class="rk-tr"><i style="width:'+Math.max(1,x.v/mx*100)+'%;background:'+(typeof color==='function'?color(st+i):color)+'"></i></div></div>'
     +'<div class="rk-m"><span class="rk-p">'+(x.q||'')+'</span><span class="rk-s">'+(x.note||'')+'</span></div></div>').join('');}
 
 /* ===== KPI ===== */
@@ -1732,7 +1762,7 @@ function selMonths(lo,hi){
   const l=DAYS[l0].slice(0,7),h=DAYS[h0].slice(0,7),s=new Set();
   PM.forEach((m,i)=>{if(m>=l&&m<=h)s.add(i);});
   return s;}
-function prodAgg(useFilters,ci){   /* ci 를 주면 그 채널 안에서만 (채널 화면 카테고리 구성) */
+function prodAgg(useFilters,ci,kind){   /* ci 를 주면 그 채널 안에서만 (채널 화면 카테고리 구성) */
   const q=useFilters?pQ.toLowerCase():'';
   const mset=selMonths(),byP={},byCat={};
   for(let k=0;k<PC.length;k++){
@@ -1741,6 +1771,7 @@ function prodAgg(useFilters,ci){   /* ci 를 주면 그 채널 안에서만 (채
     if(ci!==undefined&&ci!==null&&c[1]!==ci)continue;
     if(useFilters&&pMall>=0&&c[1]!==pMall)continue;
     const meta=PR[c[2]];
+    if(kind&&kind!=='a'&&!kindOk(meta[2],kind))continue;
     if(q&&meta[0].toLowerCase().indexOf(q)<0&&meta[1].toLowerCase().indexOf(q)<0)continue;
     const n=c[4]-c[5];
     let t=byCat[meta[2]];if(!t)t=byCat[meta[2]]={g:0,r:0,n:0,q:0,cnt:new Set()};
@@ -1790,10 +1821,12 @@ function catSubHtml(pa, cat, key){
   return '<div class="rk-sub" data-cat="'+esc(cat)+'">'+hbars(top.map(x=>({l:prLbl(x.id),v:x.o[key],q:x.o.q.toLocaleString()+'개',
     note:'카테고리 내 '+pct(x.o[key],tot).toFixed(1)+'%',id:x.id})), i=>i<3?'#1428A0':'#3E5BC9')
     +(items.length>10?'<div class="note" style="padding:4px 9px">외 '+(items.length-10)+'종 — 상세의 상품 목록에서 카테고리 칩으로 전부 봅니다</div>':'')+'</div>';}
-function drawTopPr(){
+function drawTopPr(keep){
+  if(!keep)tpPage=0;
   $('#ptabs').querySelectorAll('button').forEach(el=>el.setAttribute('aria-pressed',el.dataset.t===pTab));
   if(!NP){$('#toppr').innerHTML='<div class="empty">상품 데이터 없음</div>';$('#tp-note').textContent='';return;}
-  const key=mkey(),pa=prodAgg(false);
+  syncKind();
+  const key=mkey(),pa=prodAgg(false,undefined,pKind), kn=pKind==='a'?'':P_KIND_NM[pKind]+' · ';
   if(pTab==='c'){
     $('#pv-title').textContent='카테고리';
     const cats=Object.keys(pa.byCat).map(c=>({c:c,v:pa.byCat[c][key],n:pa.byCat[c].cnt.size,q:pa.byCat[c].q}))
@@ -1812,19 +1845,26 @@ function drawTopPr(){
     $('#toppr').querySelectorAll('.rk-sub .rk').forEach(el=>{
       el.onclick=e=>{e.stopPropagation();openPr(+el.dataset.id);};
       el.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();e.stopPropagation();openPr(+el.dataset.id);}};});
-    $('#tp-note').textContent=cats.length+'개 카테고리 · '+scopeName()+' · 누르면 상위 상품 10종';
+    $('#tp-note').textContent=kn+cats.length+'개 카테고리 · '+scopeName()+' · 누르면 상위 상품 10종';
+    $('#tppager').style.display='none';
     return;}
-  $('#pv-title').textContent='상위 상품'+(PMODEL?' · 모델번호 (온라인 주문)':'');
-  const items=Object.keys(pa.byP).map(id=>({id:+id,o:pa.byP[id]})).filter(x=>x.o[key]>0).sort((x,y)=>y.o[key]-x.o[key]).slice(0,10);
+  $('#pv-title').textContent='상위 상품'+(PMODEL?' · 모델번호 (온라인·VMS 주문)':'');
+  const items=Object.keys(pa.byP).map(id=>({id:+id,o:pa.byP[id]})).filter(x=>x.o[key]>0).sort((x,y)=>y.o[key]-x.o[key]);
   const tot=Object.keys(pa.byP).reduce((s,id)=>s+Math.max(0,pa.byP[id][key]),0)||1;
-  $('#toppr').innerHTML=hbars(items.map(x=>({l:prLbl(x.id),sub:PR[x.id][2],v:x.o[key],
-    q:x.o.q.toLocaleString()+'개',note:'비중 '+pct(x.o[key],tot).toFixed(1)+'%',id:x.id})),i=>i<3?'#1428A0':'#3E5BC9');
+  tpPage=Math.max(0,Math.min(tpPage,Math.ceil(items.length/P_PER)-1));
+  const tst=tpPage*P_PER;
+  $('#toppr').innerHTML=hbars(items.slice(tst,tst+P_PER).map(x=>({l:prLbl(x.id),sub:PR[x.id][2],v:x.o[key],
+    q:x.o.q.toLocaleString()+'개',note:'비중 '+pct(x.o[key],tot).toFixed(1)+'%',id:x.id})),i=>i<3?'#1428A0':'#3E5BC9',{start:tst,mx:items.length?items[0].o[key]:1});
+  drawPager($('#tppager'),tpPage,items.length,g=>{tpPage=g;drawTopPr(true);});
   $('#toppr').querySelectorAll('.rk').forEach(el=>{
     el.onclick=()=>openPr(+el.dataset.id);
     el.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();openPr(+el.dataset.id);}};});
-  $('#tp-note').textContent='상위 10종 · 누르면 상세';
+  $('#tp-note').textContent=kn+items.length.toLocaleString()+'종 · 20개씩 · 누르면 상세';
 }
 $('#ptabs').querySelectorAll('button').forEach(el=>el.onclick=()=>{pTab=el.dataset.t;drawTopPr();});
+document.querySelectorAll('.pkind button').forEach(el=>el.onclick=()=>{ pKind=el.dataset.k; try{ sessionStorage.setItem('dash_pkind',pKind); }catch(e){}
+  if(pCat&&!kindOk(pCat,pKind)) pCat=null;   /* 고른 카테고리가 이 구분에 없으면 푼다 */
+  pPage=0; drawTopPr(); drawPList(); drawAbar(); });
 
 /* ===== 드로어 ===== */
 function openDrawer(name,sub,html){
@@ -2040,7 +2080,7 @@ function drawStrip(){
         +'<td class="c-num">'+wonS(x.v)+'</td><td class="hide-s" style="text-align:right">'+d+'</td>'
         +'<td class="hide-s"><div class="sharebar"><i style="width:'+Math.min(100,Math.max(0,pct(x.v,mc.tot)))+'%"></i></div><span class="pct">'+pct(x.v,mc.tot).toFixed(1)+'%</span></td>'
         +'<td class="hide-s c-num">'+x.q.toLocaleString()+'개</td></tr>';}).join('');
-    $('#strip').querySelectorAll('tr').forEach(tr=>tr.onclick=()=>{ const c=tr.dataset.cat; pCat=(pCat===c)?null:c; pMall=focus; pLimit=30; drawPList(); drawAbar(); drawStrip(); });
+    $('#strip').querySelectorAll('tr').forEach(tr=>tr.onclick=()=>{ const c=tr.dataset.cat; pCat=(pCat===c)?null:c; pMall=focus; pPage=0; drawPList(); drawAbar(); drawStrip(); });
     return; }
   $('#strip-title').textContent='채널별 성적표';
   $('#strip-note').textContent='행을 누르면 채널 상세 · 다시 누르면 해제';
@@ -2074,42 +2114,43 @@ function kdStripRows(i,key,tot){ const k=kdVals(cur,key),p=prv?kdVals(prv,key):n
       +'<td class="hide-s">'+(o.r>0?'<span class="pct'+(rr>=20?' warn':'')+'">'+rr.toFixed(1)+'%</span>':'<span class="pct">–</span>')+'</td></tr>'; }).join(''); }
 function drawPList(){
   if(!NP){$('#pl-note').textContent='상품 데이터 없음';return;}
-  const key=mkey(),pa=prodAgg(true);
+  syncKind();
+  const key=mkey(),pa=prodAgg(true,undefined,pKind);
   const seen={},malls=[];
   for(const c of PC){if(!seen[c[1]]&&inScope(c[1])){seen[c[1]]=1;malls.push(c[1]);}}
   malls.sort((x,y)=>CH[x].name<CH[y].name?-1:1);
   $('#mallchips').innerHTML='<button data-m="-1"'+(pMall===-1?' aria-pressed="true"':'')+'>전체 몰</button>'
     +malls.map(i=>'<button data-m="'+i+'"'+(pMall===i?' aria-pressed="true"':'')+'>'+esc(CH[i].name)+'</button>').join('');
-  $('#mallchips').querySelectorAll('button').forEach(el=>el.onclick=()=>{pMall=+el.dataset.m;pLimit=30;drawPList();drawAbar();});
+  $('#mallchips').querySelectorAll('button').forEach(el=>el.onclick=()=>{pMall=+el.dataset.m;pPage=0;drawPList();drawAbar();});
   const cats=Object.keys(pa.byCat).map(c=>({c:c,v:pa.byCat[c][key]})).filter(x=>x.v>0).sort((x,y)=>y.v-x.v);
   const cTot=cats.reduce((s,x)=>s+x.v,0)||1;
   $('#catchips').innerHTML='<button data-c=""'+(pCat===null?' aria-pressed="true"':'')+'>전체 카테고리</button>'
     +cats.map(x=>'<button data-c="'+esc(x.c)+'"'+(pCat===x.c?' aria-pressed="true"':'')+'>'+esc(x.c)+' '+pct(x.v,cTot).toFixed(0)+'%</button>').join('');
   $('#catchips').querySelectorAll('button').forEach(el=>el.onclick=()=>{
-    const c=el.dataset.c||null;pCat=(pCat===c)?null:c;pLimit=30;drawPList();drawAbar();});
+    const c=el.dataset.c||null;pCat=(pCat===c)?null:c;pPage=0;drawPList();drawAbar();});
   const items=Object.keys(pa.byP).map(id=>({id:+id,o:pa.byP[id]})).filter(x=>x.o[key]!==0)
     .sort((x,y)=>pSort==='q'?((y.o.q-x.o.q)||(y.o[key]-x.o[key])):((y.o[key]-x.o[key])||(y.o.q-x.o.q)));
   const tot=items.reduce((s,x)=>s+x.o[key],0)||1;
   $('#psort').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.s===pSort?'true':'false'));
   document.querySelectorAll('#prows').forEach(tb=>tb.closest('table').querySelectorAll('th.sortable').forEach(th=>{
     const on=th.dataset.s===pSort; th.classList.toggle('sorted',on); th.textContent=(th.dataset.s==='q'?'수량':'금액')+(on?' ▼':'');}));
-  $('#prows').innerHTML=items.slice(0,pLimit).map((x,i)=>{
+  pPage=Math.max(0,Math.min(pPage,Math.ceil(items.length/P_PER)-1));
+  const pst=pPage*P_PER;
+  $('#prows').innerHTML=items.slice(pst,pst+P_PER).map((x,i)=>{
     const m=PR[x.id];
-    return '<tr data-p="'+x.id+'"><td class="c-num" style="text-align:left;color:#6B727C">'+(i+1)+'</td>'
+    return '<tr data-p="'+x.id+'"><td class="c-num" style="text-align:left;color:#6B727C">'+(pst+i+1)+'</td>'
       +'<td><span class="p-name"><span class="p-model" style="display:inline;margin:0 6px 0 0;color:var(--ink)">'+esc(m[0])+'</span>'+esc(m[1])+'</span></td>'
       +'<td class="hide-s"><span class="catchip">'+esc(m[2])+'</span></td>'
       +'<td class="c-num hide-s">'+x.o.q.toLocaleString()+'</td>'
       +'<td class="c-num">'+wonS(x.o[key])+' <span class="pct" style="display:inline">'+pct(x.o[key],tot).toFixed(1)+'%</span></td></tr>';}).join('');
   $('#prows').querySelectorAll('tr').forEach(tr=>tr.onclick=()=>openPr(+tr.dataset.p));
-  $('#pmore').style.display=items.length>pLimit?'':'none';
-  $('#pmore').textContent='더 보기 ('+Math.min(pLimit,items.length)+' / '+items.length+')';
-  $('#pl-note').textContent=[pMall>=0?CH[pMall].name:'전체 몰',pCat,pQ?'"'+pQ+'"':null].filter(Boolean).join(' · ')
+  drawPager($('#ppager'),pPage,items.length,g=>{pPage=g;drawPList();});
+  $('#pl-note').textContent=[pKind==='a'?null:P_KIND_NM[pKind],pMall>=0?CH[pMall].name:'전체 몰',pCat,pQ?'"'+pQ+'"':null].filter(Boolean).join(' · ')
     +' · '+items.length+'종 · '+(pSort==='q'?'수량순':'금액순')+' · '+(PDAY?'기간 집계':'월 단위 집계');}
-function setPSort(sv){ pSort=sv==='q'?'q':'n'; try{ sessionStorage.setItem('dash_psort',pSort); }catch(e){} pLimit=30; drawPList(); }
+function setPSort(sv){ pSort=sv==='q'?'q':'n'; try{ sessionStorage.setItem('dash_psort',pSort); }catch(e){} pPage=0; drawPList(); }
 $('#psort').querySelectorAll('button').forEach(el=>el.onclick=()=>setPSort(el.dataset.s));
 document.querySelectorAll('#prows').forEach(tb=>tb.closest('table').querySelectorAll('th.sortable').forEach(th=>th.onclick=()=>setPSort(th.dataset.s)));
-$('#psearch').addEventListener('input',function(){pQ=this.value.trim();pLimit=30;drawPList();drawAbar();});
-$('#pmore').onclick=()=>{pLimit+=50;drawPList();};
+$('#psearch').addEventListener('input',function(){pQ=this.value.trim();pPage=0;drawPList();drawAbar();});
 function drawMx(){
   if(focus!==null){   /* 몰 필터 → 월 × 카테고리 (그 몰 안에서만) */
     const nm=CH[focus].name, key=mkey();
