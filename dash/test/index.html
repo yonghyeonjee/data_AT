@@ -284,6 +284,9 @@ button:focus-visible,input:focus-visible,[tabindex]:focus-visible{outline:3px so
 #pnl-models td,#pnl-chans td{white-space:nowrap}
 #pnl-mhead th.srt{cursor:pointer;user-select:none} #pnl-mhead th.srt:hover{color:var(--ink)} #pnl-mhead th.on{color:var(--navy)}
 #pnl-kpis{grid-template-columns:repeat(6,1fr)}
+#pnl-sec:not(.open) .pnl-d{display:none}
+#pnl-open{margin-left:8px;font-weight:650}
+#pnl-sec:not(.open) #pnl-kpis{margin-bottom:4px}
 @media(max-width:1320px){#pnl-kpis{grid-template-columns:repeat(3,1fr)}}
 @media(max-width:900px){#pnl-kpis{grid-template-columns:repeat(2,1fr)}}
 .tbl td{padding:9px 8px;border-bottom:1px solid var(--rule-soft);vertical-align:middle;font-size:14px}
@@ -641,20 +644,21 @@ body{background:
           <button data-i="1" aria-pressed="true">장려금 포함</button>
           <button data-i="0" aria-pressed="false">장려금 제외</button>
         </div>
+        <button class="clearbtn" id="pnl-open" aria-expanded="false" title="품목별 · 판매 채널별 · 모델번호별 손익">상세 보기 ▾</button>
       </div>
       <div class="kpis" id="pnl-kpis"></div>
-      <div class="card-b"><div class="mx-scroll"><table class="tbl pnltbl"><thead><tr>
+      <div class="card-b pnl-d"><div class="mx-scroll"><table class="tbl pnltbl"><thead><tr>
         <th class="l">품목</th><th>수량</th><th>매출</th><th>원가</th><th class="pnl-fee">수수료</th><th class="pnl-inc">장려금</th><th>이익</th><th>이익률</th>
       </tr></thead><tbody id="pnl-cats"></tbody></table></div>
       <p class="note" id="pnl-foot" style="margin:10px 2px 0;line-height:1.7"></p></div>
     </div></div>
-    <div class="grid"><div class="card sp12">
+    <div class="grid pnl-d"><div class="card sp12">
       <div class="card-h"><h2>판매 채널별 손익</h2><span class="note">채널을 누르면 아래 모델 표가 그 채널로 좁혀짐 · 다시 누르면 해제</span></div>
       <div class="card-b"><div class="mx-scroll"><table class="tbl pnltbl"><thead><tr>
         <th class="l">판매 채널</th><th>모델 수</th><th>수량</th><th>매출</th><th>원가</th><th class="pnl-fee">수수료</th><th class="pnl-inc">장려금</th><th>이익</th><th>이익률</th>
       </tr></thead><tbody id="pnl-chans"></tbody></table></div></div>
     </div></div>
-    <div class="grid"><div class="card sp12" id="pnl-dcard">
+    <div class="grid pnl-d"><div class="card sp12" id="pnl-dcard">
       <div class="card-h"><h2>모델번호별 손익</h2><span class="note" id="pnl-mnote"></span>
         <div class="tabs" id="pnl-view">
           <button data-v="m" aria-pressed="true">모델별</button>
@@ -2619,6 +2623,10 @@ $('#pnl-fcat').addEventListener('change',e=>{ PNL_F.cat=e.target.value; paintPnl
 $('#pnl-q').addEventListener('input',e=>{ PNL_F.q=e.target.value; paintPnlDetail(); });
 $('#pnl-loss').addEventListener('change',e=>{ PNL_F.loss=e.target.checked; paintPnlDetail(); });
 $('#pnl-csv').addEventListener('click',pnlCsv);
+/* 기본은 요약(지표 6칸)만 · [상세 보기] 를 눌러야 품목·채널·모델 표 */
+function pnlOpen(on){ const sec=$('#pnl-sec'), b=$('#pnl-open'); sec.classList.toggle('open',on); b.setAttribute('aria-expanded',on); b.textContent=on?'상세 접기 ▴':'상세 보기 ▾'; try{ sessionStorage.setItem('dash_pnl_open',on?'1':'0'); }catch(e){} }
+$('#pnl-open').addEventListener('click',()=>pnlOpen(!$('#pnl-sec').classList.contains('open')));
+(()=>{ let o='0'; try{ o=sessionStorage.getItem('dash_pnl_open')||'0'; }catch(e){} pnlOpen(o==='1'); })();
 function paintPnl(){
   if(!PNL) return;
   const inc=PNL_INC, fee=PNL_FEE, T=Object.assign({amt:0,cost:0,inc:0,fee:0},PNL.tot||{});
