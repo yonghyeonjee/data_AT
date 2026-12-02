@@ -429,3 +429,8 @@ revoke all on function public.fn_pnl_fee_set(text, text, numeric, numeric, text,
 revoke all on function public.fn_pnl_price_list(date) from public, anon;
 revoke all on function public.fn_pnl_price_set(date, text, bigint, text) from public, anon;
 grant execute on function public.fn_pnl_set_get(), public.fn_pnl_fee_set(text, text, numeric, numeric, text, boolean), public.fn_pnl_price_list(date), public.fn_pnl_price_set(date, text, bigint, text) to authenticated, service_role;
+
+-- ── mvp_335f (2026-12-03) · 사이드바 대시보드 묶음에 [손익 설정] 메뉴 (화면 코드 pnlset) ──
+insert into core.menu_item (code, group_code, label, sort, state, note)
+values ('pnlset', 'dashboard', '손익 설정', 40, 'on', '채널 수수료 · 카드 수수료 · 제품가 데이터 (관리자)')
+on conflict (code) do update set group_code = excluded.group_code, label = excluded.label, sort = excluded.sort, state = excluded.state, note = excluded.note, updated_at = now();
