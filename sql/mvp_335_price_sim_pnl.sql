@@ -335,3 +335,97 @@ end $function$;
 
 revoke all on function public.fn_dash_pnl_pub(text, date, date) from public;
 grant execute on function public.fn_dash_pnl_pub(text, date, date) to anon, authenticated, service_role;
+
+-- ── mvp_335e (2026-12-03) · 손익 설정 화면(관리자 콘솔 › 대시보드 › 손익 설정) — 채널 수수료 · 카드 수수료 · 제품가(가격시뮬) · 관리자 전용 ──
+alter table core.pnl_fee add column if not exists card_rate numeric not null default 0;
+alter table core.pnl_fee add column if not exists updated_by text;
+-- 카드 수수료로 넣었던 값은 카드 칸으로
+update core.pnl_fee set card_rate = rate, rate = 0, note = '직판카드 3% 를 임시 적용' where channel in ('매장(시흥)', '직판') and cat = '' and card_rate = 0 and rate = 3;
+
+-- 손익 계산: 수수료 = 매출 × (채널 수수료율 + 카드 수수료율) — core.f_dash_pnl 의 fee 식만 바꿈
+do $$ declare d text := pg_get_functiondef('core.f_dash_pnl(date,date)'::regprocedure);
+begin
+  if position('f1.card_rate' in d) = 0 then
+    execute replace(d, 'coalesce(f1.rate, f0.rate, 0)', 'coalesce(f1.rate + f1.card_rate, f0.rate + f0.card_rate, 0)');
+  end if;
+end $$;
+
+-- 수집기 엑셀의 빈 노란 칸이 화면에서 넣은 공급가를 지우지 않게 (지우기는 설정 화면에서) — fn_price_sim_upsert 의 두 줄만 바꿈
+do $$ declare d text := pg_get_functiondef('public.fn_price_sim_upsert(date,jsonb)'::regprocedure);
+begin
+  if position('coalesce(s.manual_supply, t.manual_supply)' in d) = 0 then
+    execute replace(replace(d,
+      'manual_supply = case when s.has_man then s.manual_supply else t.manual_supply end',
+      'manual_supply = case when s.has_man then coalesce(s.manual_supply, t.manual_supply) else t.manual_supply end'),
+      'manual_at     = case when s.has_man and s.manual_supply is distinct from t.manual_supply then now() else t.manual_at end',
+      'manual_at     = case when s.has_man and s.manual_supply is not null and s.manual_supply is distinct from t.manual_supply then now() else t.manual_at end');
+  end if;
+end $$;
+
+create or replace function public.fn_pnl_set_get()
+ returns jsonb language plpgsql stable security definer set search_path to 'public', 'core', 'dps'
+as $function$
+begin
+  if core.f_role() <> 'admin' then raise exception '권한이 없습니다' using errcode = '42501'; end if;
+  return jsonb_build_object(
+    'fees', (select coalesce(jsonb_agg(jsonb_build_object('channel', channel, 'cat', cat, 'rate', rate, 'card_rate', card_rate, 'note', note,
+                      'at', to_char(updated_at at time zone 'Asia/Seoul', 'YYYY-MM-DD HH24:MI'), 'by', updated_by) order by channel, cat), '[]'::jsonb) from core.pnl_fee),
+    'channels', (select coalesce(jsonb_agg(c order by c), '[]'::jsonb) from (
+                   select channel c from core.pnl_fee union select channel from dps.sale where channel is not null
+                   union select unnest(array['시흥몰', '매장(시흥)', '매장구독(시흥)', 'DPS 채널 미확인'])) q),
+    'cats', (select coalesce(jsonb_agg(c order by c), '[]'::jsonb) from (
+               select distinct matkl_name c from dps.product_price where nullif(matkl_name, '') is not null union select '필터' union select '분류 없음') q),
+    'months', (select coalesce(jsonb_agg(to_char(month, 'YYYY-MM') order by month desc), '[]'::jsonb) from (select distinct month from dps.price_sim) q));
+end $function$;
+
+create or replace function public.fn_pnl_fee_set(p_channel text, p_cat text, p_rate numeric, p_card_rate numeric, p_note text default null, p_delete boolean default false)
+ returns jsonb language plpgsql security definer set search_path to 'public', 'core'
+as $function$
+declare v_ch text := nullif(trim(p_channel), ''); v_cat text := coalesce(trim(p_cat), '');
+begin
+  if core.f_role() <> 'admin' then raise exception '권한이 없습니다' using errcode = '42501'; end if;
+  if v_ch is null then raise exception '판매 채널을 넣어 주세요'; end if;
+  if p_delete then delete from core.pnl_fee where channel = v_ch and cat = v_cat; return jsonb_build_object('ok', true, 'deleted', true); end if;
+  if coalesce(p_rate, 0) < 0 or coalesce(p_rate, 0) > 100 or coalesce(p_card_rate, 0) < 0 or coalesce(p_card_rate, 0) > 100 then raise exception '수수료율은 0~100 사이로 넣어 주세요'; end if;
+  insert into core.pnl_fee as t (channel, cat, rate, card_rate, note, updated_at, updated_by)
+  values (v_ch, v_cat, coalesce(p_rate, 0), coalesce(p_card_rate, 0), nullif(trim(p_note), ''), now(), (select email from auth.users where id = auth.uid()))
+  on conflict (channel, cat) do update set rate = excluded.rate, card_rate = excluded.card_rate, note = excluded.note, updated_at = now(), updated_by = excluded.updated_by;
+  return jsonb_build_object('ok', true);
+end $function$;
+
+-- rows: [모델, 품목, 조회됨, 출고가, 에누리 반영후 출고가, 에누리 반영후 공급가, 장려금, 공급가 직접 입력, 메모, 조회일, 그 달 수량, 매출, DPS 원가, 조회 안 된 까닭]
+create or replace function public.fn_pnl_price_list(p_month date)
+ returns jsonb language plpgsql stable security definer set search_path to 'public', 'core', 'dps'
+as $function$
+declare v_mo date := date_trunc('month', p_month)::date;
+begin
+  if core.f_role() <> 'admin' then raise exception '권한이 없습니다' using errcode = '42501'; end if;
+  return jsonb_build_object('month', to_char(v_mo, 'YYYY-MM'),
+    'rows', (select coalesce(jsonb_agg(jsonb_build_array(s.model, core.f_pnl_cat(s.model, pp.matkl_name), s.found, s.price_out, s.out_net, s.supply_net, s.incentive,
+                      s.manual_supply, s.manual_memo, s.sim_at, coalesce(l.q, 0), coalesce(l.a, 0), coalesce(l.c, 0), s.reason) order by coalesce(l.a, 0) desc, s.model), '[]'::jsonb)
+               from dps.price_sim s
+               left join lateral (select matkl_name from dps.product_price p where upper(p.matnr) = s.model order by (matkl_name is null) limit 1) pp on true
+               left join (select upper(model) m, sum(qty) q, sum(amount) a, sum(cost) c from dps.perf_line
+                           where perf_date >= v_mo and perf_date < (v_mo + interval '1 month')::date group by 1) l on l.m = s.model
+              where s.month = v_mo));
+end $function$;
+
+create or replace function public.fn_pnl_price_set(p_month date, p_model text, p_manual_supply bigint, p_memo text default null)
+ returns jsonb language plpgsql security definer set search_path to 'public', 'core', 'dps'
+as $function$
+declare v_mo date := date_trunc('month', p_month)::date; n int;
+begin
+  if core.f_role() <> 'admin' then raise exception '권한이 없습니다' using errcode = '42501'; end if;
+  if p_manual_supply is not null and p_manual_supply < 0 then raise exception '공급가는 0 이상으로 넣어 주세요'; end if;
+  update dps.price_sim set manual_supply = p_manual_supply, manual_memo = nullif(trim(p_memo), ''), manual_at = now()
+   where month = v_mo and model = upper(trim(p_model));
+  get diagnostics n = row_count;
+  if n = 0 then raise exception '그 달에 없는 모델입니다'; end if;
+  return jsonb_build_object('ok', true);
+end $function$;
+
+revoke all on function public.fn_pnl_set_get() from public, anon;
+revoke all on function public.fn_pnl_fee_set(text, text, numeric, numeric, text, boolean) from public, anon;
+revoke all on function public.fn_pnl_price_list(date) from public, anon;
+revoke all on function public.fn_pnl_price_set(date, text, bigint, text) from public, anon;
+grant execute on function public.fn_pnl_set_get(), public.fn_pnl_fee_set(text, text, numeric, numeric, text, boolean), public.fn_pnl_price_list(date), public.fn_pnl_price_set(date, text, bigint, text) to authenticated, service_role;

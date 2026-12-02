@@ -1543,7 +1543,7 @@ button[role=radio][aria-checked=true]::before,button[role=radio].on::before{bord
 
       <!-- ═══ 대시보드 ═══ -->
       <div class="view hidden" id="v-dash">
-        <div class="filters" style="margin-bottom:8px;align-items:center;row-gap:6px">
+        <div class="filters" id="dashBar" style="margin-bottom:8px;align-items:center;row-gap:6px">
           <!-- 출처 [현행 시스템 | 기존 app] 은 2026-10-30 가림 — 늘 현행 시스템 -->
           <div class="seg2 hidden" aria-hidden="true"><button class="on" id="ds-dc" onclick="setDashSrc('dc')">현행 시스템</button><button id="ds-gas" onclick="setDashSrc('gas')">대시보드 v4 (기존 app)</button></div>
           <span style="font-size:calc(12.5px * var(--font-scale));color:var(--muted)">집계 기준</span>
@@ -1637,6 +1637,31 @@ button[role=radio][aria-checked=true]::before,button[role=radio].on::before{bord
       </div>
 
         </div><!-- /dashLite -->
+        <!-- 손익 설정 (v433 · mvp_335e) — 대시보드 [손익] 칸이 쓰는 수수료율 · 제품가(가격시뮬) · 관리자만 -->
+        <div class="card subhide" id="pnlSetCard">
+          <h3>채널 수수료 · 카드 수수료 <span>대시보드 손익의 수수료 = 매출(VAT 포함) × (채널 수수료율 + 카드 수수료율). 품목이 <b>전체</b>인 줄이 그 채널 기본값, 품목을 고른 줄은 그 품목만. 표에 없는 채널은 0%</span>
+            <span style="margin-left:auto;display:flex;gap:6px"><button class="btn sm ghost" onclick="loadPnlSet(true)">새로고침</button></span></h3>
+          <div class="qmeta" id="pfMeta"></div>
+          <div class="tw"><table><thead><tr><th>판매 채널</th><th>품목</th><th class="num">채널 수수료 %</th><th class="num">카드 수수료 %</th><th class="num">합계</th><th>메모</th><th>마지막 수정</th><th></th></tr></thead>
+            <tbody id="tbPnlFee"><tr><td colspan="8" class="note">-</td></tr></tbody>
+            <tfoot><tr style="background:var(--zone,#F3F6FB)">
+              <td><input class="in" id="pfNewCh" list="pfChList" placeholder="판매 채널" style="min-width:140px"><datalist id="pfChList"></datalist></td>
+              <td><select class="in" id="pfNewCat"></select></td>
+              <td class="num"><input class="in" id="pfNewRate" type="number" min="0" max="100" step="0.01" placeholder="0" style="width:84px;text-align:right"></td>
+              <td class="num"><input class="in" id="pfNewCard" type="number" min="0" max="100" step="0.01" placeholder="0" style="width:84px;text-align:right"></td>
+              <td></td><td><input class="in" id="pfNewNote" placeholder="메모" style="min-width:160px"></td><td></td>
+              <td><button class="btn sm" onclick="pnlFeeAdd()">+ 추가</button></td></tr></tfoot></table></div>
+
+          <h3 style="margin-top:26px">제품가 데이터 <span>DPS 가격시뮬레이션으로 받은 달별 판매 모델 값(수집기가 올림). <b>공급가 직접 입력</b>(VAT 별도)을 넣으면 그 모델 원가 = 공급가 × 1.1 × 수량으로 계산 — 소모품·필터용</span>
+            <span style="margin-left:auto;display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+              <select class="in" id="ppMonth" onchange="loadPnlPrice()"></select>
+              <select class="in" id="ppKind" onchange="paintPnlPrice()"><option value="">전체</option><option value="man">공급가 직접 입력</option><option value="nf">조회 안 됨</option><option value="cons">소모품 · 필터</option></select>
+              <input class="in" id="ppQ" placeholder="모델번호 찾기" style="min-width:150px" oninput="paintPnlPrice()"></span></h3>
+          <div class="qmeta" id="ppMeta"></div>
+          <div class="tw" style="max-height:620px;overflow:auto"><table><thead><tr><th>모델번호</th><th>품목</th><th class="num">판매 수량</th><th class="num">매출</th><th class="num">출고가</th><th class="num">에누리 반영후 출고가</th><th class="num">에누리 반영후 공급가</th><th class="num">장려금</th><th class="num">공급가 직접 입력</th><th>메모</th><th>조회일</th><th></th></tr></thead>
+            <tbody id="tbPnlPrice"><tr><td colspan="12" class="note">-</td></tr></tbody></table></div>
+        </div>
+
       <!-- ═══ 원장 ═══ -->
       <div class="view hidden" id="v-orders">
         <div class="card">
@@ -5699,6 +5724,7 @@ const NAV_SUB={sms:[
   utm:[{k:'camp',label:'캠페인 · 링크',ids:['nsc-utm-0']},{k:'base',label:'단축 링크 주소',ids:['nsc-utm-1','nsc-utm-2']}],
   flow:[{k:'flow',label:'주문 · 판매 · 매출',ids:['nsc-flow-0','nsc-flow-1']},{k:'test',label:'테스트 주문',ids:['flowTestCard']}],
   online:[{k:'daily',label:'채널별 일별 매출',ids:['nsc-online-0']},{k:'recon',label:'월 대사',ids:['nsc-online-1']},{k:'settle',label:'오픈마켓 정산',ids:['nsc-online-2']},{k:'listing',label:'상품 등록 요청',ids:['nsc-online-3']}],
+  dash:[{k:'view',label:'대시보드',ids:['dashBar','dashFull','dashLite']},{k:'pnl',label:'손익 설정',ids:['pnlSetCard']}],
   items:[{k:'items',label:'품목',ids:['nsc-items-2']},{k:'set',label:'세트 구성',ids:['setCard']},{k:'sub',label:'구독 상품 · 요금',ids:['subCard']},{k:'pop',label:'가격표(POP)',ids:['popCard']}],
   oq:[{k:'queue',label:'주문서 · 전송',ids:['nsc-oq-1']},{k:'req',label:'판매 요청',ids:['oqReqCard']}],
   upload:[{k:'src',label:'데이터 소스 · 가져오기',ids:['nsc-upload-0','nsc-upload-1','nsc-upload-3']},{k:'hist',label:'업로드 이력',ids:['nsc-upload-2']}],
@@ -6448,7 +6474,7 @@ async function setGasUrl(){
   $('dashFrame').src='about:blank'; loadDash();
 }
 let DASH_PAY=null, DASH_READY=false;
-const DASH_V='432';   /* 대시보드 iframe 주소의 판 — dash/index.html 을 바꾸면 올린다 (전엔 Date.now() 라 열 때마다 160KB 를 새로 받았다) */
+const DASH_V='433';   /* 대시보드 iframe 주소의 판 — dash/index.html 을 바꾸면 올린다 (전엔 Date.now() 라 열 때마다 160KB 를 새로 받았다) */
 window.addEventListener('message',e=>{ const t=e.data&&e.data.type;
   if(t==='dash-ready'){ DASH_READY=true; dpSet({frame:1}); dashSend(); }
   else if(t==='dash-rendered'){ dpDone(); }
@@ -6574,6 +6600,68 @@ async function dashLoadData(seq){
 let DASH_WATCH=null, DASH_WANT=false, DASH_REQ_T0=0, DASH_REQ_TICK=null;
 const dashPollMs=w=>window.DASH_POLL_MS || (w?10000:20000);   /* 테스트는 짧게 */
 async function rpcQuiet(fn,args){ const {data,error}=await sb.rpc(fn,args); if(error) throw new Error(error.message); return data; }
+/* ═══ 손익 설정 (v433 · mvp_335e) — 대시보드 › 손익 설정: 채널 수수료 · 카드 수수료(core.pnl_fee) · 제품가(dps.price_sim) · 관리자만 ═══ */
+let PNLSET=null, PNLPRICE=null;
+const pnlNum=v=>v==null||v===''?'–':Number(v).toLocaleString();
+const pnlPct=v=>{ const x=Number(v)||0; return (Math.round(x*1000)/1000).toString(); };
+async function loadPnlSet(force){
+  if(!(typeof ME!=='undefined'&&ME&&ME.role==='admin')){ $('pfMeta').innerHTML='<b>관리자 계정만 볼 수 있습니다.</b>'; $('tbPnlFee').innerHTML=''; $('tbPnlPrice').innerHTML=''; return; }
+  if(PNLSET && !force){ return; }
+  try{ PNLSET=await rpcQuiet('fn_pnl_set_get',{}); }catch(e){ $('pfMeta').textContent='불러오지 못함 · '+e.message; return; }
+  paintPnlFee();
+  const ms=PNLSET.months||[], sel=$('ppMonth'), cur=sel.value;
+  sel.innerHTML=ms.map(m=>'<option value="'+m+'">'+m.replace('-','년 ')+'월</option>').join('')||'<option value="">자료 없음</option>';
+  if(cur && ms.includes(cur)) sel.value=cur;
+  loadPnlPrice();
+}
+function paintPnlFee(){ const F=(PNLSET&&PNLSET.fees)||[];
+  $('pfMeta').innerHTML='수수료율 '+F.length+'줄 · 고치고 [저장]을 누르면 대시보드 손익에 바로 반영 (대시보드는 기간을 바꾸거나 새로 열면 다시 계산)';
+  $('pfChList').innerHTML=(PNLSET.channels||[]).map(c=>'<option value="'+esc(c)+'">').join('');
+  $('pfNewCat').innerHTML='<option value="">전체 (채널 기본값)</option>'+(PNLSET.cats||[]).map(c=>'<option>'+esc(c)+'</option>').join('');
+  $('tbPnlFee').innerHTML=F.length?F.map((f,i)=>'<tr>'
+    +'<td><b>'+esc(f.channel)+'</b></td><td>'+(f.cat?esc(f.cat):'<span class="note">전체</span>')+'</td>'
+    +'<td class="num"><input class="in" id="pfR'+i+'" type="number" min="0" max="100" step="0.01" value="'+pnlPct(f.rate)+'" style="width:84px;text-align:right" oninput="pnlFeeSum('+i+')"></td>'
+    +'<td class="num"><input class="in" id="pfC'+i+'" type="number" min="0" max="100" step="0.01" value="'+pnlPct(f.card_rate)+'" style="width:84px;text-align:right" oninput="pnlFeeSum('+i+')"></td>'
+    +'<td class="num" id="pfS'+i+'"><b>'+pnlPct((+f.rate||0)+(+f.card_rate||0))+'%</b></td>'
+    +'<td><input class="in" id="pfN'+i+'" value="'+esc(f.note||'')+'" style="min-width:200px;width:100%"></td>'
+    +'<td class="note">'+esc(f.at||'')+'</td>'
+    +'<td style="white-space:nowrap"><button class="btn sm" onclick="pnlFeeSave('+i+')">저장</button> <button class="btn sm ghost" onclick="pnlFeeDel('+i+')">삭제</button></td></tr>').join('')
+    :'<tr><td colspan="8" class="note">넣은 수수료율이 없습니다 — 아래 줄에서 추가</td></tr>'; }
+function pnlFeeSum(i){ $('pfS'+i).innerHTML='<b>'+pnlPct((+$('pfR'+i).value||0)+(+$('pfC'+i).value||0))+'%</b>'; }
+async function pnlFeeSave(i){ const f=PNLSET.fees[i];
+  try{ await rpcQuiet('fn_pnl_fee_set',{p_channel:f.channel,p_cat:f.cat||'',p_rate:+$('pfR'+i).value||0,p_card_rate:+$('pfC'+i).value||0,p_note:$('pfN'+i).value||null});
+    toast(f.channel+(f.cat?' · '+f.cat:'')+' 수수료율 저장','ok'); loadPnlSet(true); }catch(e){ toast('저장 실패 · '+e.message,'err'); } }
+async function pnlFeeDel(i){ const f=PNLSET.fees[i]; if(!confirm(f.channel+(f.cat?' · '+f.cat:' (채널 기본값)')+' 수수료율 줄을 지울까요?\n지우면 '+(f.cat?'그 채널 기본값':'0%')+'(으)로 계산합니다.')) return;
+  try{ await rpcQuiet('fn_pnl_fee_set',{p_channel:f.channel,p_cat:f.cat||'',p_rate:0,p_card_rate:0,p_delete:true}); toast('삭제','ok'); loadPnlSet(true); }catch(e){ toast('삭제 실패 · '+e.message,'err'); } }
+async function pnlFeeAdd(){ const ch=$('pfNewCh').value.trim(); if(!ch){ toast('판매 채널 입력 필요','err'); $('pfNewCh').focus(); return; }
+  const cat=$('pfNewCat').value||''; if((PNLSET.fees||[]).some(f=>f.channel===ch&&(f.cat||'')===cat)){ toast('이미 있는 줄 — 위 표에서 수정','err'); return; }
+  try{ await rpcQuiet('fn_pnl_fee_set',{p_channel:ch,p_cat:cat,p_rate:+$('pfNewRate').value||0,p_card_rate:+$('pfNewCard').value||0,p_note:$('pfNewNote').value||null});
+    ['pfNewCh','pfNewRate','pfNewCard','pfNewNote'].forEach(id=>$(id).value=''); toast(ch+' 수수료율 추가','ok'); loadPnlSet(true); }catch(e){ toast('추가 실패 · '+e.message,'err'); } }
+async function loadPnlPrice(){ const m=$('ppMonth').value; if(!m){ $('ppMeta').textContent='가격시뮬 자료 없음 — 수집기 [추가 수집] 판매 모델 가격시뮬'; $('tbPnlPrice').innerHTML=''; return; }
+  $('ppMeta').textContent='불러오는 중…';
+  try{ PNLPRICE=await rpcQuiet('fn_pnl_price_list',{p_month:m+'-01'}); }catch(e){ $('ppMeta').textContent='불러오지 못함 · '+e.message; return; }
+  paintPnlPrice(); }
+const PNL_CONS=['프린터 소모품','편의소모품','필터'];
+function paintPnlPrice(){ if(!PNLPRICE) return; const all=PNLPRICE.rows||[], q=$('ppQ').value.trim().toUpperCase(), k=$('ppKind').value;
+  const R=all.map((r,i)=>[r,i]).filter(([r])=>(!q||String(r[0]).includes(q)) && (k!=='man'||r[7]!=null) && (k!=='nf'||!r[2]) && (k!=='cons'||PNL_CONS.includes(r[1])));
+  $('ppMeta').innerHTML=PNLPRICE.month+' 판매 모델 '+all.length+'개 · 조회됨 '+all.filter(r=>r[2]).length+' · 조회 안 됨 '+all.filter(r=>!r[2]).length+' · 공급가 직접 입력 <b>'+all.filter(r=>r[7]!=null).length+'</b>개'
+    +(R.length!==all.length?' · 지금 '+R.length+'개 표시':'')+(R.length>300?' (화면에는 300줄까지 — 모델번호로 좁히기)':'')+' · 출고가·공급가·장려금은 DPS 가격시뮬 값 그대로 · 공급가 직접 입력만 VAT 별도';
+  $('tbPnlPrice').innerHTML=R.length?R.slice(0,300).map(([r,i])=>'<tr>'
+    +'<td class="mono"><b>'+esc(r[0])+'</b></td><td>'+esc(r[1]||'')+'</td><td class="num">'+pnlNum(r[10])+'</td><td class="num">'+pnlNum(r[11])+'</td>'
+    +(r[2]?'<td class="num">'+pnlNum(r[3])+'</td><td class="num">'+pnlNum(r[4])+'</td><td class="num">'+pnlNum(r[5])+'</td><td class="num">'+pnlNum(r[6])+'</td>'
+          :'<td colspan="4" class="note">조회 안 됨'+(r[13]?' · '+esc(r[13]):'')+'</td>')
+    +'<td class="num"><input class="in" id="ppS'+i+'" type="number" min="0" step="1" value="'+(r[7]==null?'':r[7])+'" placeholder="–" style="width:110px;text-align:right"></td>'
+    +'<td><input class="in" id="ppM'+i+'" value="'+esc(r[8]||'')+'" placeholder="메모" style="min-width:120px"></td>'
+    +'<td class="note">'+esc(r[9]||'')+'</td>'
+    +'<td><button class="btn sm" onclick="pnlPriceSave('+i+')">저장</button></td></tr>').join('')
+    :'<tr><td colspan="12" class="note">해당 모델 없음</td></tr>'; }
+async function pnlPriceSave(i){ const r=PNLPRICE.rows[i], v=$('ppS'+i).value.trim(), memo=$('ppM'+i).value;
+  try{ await rpcQuiet('fn_pnl_price_set',{p_month:PNLPRICE.month+'-01',p_model:r[0],p_manual_supply:v===''?null:Math.round(+v),p_memo:memo||null});
+    r[7]=v===''?null:Math.round(+v); r[8]=memo||null; toast(r[0]+(v===''?' 공급가 직접 입력 지움':' 공급가 저장'),'ok'); paintPnlPrice(); }catch(e){ toast('저장 실패 · '+e.message,'err'); } }
+/* 대시보드 메뉴는 들어올 때 늘 [대시보드] 탭부터 · [손익 설정] 탭을 누르면 그때 불러온다 */
+{ const _go=navSubGo; navSubGo=function(v,k){ _go(v,k); if(v==='dash'&&k==='pnl') loadPnlSet(); };
+  const _sh=show; show=function(v,opt){ if(v==='dash' && VIEW!=='dash'){ try{ subSet('dash','view'); }catch(e){} } return _sh(v,opt); }; }
+
 function dashFreshBtn(on, at){ const b=$('dashFreshBtn'); if(!b) return; b.classList.toggle('hidden',!on); if(on) b.textContent=`새 자료 보기 · ${dashHM(at)} 집계`; }
 function dashApplyFresh(){ DASH_WANT=false; dashFreshBtn(false); DASH_PAY=null; loadDashDc(); }
 function dashWatch(){
