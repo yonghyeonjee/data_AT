@@ -11,6 +11,7 @@
      node tools/secprice/collect.mjs --dry --out r.json     # DB 에 쓰지 않음 (DB 키 없으면 보충 단계는 --models 로만)
      node tools/secprice/collect.mjs --models A,B --no-list # 지정 모델만 판매 페이지로
      --pages N (보충 페이지 상한 · 기본 400) · --cats refrigerators,tvs (분류 일부만)
+     --support N (고객지원 길 보충 상한 · 기본 2500 · mvp_334) · --no-support (그 단계 건너뜀)
    목록에서 알아낸 것 (2026-12-02 확인):
      · 분류 번호 = 각 '모두 보기' 페이지 HTML 의 dispClsfNo (8~9자리 · 세탁기·건조기 100043932). 사진 주소의 숫자는 쓰지 말 것.
      · rows=200 이면 냉장고 139개가 한 번에 · count 로 쪽을 이어 받는다.
@@ -24,13 +25,14 @@ const args = process.argv.slice(2);
 const opt = (k, d) => { const i = args.indexOf(k); return i >= 0 ? (args[i + 1] ?? d) : d; };
 const has = k => args.includes(k);
 const URL_ = process.env.SUPABASE_URL, KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
-const DRY = has('--dry'), NO_LIST = has('--no-list');
+const DRY = has('--dry'), NO_LIST = has('--no-list'), NO_SUPPORT = has('--no-support');
+const SUPPORT_MAX = Math.max(0, Number(opt('--support', 2500)) || 0);   // 고객지원 길 보충 상한 (mvp_334)
 const OUT = opt('--out', ''), MODELS = opt('--models', ''), PAGES = Math.max(0, Number(opt('--pages', 400)) || 0);
 const ONLY_CATS = opt('--cats', '') ? opt('--cats', '').split(',') : null;
 
 const BASE = 'https://www.samsung.com';
 const UA = 'Mozilla/5.0 (compatible; samsungsh-datacenter-price/1.0; +https://www.samsungsh.co.kr)';
-const TIMEOUT_MS = 30000, LIST_SLEEP = 400, PAGE_SLEEP = 500, PAGE_CONC = 2;
+const TIMEOUT_MS = 30000, LIST_SLEEP = 400, PAGE_SLEEP = 500, PAGE_CONC = 2, SUPPORT_CONC = 3;
 const SEED = '/sec/refrigerators/all-refrigerators/';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const norm = m => String(m || '').replace(/\s+/g, '').toUpperCase();
@@ -171,6 +173,52 @@ export async function fillPages(targets, log = console.log) {
   return { rows, found, miss, err };
 }
 
+/* ---------- 고객지원 모델 페이지 → 상품번호 → 상품 상세 응답 → 가격 (mvp_334 · 2026-12-02) ----------
+   판매 주소(slug)를 몰라도 모델번호만으로 간다. 옵션 형제(색상·크기)·구독 전용 모델(…T·…Z)·분류 목록에 없는 모델용.
+     1) /sec/support/model/<모델>/ 의 goodsManual 호출 자리에 mdlCode : "모델" , goodsId : "G…" (판매 상품번호 — 구독 상품번호와 다르다)
+     2) POST /sec/xhr/goods/goodsRevampDetail (goodsId) → HTML 조각: #originalPrice(기준가) · #lastPrice(혜택가) · #DupCpAmt data-cpamt(쿠폰 할인)
+        · data-mdl-code · data-sale-stat · data-goods-nm.  화면의 '최대 혜택가'(카드 혜택 반영)는 브라우저가 계산해서 여기 없다.
+   null = 그 모델 페이지 없음(404·500) 또는 가격 없음(판매 종료) */
+export function parseSupportGoods(html, model) {
+  for (const m of html.matchAll(/mdlCode\s*:\s*"([^"]+)"\s*,\s*goodsId\s*:\s*"(G\d{6,12})"/g)) if (norm(m[1]) === norm(model) || norm(m[1]) === norm(model).split('/')[0]) return m[2];   // 'HW-Q800H/KR' 는 여기서 'HW-Q800H' — 상세 응답의 data-mdl-code 로 다시 확인한다
+  return null;
+}
+export function parseDetail(html, model) {
+  const mdl = norm((html.match(/data-mdl-code="([^"]+)"/) || [])[1]);
+  if (!mdl || mdl !== norm(model)) return null;
+  const num = re => { const m = html.match(re); return m ? Number(m[1]) || null : null; };
+  const sale = num(/id="lastPrice"[^>]*value="(\d+)"/);
+  if (!sale) return null;
+  const name = ((html.match(/data-goods-nm="([^"]*)"/) || [])[1] || '').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/\s+/g, ' ').trim();
+  return { price_org: num(/id="originalPrice"[^>]*value="(\d+)"/) || sale, price_sale: sale, cp_dc: num(/data-cpamt="(\d+)"/) || 0,
+    sale_stat: (html.match(/data-sale-stat="(\d+)"/) || [])[1] || null, name: name || null };
+}
+export async function fillSupport(models, log = console.log) {
+  const rows = []; let i = 0, found = 0, miss = 0, err = 0;
+  async function worker() {
+    while (i < models.length) {
+      const model = models[i++];
+      try {
+        const r = await fetchT(`/sec/support/model/${model.split('/').map(encodeURIComponent).join('/')}/`);
+        if (r.status === 404 || r.status === 500) { miss++; await sleep(PAGE_SLEEP); continue; }
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        const gid = parseSupportGoods(await r.text(), model);
+        if (!gid) { miss++; await sleep(PAGE_SLEEP); continue; }
+        await sleep(PAGE_SLEEP / 2);
+        const d = await fetchT('/sec/xhr/goods/goodsRevampDetail', { method: 'POST', body: new URLSearchParams({ goodsId: gid }),
+          headers: { 'x-requested-with': 'XMLHttpRequest', 'content-type': 'application/x-www-form-urlencoded; charset=UTF-8' } });
+        if (!d.ok) throw new Error(`상세 HTTP ${d.status}`);
+        const p = parseDetail(await d.text(), model);
+        if (!p) { miss++; await sleep(PAGE_SLEEP); continue; }
+        found++; rows.push({ model, goods_id: gid, ...p, src: 'support' });
+      } catch (e) { err++; if (err <= 5) log(`  ! ${model}: ${e.message}`); }
+      await sleep(PAGE_SLEEP);
+    }
+  }
+  await Promise.all(Array.from({ length: SUPPORT_CONC }, worker));
+  return { rows, found, miss, err };
+}
+
 /* ---------- 실행 ---------- */
 if (process.argv[1] && /secprice[\\/]collect\.mjs$/.test(process.argv[1])) {
   const started = new Date().toISOString();
@@ -218,5 +266,17 @@ if (process.argv[1] && /secprice[\\/]collect\.mjs$/.test(process.argv[1])) {
   const r2 = await save(fp.rows, [], { started_at: started, n_watch_miss: noUrl + fp.miss, note: `보충 ${go.length}쪽 · 찾음 ${fp.found}` });
   if (r2) console.log(`저장 (보충): ${JSON.stringify(r2)}`);
 
-  if (OUT) fs.writeFileSync(OUT, JSON.stringify({ started, cats, list: listRows, pages: fp.rows }, null, 1));
+  // 보충 2 (mvp_334): 아직 오늘 가격이 없는 대상(구독 활성 · 진열 · 시흥몰 상품) → 고객지원 페이지 길
+  const done = new Set([...priced, ...fp.rows.map(r => r.model)]);
+  let rest = [];
+  if (MODELS) rest = targets.map(t => t.model).filter(m => !done.has(m));
+  else if (db && !NO_SUPPORT) rest = (await rpc('fn_sec_price_targets', {})).map(r => norm(r.model)).filter(m => MODEL_RE.test(m) && !done.has(m));
+  rest = [...new Set(rest)].slice(0, SUPPORT_MAX);
+  console.log(`보충 2 (고객지원 길) 대상 ${rest.length}개`);
+  const fs2 = rest.length ? await fillSupport(rest) : { rows: [], found: 0, miss: 0, err: 0 };
+  console.log(`보충 2: 가격 찾음 ${fs2.found} · 없음 ${fs2.miss} · 오류 ${fs2.err}`);
+  const r3 = await save(fs2.rows, [], { started_at: started, n_watch_miss: fs2.miss, note: `보충 2 고객지원 ${rest.length}개 · 찾음 ${fs2.found}` });
+  if (r3) console.log(`저장 (보충 2): ${JSON.stringify(r3)}`);
+
+  if (OUT) fs.writeFileSync(OUT, JSON.stringify({ started, cats, list: listRows, pages: fp.rows, support: fs2.rows }, null, 1));
 }
