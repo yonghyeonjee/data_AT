@@ -1,6 +1,6 @@
 /**
  * ═══════════════════════════════════════════════════════════════════
- *  네이버 예약 확정 메일 (지메일) → Datacenter 방문 예약 명단   v1 (2026-12-02 · mvp_333)
+ *  네이버 예약 확정 메일 (지메일) → Datacenter 방문 예약 명단   v1.1 (2026-12-02 · mvp_333)
  *  ───────────────────────────────────────────────────────────────────
  *  네이버 예약이 보내는 "[네이버 예약] 삼성스토어 시흥 새로운 예약이 확정 되었습니다." 메일을
  *  받은편지함에서 찾아 Datacenter 로 보냅니다. Datacenter 가 본문을 읽어
@@ -9,6 +9,7 @@
  *  지금은 **확정 메일만** 명단에 올립니다. 취소·변경 메일은 Datacenter 에 원문만 남고 명단은 그대로입니다
  *  (실제 취소·변경 메일을 받아 본 뒤 처리를 만듭니다 — 그때도 이 파일은 그대로 두면 됩니다).
  *
+ *  ▸ 예약 메일이 다른 지메일 계정으로 오면, 그 계정에서 이 계정으로 전달(자동 전달 또는 손으로 전달)해도 읽습니다.
  *  ▸ 이 스크립트는 메일 원문만 보냅니다. 본문을 푸는 일은 Datacenter 가 합니다 —
  *    네이버가 메일 모양을 바꿔도 이 파일을 다시 붙여넣을 필요가 없습니다.
  *  ▸ 메일 한 통(메시지 ID) 단위로 한 번만 반영됩니다. 다시 보내도 두 줄이 되지 않습니다.
@@ -31,7 +32,8 @@ var BK_DC_URL   = 'https://wdahskrcpjooqhwwxjiu.supabase.co/rest/v1/rpc/';
 var BK_DC_ANON  = 'sb_publishable_O74WxjCsacx4G7Dtemgvlw_M9_6VtlW';
 var BK_DC_KEY   = 'PASTE_DC_KEY_HERE';     // 방법 A 면 그대로 둡니다 (같은 프로젝트의 DC_KEY 를 씀)
 var BK_LABEL    = 'DC예약';
-var BK_QUERY    = 'in:anywhere -in:trash from:naverbooking_noreply@navercorp.com subject:"네이버 예약"';
+// 네이버가 직접 보낸 메일 + 다른 계정에서 전달(Fwd)한 메일(본문에 네이버 예약 주소가 남는다) 둘 다
+var BK_QUERY    = 'in:anywhere -in:trash subject:"네이버 예약" {from:naverbooking_noreply@navercorp.com "naverbooking_noreply@navercorp.com"}';
 var BK_MAX_THREADS = 100;
 var BK_SENT_PROP = 'dc_booking_sent_ids';  // 보낸 메시지 ID (최근 400개)
 var BK_SENT_KEEP = 400;

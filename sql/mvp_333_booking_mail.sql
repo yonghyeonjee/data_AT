@@ -245,3 +245,15 @@ end $outer$;
 --   core.f_booking_ingest 에 본문 모양 4가지(줄바꿈 · 탭 · 붙어 있음 · 한 줄로 뭉개짐)를 넣어 성함·상품·매장·신청일시·예약일시가 같게 읽히는지,
 --   같은 메일 두 번 → duplicate, 같은 예약번호 다른 메일 → duplicate_ref, 손으로 넣은 줄 → adopted, 확정이 아닌 메일 → not_confirm(명단 그대로).
 -- GAS 는 사용자가 붙여넣어야 돈다: tools/gmail/gmail_booking.gs (bookingRunOnce → setupBookingTriggers)
+
+-- ─── 8. 전달(Fwd)된 메일 (mvp_333b · 같은 날) ───
+-- 예약 메일이 다른 지메일 계정으로 와서 GAS 가 있는 계정으로 전달해 쓴다. 전달 메일의 글자 본문은 굵은 글씨가 *라벨* 처럼 별표로 감싸져 올 수 있어
+-- 라벨 뒤·값 앞뒤의 별표를 떼고 읽는다(성함 가운데의 * 는 그대로 — 값 양끝만 뗀다). 제목 앞의 'Fwd:' 는 f_booking_parse 가 원래 무시한다.
+create or replace function core.f_booking_field(p_raw text, p_labels text) returns text
+language sql immutable as $$
+  select nullif(btrim(regexp_replace(
+           (regexp_match(p_raw, '(?:' || p_labels || ')\**[ \t]*[:：]?\s*([^\n]+)'))[1],
+           '\s+\**(?:예약자\s*명|예약\s*신청|예약\s*내역|예약\s*번호|예약\s*상품|이용\s*일시|결제\s*상태|결제\s*수단|결제\s*예상|요청\s*사항).*$', ''),
+         E' \t *'), '')
+$$;
+-- 확인(저장 없는 시험): 전달 메일 모양 2가지(한 줄에 라벨+값 · 별표로 감싼 굵은 글씨) → 둘 다 inserted · 성함·상품·매장·신청일시·예약일시 같음.
