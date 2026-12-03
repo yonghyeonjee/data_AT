@@ -1493,6 +1493,21 @@ button[role=radio][aria-checked=true]::before,button[role=radio].on::before{bord
           <div class="tw"><table><thead><tr><th>목록 이름</th><th class="num">장수</th><th>종류</th><th>마지막 저장</th><th>처음 만든 사람</th><th></th></tr></thead><tbody id="tbPop"><tr><td colspan="6" class="note">-</td></tr></tbody></table></div>
           <div id="popImgs" style="margin-top:12px"></div>
         </div>
+        <div class="card" id="codeCard">
+          <h3>코드 맞추기 <span>샵링커 상품 → 데이터센터 모델번호(/TND 정제) → 이카운트 품목코드 · 주문 변환이 실제로 고르는 코드 확인 · 여기서 고친 값은 주문 변환·재고 차감에 바로 반영</span>
+            <span style="margin-left:auto;display:flex;gap:6px;align-items:center;flex-wrap:wrap"><button class="btn sm ghost" onclick="cmBulkOpen()">붙여넣기 · 파일로 넣기</button><button class="btn sm ghost" onclick="cmLoad(true)">새로고침</button></span></h3>
+          <div class="qsum" id="cmSum"></div>
+          <div class="filters" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px">
+            <input class="in" id="cmQ" aria-label="코드 맞추기 찾기" placeholder="모델번호 · 상품명 · 품목코드 · 샵링커 상품코드" style="min-width:220px;flex:1" oninput="clearTimeout(CM.qt);CM.qt=setTimeout(()=>cmGo(0),250)">
+            <label class="chk"><input type="checkbox" id="cmSp" checked onchange="cmGo(0)"> 소모품만</label>
+            <label class="chk"><input type="checkbox" id="cm90" onchange="cmGo(0)"> 최근 90일 주문만</label>
+            <button class="btn sm ghost" onclick="cmQuickAll()">추천 코드 일괄 적용</button>
+          </div>
+          <div class="qmeta" id="cmMeta"></div>
+          <div class="tw"><table><thead><tr><th>모델번호 (샵링커)</th><th class="num">주문</th><th>이카운트 후보</th><th>주문 변환이 고르는 코드</th><th>상태</th><th style="min-width:230px">맞는 품목코드</th></tr></thead><tbody id="tbCm"><tr><td colspan="6" class="note">-</td></tr></tbody></table></div>
+          <div class="pager"><span id="cmRange"></span><div class="btns" id="cmPg"></div></div>
+          <details style="margin-top:12px"><summary style="cursor:pointer;font-weight:700">최근 바꾼 기록</summary><div class="tw" style="margin-top:8px"><table><thead><tr><th>때</th><th>누가</th><th>내용</th><th>품목코드</th><th>모델번호(별칭)</th><th>메모</th></tr></thead><tbody id="tbCmLog"></tbody></table></div></details>
+        </div>
         <div class="card" id="setCard">
           <h3>세트 품목 구성 <span>세트(1+1 · 3색세트 · 4색 패키지)가 팔리면 주문서와 재고는 <b>구성품 각각</b>으로 들어갑니다. 이름 규칙으로 자동 구성한 것은 확인하고, 비어 있는 세트는 구성품을 넣어 주세요</span>
             <span style="margin-left:auto;display:flex;gap:6px"><input class="in" id="setQ" placeholder="세트 검색" style="min-width:160px" onkeydown="if(event.key==='Enter')loadSets()"><button class="btn sm ghost" onclick="loadSets()">조회</button><button class="btn sm" onclick="openSetModal()">+ 세트 지정</button></span></h3>
@@ -5750,7 +5765,7 @@ const NAV_SUB={sms:[
   utm:[{k:'camp',label:'캠페인 · 링크',ids:['nsc-utm-0']},{k:'base',label:'단축 링크 주소',ids:['nsc-utm-1','nsc-utm-2']}],
   flow:[{k:'flow',label:'주문 · 판매 · 매출',ids:['nsc-flow-0','nsc-flow-1']},{k:'test',label:'테스트 주문',ids:['flowTestCard']}],
   online:[{k:'daily',label:'채널별 일별 매출',ids:['nsc-online-0']},{k:'recon',label:'월 대사',ids:['nsc-online-1']},{k:'settle',label:'오픈마켓 정산',ids:['nsc-online-2']},{k:'listing',label:'상품 등록 요청',ids:['nsc-online-3']}],
-  items:[{k:'items',label:'품목',ids:['nsc-items-2']},{k:'set',label:'세트 구성',ids:['setCard']},{k:'sub',label:'구독 상품 · 요금',ids:['subCard']},{k:'pop',label:'가격표(POP)',ids:['popCard']}],
+  items:[{k:'items',label:'품목',ids:['nsc-items-2']},{k:'set',label:'세트 구성',ids:['setCard']},{k:'sub',label:'구독 상품 · 요금',ids:['subCard']},{k:'pop',label:'가격표(POP)',ids:['popCard']},{k:'code',label:'코드 맞추기',ids:['codeCard']}],
   oq:[{k:'queue',label:'주문서 · 전송',ids:['nsc-oq-1']},{k:'req',label:'판매 요청',ids:['oqReqCard']}],
   upload:[{k:'src',label:'데이터 소스 · 가져오기',ids:['nsc-upload-0','nsc-upload-1','nsc-upload-3']},{k:'hist',label:'업로드 이력',ids:['nsc-upload-2']}],
   settings:[{k:'pool',label:'문의 자동 배정',ids:['poolCard']},{k:'staff',label:'담당자 · 입력 코드',ids:['nsc-settings-1']},{k:'acct',label:'계정 · 권한',ids:['nsc-settings-2']}],
@@ -6175,7 +6190,98 @@ function renderPopAdmin(){ const tb=$('tbPop'), d=POP_ADM; if(!tb||!d) return;
   $('popImgs').innerHTML = rows.length ? `<details><summary style="cursor:pointer;font-weight:700">사진 보관함 ${Number(im.n)||rows.length}개 — 모델별로 올린 사진 (담당자 모두 함께 씀)</summary><div class="tw" style="margin-top:8px"><table><thead><tr><th>모델</th><th>종류</th><th class="num">크기</th><th>올린 사람</th><th>올린 때</th></tr></thead><tbody>`
       + rows.map(r=>`<tr><td><b>${esc(r.model)}</b></td><td>${r.link?'주소(링크)':'올린 파일'}</td><td class="num">${r.link?'-':Math.max(1,Math.round((Number(r.bytes)||0)/1024)).toLocaleString('ko-KR')+'KB'}</td><td>${esc(r.by||'')}</td><td>${esc(r.at||'')}</td></tr>`).join('')
       + '</tbody></table></div></details>' : ''; }
-const LOADERS={pnlset:()=>loadPnlSet(true),pprice:()=>loadProdPrice(0),home:loadHome,exec:loadExec,stock:loadStock,moves:()=>loadMoves(0),items:()=>{loadItems(0);loadSubPlans();loadSubPolicy();loadPopAdmin();},oq:()=>loadOq(0),wiz:loadWiz,dash:loadDash,flow:loadFlow,orders:()=>loadOrders(0),online:loadOnline,daily:loadDaily,inbox:()=>{loadInquiry(0);loadInbox();},consults:()=>loadConsults(0),customers:()=>{ if(!IF.d) loadIflow(); return loadCustomers(0); },crm:()=>{setBasis(TG_BASIS);loadCrmFunnel();utmCampsEnsure().then(utmFillList); if(PENDING_TG){ tgApplyPending(); } else if(PENDING_PROD){ const o=PENDING_PROD; PENDING_PROD=null; setBasisQuiet('product'); prodSet(o.toks); $('crmFrom').value=''; $('crmTo').value=o.to||''; if(o.reason && !$('crmReason').value.trim()) $('crmReason').value=o.reason; loadTargets(0); } },upload:loadUploads,log:()=>loadLog(0),settings:()=>{loadSettings();loadPool();},option:loadOption,notify:loadNotify,utm:loadUtm,cdash:loadCdash,followup:loadFollowup,sms:loadSms,lucky:()=>loadLucky()};
+/* ═══ 코드 맞추기 (mvp_346) — 샵링커 모델(/TND 뗀 열쇠) 한 줄 → 이카운트 품목코드. 저장은 ec.product_alias(주문 변환이 쓰는 별칭) ═══ */
+var CM={d:null,st:'all',page:0,qt:null};
+const CM_ST={ok:['맞음','ok'],tnd:['TND만','y'],many:['여러 개 · 다름','bad'],none:['없음','n']};
+const CM_SRC={alias:'별칭',alias_tnd:'별칭 · TND',item:'품목',item_tnd:'품목 · TND',name:'상품명'};
+const CM_STX={ok:'후보 하나 · 주문 변환도 그 코드',tnd:'/TND 붙은 이카운트 코드만 있어 주문 변환이 못 찾는 상태',many:'후보가 여럿이거나 주문 변환이 다른 코드를 고르는 상태',none:'이카운트 후보 없음'};
+async function cmLoad(fresh){ const tb=$('tbCm'); if(!tb) return;
+  if(!CM.d||fresh) tb.innerHTML='<tr><td colspan="6" class="note">불러오는 중…</td></tr>';
+  try{ CM.d=await rpc('fn_code_match',{},{fresh:true}); }
+  catch(e){ tb.innerHTML=`<tr><td colspan="6" class="note">불러오지 못했습니다 · ${esc(e.message||'')}</td></tr>`; return; }
+  (CM.d.rows||[]).forEach((r,i)=>r._i=i); cmGo(CM.page); cmLogPaint(); }
+function cmBase(){ const d=CM.d; if(!d) return []; const sp=$('cmSp')&&$('cmSp').checked, d90=$('cm90')&&$('cm90').checked,
+    q=($('cmQ')?$('cmQ').value:'').trim().toUpperCase().replace(/\s+/g,'');
+  return (d.rows||[]).filter(r=>{ if(sp&&!(r.sp>0)) return false; if(d90&&!(r.n90>0)) return false; if(!q) return true;
+    const hay=[r.m,r.k,r.nm,...(r.pcs||[]),...(r.c||[]).map(x=>x.c+' '+(x.n||''))].join(' ').toUpperCase().replace(/\s+/g,'');
+    return hay.includes(q); }); }
+function cmPick(st){ CM.st=st; cmGo(0); }
+function cmGo(p){ const d=CM.d, tb=$('tbCm'); if(!d||!tb) return; CM.page=Number(p)||0;
+  const base=cmBase(), cnt={all:[0,0],ok:[0,0],tnd:[0,0],many:[0,0],none:[0,0]};
+  base.forEach(r=>{ cnt.all[0]++; cnt.all[1]+=r.no||0; const c=cnt[r.st]; if(c){ c[0]++; c[1]+=r.no||0; } });
+  $('cmSum').innerHTML=['all','ok','tnd','many','none'].map(k=>{ const on=CM.st===k, lb=k==='all'?'전체':CM_ST[k][0];
+      const cls=k==='ok'?'ok':(k==='many'||k==='none')&&cnt[k][0]?'bad':'';
+      return `<button type="button" class="q ${cls}" aria-pressed="${on}" onclick="cmPick('${k}')" title="${esc(k==='all'?'모든 상태':CM_STX[k])}" style="text-align:left;font:inherit;cursor:pointer;${on?'outline:2px solid var(--navy,#1428A0);outline-offset:-1px;background:#fff':''}"><small>${lb}</small><b>${n(cnt[k][0])}<i>개</i></b><div class="sub">주문 ${n(cnt[k][1])}줄</div></button>`; }).join('');
+  const rows=CM.st==='all'?base:base.filter(r=>r.st===CM.st);
+  const P=pgCut('cm',CM.page,rows,'cmGo'); CM.page=P.page; $('cmPg').innerHTML=P.bar; $('cmRange').textContent=P.range||(rows.length?`${n(rows.length)}개`:'');
+  $('cmMeta').innerHTML=`기준 ${esc(dtfmt(d.at))} · 보이는 모델 <b>${n(rows.length)}</b>개 · 상태 칸을 눌러 거르기 · 후보 칩을 누르면 오른쪽 칸에 채움 · 저장 전 바뀌는 별칭을 한 번 더 보여 줌`;
+  tb.innerHTML=P.rows.length?P.rows.map(cmRow).join(''):'<tr><td colspan="6" class="note">맞는 줄 없음</td></tr>'; }
+function cmRow(r){ const i=r._i, st=CM_ST[r.st]||['-',''];
+  const pcs=(r.pcs||[]).map(esc).join(' · ')+(r.npc>(r.pcs||[]).length?` 외 ${r.npc-(r.pcs||[]).length}`:'');
+  const cands=(r.c||[]).length?(r.c||[]).map(x=>`<button type="button" class="tag ${x.c===r.want?'ok':''}" style="cursor:pointer;border:0;margin:0 4px 4px 0;text-align:left" onclick="cmFill(${i},'${esc(x.c)}')" title="${esc(x.n||'')}"><b class="mono">${esc(x.c)}</b> <small>${esc((x.s||[]).map(s=>CM_SRC[s]||s).join(' · '))}${x.off?' · 쓰지 않는 품목':''}</small><br><small style="font-weight:400">${esc((x.n||'').slice(0,40))}</small></button>`).join(''):'<span class="note">없음</span>';
+  const flow=(r.flow||[]).length?(r.flow||[]).map(c=>`<b class="mono">${esc(c)}</b>`).join(' · '):'<span class="note">못 찾음</span>';
+  const cur=r.st==='ok'?((r.flow||[])[0]||''):(r.want||'');
+  return `<tr><td><b class="mono">${esc(r.m)}</b><div style="font-size:calc(11.5px * var(--font-scale));color:var(--muted)">${esc((r.nm||'').slice(0,46))}</div><div style="font-size:calc(11px * var(--font-scale));color:var(--faint)">상품코드 ${pcs||'-'}</div></td>`
+    + `<td class="num"><b>${n(r.no)}</b><div style="font-size:calc(11px * var(--font-scale));color:var(--faint);white-space:nowrap">소모품 ${n(r.sp)} · 90일 ${n(r.n90)}<br>마지막 ${esc(r.last||'-')}</div></td>`
+    + `<td style="min-width:200px">${cands}</td><td>${flow}</td><td><span class="tag ${st[1]}" title="${esc(CM_STX[r.st]||'')}">${st[0]}</span></td>`
+    + `<td><div style="display:flex;gap:6px"><input class="in mono" id="cmIn${i}" value="${esc(cur)}" placeholder="이카운트 품목코드" aria-label="${esc(r.m)} 품목코드" style="min-width:120px;flex:1" onkeydown="if(event.key==='Enter')cmSave(${i})"><button class="btn sm" onclick="cmSave(${i})">저장</button></div></td></tr>`; }
+function cmFill(i,c){ const el=$('cmIn'+i); if(el){ el.value=c; el.focus(); } }
+function cmRmHtml(rm){ return (rm||[]).length?`<div style="margin-top:6px">빠지는 별칭 ${rm.length}개 — `+rm.map(x=>`<span class="tag bad">${esc(x.code)} · ${esc(x.alias)}</span>`).join(' ')+'</div>':''; }
+async function cmSave(i){ const r=(CM.d&&CM.d.rows||[])[i]; if(!r) return; const code=($('cmIn'+i).value||'').trim().toUpperCase();
+  if(!code){ toast('품목코드 입력 필요','bad'); $('cmIn'+i).focus(); return; }
+  let pv; try{ pv=await rpc('fn_code_match_set',{p_rows:[{model:r.m,code}],p_dry:true}); }catch(e){ toast(e.message||'확인 실패','bad'); return; }
+  const x=(pv.rows||[])[0]||{}; if(!x.ok){ toast(x.err||'저장할 수 없는 줄','bad'); return; }
+  if(x.known && !(x.rm||[]).length){ toast(`이미 ${code} 로 맞춰진 모델`,'ok'); return; }
+  const go=await modal({title:'코드 맞추기 저장',ok:'저장',html:`<div><b class="mono">${esc(r.m)}</b> → <b class="mono">${esc(x.code)}</b> ${esc(x.name||'')}</div>`
+      + `<div style="margin-top:6px">${x.add?`별칭 <b class="mono">${esc(x.alias)}</b> 추가`:'별칭은 이미 있음'}</div>${cmRmHtml(x.rm)}`
+      + `<div class="note" style="margin-top:8px">주문 변환은 이 모델을 <b>${esc(x.code)}</b> 로 고름 · 바꾼 기록은 아래 [최근 바꾼 기록]</div>`});
+  if(!go) return;
+  try{ const res=await rpc('fn_code_match_set',{p_rows:[{model:r.m,code}],p_dry:false}); toast(`저장 완료 · 별칭 추가 ${n(res.added)} · 뺌 ${n(res.removed)}`,'ok'); }
+  catch(e){ toast(e.message||'저장 실패','bad'); return; }
+  cmLoad(true); }
+/* 여러 줄 — 확인(p_dry) 뒤 표로 보여 주고 저장. 서버 한 번에 3,000줄까지라 1,000줄씩 */
+async function cmSetMany(rows,dry){ const out={rows:[],ok_n:0,err_n:0,added:0,removed:0};
+  for(let s=0;s<rows.length;s+=1000){ const r=await rpc('fn_code_match_set',{p_rows:rows.slice(s,s+1000),p_dry:dry});
+    (r.rows||[]).forEach(x=>{ x.ord=(Number(x.ord)||0)+s; out.rows.push(x); }); out.ok_n+=r.ok_n||0; out.err_n+=r.err_n||0; out.added+=r.added||0; out.removed+=r.removed||0; }
+  return out; }
+async function cmPreviewSave(rows,title){ if(!rows.length){ toast('넣을 줄 없음','bad'); return; }
+  let pv; try{ pv=await cmSetMany(rows,true); }catch(e){ toast(e.message||'확인 실패','bad'); return; }
+  const ch=pv.rows.filter(x=>x.ok&&(x.add||(x.rm||[]).length)), bad=pv.rows.filter(x=>!x.ok), same=pv.ok_n-ch.length;
+  const tr=x=>`<tr><td class="num">${n(x.ord)}</td><td class="mono">${esc(x.model||'')}</td><td class="mono"><b>${esc(x.code||'')}</b> <small>${esc((x.name||'').slice(0,30))}</small></td><td>${x.ok?(x.add?`<span class="tag ok">추가 ${esc(x.alias)}</span> `:'')+(x.rm||[]).map(y=>`<span class="tag bad">뺌 ${esc(y.code)}</span>`).join(' ')||'<span class="note">변화 없음</span>':`<span class="tag bad">${esc(x.err||'오류')}</span>`}</td></tr>`;
+  const list=[...bad,...ch].slice(0,200);
+  const go=await modal({title,xwide:true,ok:ch.length?`${n(ch.length)}줄 저장`:'닫기',cancel:ch.length?'취소':null,
+    html:`<div>읽은 줄 <b>${n(pv.rows.length)}</b> · 바뀌는 줄 <b>${n(ch.length)}</b> · 이미 맞음 ${n(same)} · 넣지 못하는 줄 <b style="color:var(--bad)">${n(bad.length)}</b> · 별칭 추가 ${n(pv.added)} · 뺌 ${n(pv.removed)}</div>`
+      + (list.length?`<div class="tw" style="margin-top:10px;max-height:50vh;overflow:auto"><table><thead><tr><th class="num">줄</th><th>모델번호</th><th>품목코드</th><th>내용</th></tr></thead><tbody>${list.map(tr).join('')}</tbody></table></div>`:'')
+      + (pv.rows.length>list.length&&list.length===200?'<div class="note">앞 200줄만 표시</div>':'')});
+  if(!go||!ch.length) return;
+  try{ const res=await cmSetMany(ch.map(x=>({model:x.model,code:x.code})),false); toast(`저장 완료 · ${n(res.ok_n)}줄 · 별칭 추가 ${n(res.added)} · 뺌 ${n(res.removed)}`,'ok'); }
+  catch(e){ toast(e.message||'저장 실패','bad'); }
+  cmLoad(true); }
+function cmQuickAll(){ const rows=cmBase().filter(r=>r.want&&r.st!=='ok'&&(CM.st==='all'||r.st===CM.st));
+  if(!rows.length){ toast('추천 코드가 하나로 정해진 줄 없음 — 여러 후보·없음은 줄마다 직접','bad'); return; }
+  cmPreviewSave(rows.map(r=>({model:r.m,code:r.want})),`추천 코드 일괄 적용 · ${n(rows.length)}개 모델`); }
+function cmParse(text){ const lines=String(text||'').split(/\r?\n/).map(l=>l.split(/\t|,/).map(s=>s.trim())).filter(a=>a.some(Boolean));
+  if(!lines.length) return []; let mi=0, ci=1, start=0; const h=lines[0].map(s=>s.replace(/\s/g,''));
+  const hm=h.findIndex(s=>/모델/.test(s)), hc=h.findIndex(s=>/품목코드|이카운트|코드/.test(s)&&!/모델|상품코드/.test(s));
+  if(hm>=0||hc>=0){ start=1; if(hm>=0) mi=hm; if(hc>=0) ci=hc; }
+  return lines.slice(start).map(a=>({model:a[mi]||'',code:(a[ci]||'').toUpperCase()})).filter(x=>x.model||x.code); }
+async function cmBulkOpen(){ let rows=null;
+  const ok=await modal({title:'코드 맞추기 · 붙여넣기 · 파일',wide:true,ok:'확인',
+    html:`<div class="note">두 칸 — <b>모델번호</b> · <b>이카운트 품목코드</b> (머리글 '모델' · '품목코드' 가 있으면 그 칸으로). 모델번호의 /TND 는 떼고 저장 · 같은 모델이 여러 줄이면 아래 줄 것</div>`
+      + `<textarea class="in mono" id="cmBulkTx" rows="10" style="width:100%;margin-top:8px" placeholder="모델번호&#9;품목코드&#10;CLT-K510S&#9;CLT-00123"></textarea>`
+      + `<div style="margin-top:8px;display:flex;gap:8px;align-items:center;flex-wrap:wrap"><label class="btn sm ghost" style="cursor:pointer">파일 고르기 (xlsx · csv)<input type="file" id="cmBulkF" accept=".xlsx,.xls,.csv,.txt" style="display:none"></label><span class="note" id="cmBulkFn"></span></div>`,
+    init:()=>{ $('cmBulkF').onchange=async e=>{ const f=e.target.files[0]; if(!f) return; $('cmBulkFn').textContent=f.name+' 읽는 중…';
+      try{ let txt; if(/\.(csv|txt)$/i.test(f.name)) txt=await f.text();
+        else { await needXLSX(); const wb=XLSX.read(new Uint8Array(await f.arrayBuffer()),{type:'array'}); const sh=wb.Sheets[wb.SheetNames[0]];
+          txt=XLSX.utils.sheet_to_json(sh,{header:1,defval:'',raw:false}).map(a=>a.map(v=>String(v).replace(/[\t\r\n]/g,' ')).join('\t')).join('\n'); }
+        $('cmBulkTx').value=txt; $('cmBulkFn').textContent=f.name+' · '+n(cmParse(txt).length)+'줄'; }
+      catch(err){ $('cmBulkFn').textContent=''; toast(err.message||'파일을 읽지 못함','bad'); } }; },
+    collect:()=>{ rows=cmParse($('cmBulkTx').value); if(!rows.length) throw new Error('넣을 줄 없음'); if(rows.length>3000) throw new Error('한 번에 3,000줄까지'); return true; }});
+  if(ok&&rows) cmPreviewSave(rows,`붙여넣기 · 파일 · ${n(rows.length)}줄`); }
+function cmLogPaint(){ const tb=$('tbCmLog'), L=(CM.d&&CM.d.log)||[]; if(!tb) return;
+  tb.innerHTML=L.length?L.map(x=>`<tr><td>${esc(x.at)}</td><td>${esc(x.by||'')}</td><td>${x.act==='add'?'<span class="tag ok">추가</span>':'<span class="tag bad">뺌</span>'}</td><td class="mono">${esc(x.code)}</td><td class="mono">${esc(x.alias)}</td><td>${esc(x.note||'')}</td></tr>`).join('')
+    :'<tr><td colspan="6" class="note">아직 바꾼 기록 없음</td></tr>'; }
+const LOADERS={pnlset:()=>loadPnlSet(true),pprice:()=>loadProdPrice(0),home:loadHome,exec:loadExec,stock:loadStock,moves:()=>loadMoves(0),items:()=>{loadItems(0);loadSubPlans();loadSubPolicy();loadPopAdmin();cmLoad();},oq:()=>loadOq(0),wiz:loadWiz,dash:loadDash,flow:loadFlow,orders:()=>loadOrders(0),online:loadOnline,daily:loadDaily,inbox:()=>{loadInquiry(0);loadInbox();},consults:()=>loadConsults(0),customers:()=>{ if(!IF.d) loadIflow(); return loadCustomers(0); },crm:()=>{setBasis(TG_BASIS);loadCrmFunnel();utmCampsEnsure().then(utmFillList); if(PENDING_TG){ tgApplyPending(); } else if(PENDING_PROD){ const o=PENDING_PROD; PENDING_PROD=null; setBasisQuiet('product'); prodSet(o.toks); $('crmFrom').value=''; $('crmTo').value=o.to||''; if(o.reason && !$('crmReason').value.trim()) $('crmReason').value=o.reason; loadTargets(0); } },upload:loadUploads,log:()=>loadLog(0),settings:()=>{loadSettings();loadPool();},option:loadOption,notify:loadNotify,utm:loadUtm,cdash:loadCdash,followup:loadFollowup,sms:loadSms,lucky:()=>loadLucky()};
 /* ═══ 행운 이벤트 (mvp_290) — 현황 · 참여 고객 · 1회 확인 추첨 · 회차 설정 ═══ */
 let LKA=null, LKA_EV=null, LKA_MODE='draw';
 const lkaNo=n=>'No.'+String(n).padStart(4,'0');
