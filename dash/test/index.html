@@ -906,9 +906,15 @@ function storeMerge(D){
    셀에 sg(매출)·sr(환불) 로 붙여 두면 어느 몰이든 일반 = 셀 − 구독, 구독 = sg/sr 로 가를 수 있다. 합치기(storeMerge) 전에 붙인다(그때는 (일, 채널) 이 하나뿐). */
 function kcellsApply(D){ const K=D.kcells||[]; if(!K.length) return; const m=new Map(); (D.cells||[]).forEach(c=>m.set(c[0]+'|'+c[1],c));
   for(const k of K){ const c=m.get(k[0]+'|'+k[1]); if(c){ c.sg=k[2]; c.sr=k[3]; } } }
+/* ===== 스마트스토어 채널 표시 (2026-12-03) — 샵링커 몰 매핑(core.sl_channel_map)에서 스마트스토어 계정인 채널:
+   B2B(samsung_pmall) · E스토어(samsungat) · 가전시장(samsungshmall). 이름 뒤에 ' (naver)' — 서버·캐시는 그대로, 화면에서만 붙인다. */
+const NAVER_CH=new Set(['B2B','E스토어','가전시장']);
+const naverNm=n=>(typeof n==='string'&&NAVER_CH.has(n))?n+' (naver)':n;
+function naverLabel(D){ (D.channels||[]).forEach(c=>{ if(c) c.name=naverNm(c.name); }); (D.events||[]).forEach(e=>{ if(e) e[3]=naverNm(e[3]); }); }
 function startDash(){
 kcellsApply(DATA);
 storeMerge(DATA);
+naverLabel(DATA);
 const $=s=>document.querySelector(s);
 const DAYS=DATA.days, CH=DATA.channels, CELLS=DATA.cells, ND=DAYS.length, NC=CH.length;
 const PR=DATA.products||[], PC=DATA.pcells||[], NP=PR.length, PM=DATA.pmonths||[];
@@ -987,7 +993,7 @@ const scopeName=()=>{const k=scopeKind();
   return k==='all'?'전체':k==='on'?'온라인':k==='off'?'오프라인':'채널 '+SEL.size+'개';};
 function selSave(){try{sessionStorage.setItem('dash_sel',JSON.stringify([...SEL].map(i=>CH[i].name)));}catch(e){}}   /* 채널 이름으로 (v286 · 번호는 합치기로 밀린다) */
 function selLoad(){try{const v=JSON.parse(sessionStorage.getItem('dash_sel')||'null');
-  if(Array.isArray(v)&&v.length&&v.every(x=>typeof x==='string')){const s=new Set();v.forEach(n=>{const i=CH.findIndex(c=>c.name===n);if(i>=0)s.add(i);});if(s.size)SEL=s;}
+  if(Array.isArray(v)&&v.length&&v.every(x=>typeof x==='string')){const s=new Set();v.forEach(n=>{const i=CH.findIndex(c=>c.name===naverNm(n));if(i>=0)s.add(i);});if(s.size)SEL=s;}
   else if(v!==null)sessionStorage.removeItem('dash_sel');   /* v286 전 번호 배열은 버린다 */}catch(e){}}
 
 /* ===== 집계 ===== */
@@ -2542,7 +2548,7 @@ async function pnlFetch(from,to,key){
   if(!data && pw){ try{ data=await call('fn_dash_pnl_pub',DC_ANON,{p_pw:pw,p_from:from,p_to:to}); }catch(e){} }
   if(key!==PNL_KEY) return;
   const sec=$('#pnl-sec'); if(!data){ sec.style.display='none'; return; }
-  PNL=Object.assign({key},data); sec.style.display=''; paintPnl();
+  PNL=Object.assign({key},data); (PNL.chans||[]).forEach(c=>{ if(Array.isArray(c)) c[0]=naverNm(c[0]); }); sec.style.display=''; paintPnl();
 }
 function drawPnl(){
   const sec=$('#pnl-sec'); if(!sec) return;
@@ -2559,7 +2565,7 @@ window.addEventListener('message',e=>{ const d=e.data; if(!d||d.type!=='dash-pnl
   const sec=$('#pnl-sec');
   if(d.error){ if(/권한/.test(d.error)){ sec.style.display='none'; return; } sec.style.display=''; $('#pnl-note').textContent='불러오지 못함 · '+d.error; return; }
   if(d.key!==PNL_KEY) return;
-  PNL=Object.assign({key:d.key},d.data||{}); sec.style.display=''; paintPnl(); });
+  PNL=Object.assign({key:d.key},d.data||{}); (PNL.chans||[]).forEach(c=>{ if(Array.isArray(c)) c[0]=naverNm(c[0]); }); sec.style.display=''; paintPnl(); });
 document.querySelectorAll('#pnl-inc button').forEach(bt=>bt.addEventListener('click',()=>{
   PNL_INC=bt.dataset.i==='1'; try{ sessionStorage.setItem('dash_pnl_inc',PNL_INC?'1':'0'); }catch(e){} paintPnl(); }));
 document.querySelectorAll('#pnl-fee button').forEach(bt=>bt.addEventListener('click',()=>{
