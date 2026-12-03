@@ -2849,6 +2849,7 @@ try{ if(localStorage.getItem('staff_code') && (sessionStorage.getItem('st_open')
         <input class="in" id="su_q" placeholder="모델번호 · 상품명 찾기" oninput="paintSupply()" style="flex:1;min-width:150px">
       </div>
       <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:8px 0 2px">
+        <button class="btn sm" id="su_saveall" onclick="suSaveAll()" disabled>전체 저장</button>
         <button class="btn sm" onclick="obTemplate()" title="지금 고른 목록(모델번호 · 상품명 · DPS 출고가)을 엑셀로 받아 출고가 칸을 채우세요">양식 받기 (엑셀)</button>
         <label class="btn sm" style="cursor:pointer">엑셀 올리기<input type="file" id="obFileIn" accept=".xlsx,.xls,.csv" hidden onchange="obFile(this)"></label>
         <button class="btn sm" onclick="$('obPaste').classList.toggle('hidden')">시트 붙여넣기</button>
@@ -2868,14 +2869,23 @@ try{ if(localStorage.getItem('staff_code') && (sessionStorage.getItem('st_open')
   <!-- ── 채널 수수료 · 카드 수수료 (mvp_340 · 2026-12-03) — core.pnl_fee · 관리자 콘솔 [손익 설정] 채널 수수료와 같은 표 ── -->
   <section class="panel hidden" id="tab-fee">
     <div class="intro">오픈마켓 등 <b>판매 채널별 수수료율</b>과 <b>카드 수수료율</b>을 넣는 화면입니다. 대시보드 손익의 수수료 = 매출(VAT 포함) × (채널 수수료율 + 카드 수수료율). 품목이 <b>전체</b>인 줄이 그 채널 기본값이고, 품목을 고른 줄은 그 품목만 따로 계산합니다. 표에 없는 채널은 0%.
-      <details><summary>사용 방법</summary><ol><li><i>1</i><span>줄이 여러 개인 채널은 한 줄로 접혀 있습니다. 누르면 품목별 줄이 펼쳐집니다.</span></li><li><i>2</i><span>% 칸을 고치고 <b>저장</b>(또는 Enter). 대시보드 손익에 바로 반영됩니다.</span></li><li><i>3</i><span>새 채널이나 품목별 수수료는 아래 <b>줄 추가</b>에서. 관리자 콘솔 [손익 설정]과 같은 표라 어느 쪽에서 고쳐도 같이 바뀝니다.</span></li></ol></details>
+      <details><summary>사용 방법</summary><ol><li><i>1</i><span>줄이 여러 개인 채널은 한 줄로 접혀 있습니다. 누르면 품목별 줄이 펼쳐집니다.</span></li><li><i>2</i><span>% 칸을 고치면 줄이 노랗게 표시됩니다. 줄마다 <b>저장</b>(또는 Enter)하거나, 여러 줄을 고친 뒤 <b>전체 저장</b>. 대시보드 손익에 바로 반영됩니다.</span></li><li><i>3</i><span>여러 채널에 같은 율을 넣을 때는 왼쪽 칸을 체크하고(채널 묶음 줄을 체크하면 그 채널 줄 전부) 위 회색 줄에 % 를 넣어 <b>선택한 줄에 공통 적용</b>. 비운 칸은 그대로 둡니다.</span></li><li><i>4</i><span>새 채널이나 품목별 수수료는 아래 <b>줄 추가</b>에서. 관리자 콘솔 [손익 설정]과 같은 표라 어느 쪽에서 고쳐도 같이 바뀝니다.</span></li></ol></details>
     </div>
     <div class="card">
       <h2>채널 · 카드 수수료 <span id="fe_me"></span></h2>
-      <div class="daterow" style="flex-wrap:wrap;gap:6px"><button class="btn sm" onclick="feAll(true)">모두 펼치기</button><button class="btn sm" onclick="feAll(false)">모두 접기</button><button class="btn sm" onclick="loadFee()">새로고침</button></div>
+      <div class="daterow" style="flex-wrap:wrap;gap:6px"><button class="btn sm" id="fe_saveall" onclick="feSaveAll()" disabled>전체 저장</button><button class="btn sm" onclick="feAll(true)">모두 펼치기</button><button class="btn sm" onclick="feAll(false)">모두 접기</button><button class="btn sm" onclick="loadFee()">새로고침</button></div>
+      <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:8px 10px;margin:8px 0 2px;background:#F3F6FB;border-radius:10px">
+        <b id="fe_seln" style="font-size:13px;min-width:64px">선택 0줄</b>
+        <input class="in" id="fe_br" type="number" step="0.01" min="0" max="100" placeholder="채널 %" style="width:80px">
+        <input class="in" id="fe_bc" type="number" step="0.01" min="0" max="100" placeholder="카드 %" style="width:80px">
+        <input class="in" id="fe_bn" placeholder="메모 (비우면 그대로)" style="flex:1;min-width:130px">
+        <button class="btn sm" onclick="feApply()">선택한 줄에 공통 적용</button>
+        <button class="btn sm" onclick="feSelSmart()" title="B2B · E스토어 · 가전시장 (네이버 스마트스토어 채널)">스마트스토어 채널 고르기</button>
+        <button class="btn sm" onclick="feSelClear()">선택 풀기</button>
+      </div>
       <p class="note-in" id="fe_meta"></p>
-      <div class="tw"><table class="rtbl"><thead><tr><th>판매 채널</th><th>품목</th><th class="n">채널 %</th><th class="n">카드 %</th><th class="n">합계</th><th>메모</th><th></th></tr></thead>
-        <tbody id="fe_rows"><tr><td colspan="7" class="empty">-</td></tr></tbody></table></div>
+      <div class="tw"><table class="rtbl"><thead><tr><th style="width:28px"><input type="checkbox" id="fe_selall" onchange="feSelAll(this.checked)" title="전체 선택"></th><th>판매 채널</th><th>품목</th><th class="n">채널 %</th><th class="n">카드 %</th><th class="n">합계</th><th>메모</th><th></th></tr></thead>
+        <tbody id="fe_rows"><tr><td colspan="8" class="empty">-</td></tr></tbody></table></div>
       <h3 style="margin:16px 0 6px;font-size:14px">줄 추가</h3>
       <div class="daterow" style="flex-wrap:wrap;gap:6px">
         <input class="in" id="fe_ch" list="fe_chs" placeholder="판매 채널" style="width:160px"><datalist id="fe_chs"></datalist>
@@ -7258,7 +7268,7 @@ async function saveOnlineDay(){
 }
 /* ── 소모품 출고가 입력 (mvp_339·340) — fn_store_out_list / fn_store_out_save / fn_store_out_bulk · dps.price_manual (모델별 한 값) ──
    rows: [모델, 품목, 상품명, 조회됨, DPS 에누리후 출고가, -, 출고가 직접 입력, 메모, 넣은 때, 넣은 사람, 판매 수량, 매출] */
-let SU_LOADED=false, SU=null, SU_SHOWN=[];
+let SU_LOADED=false, SU=null, SU_SHOWN=[], SU_ED={};   /* SU_ED[행 번호] = {s:출고가 칸, m:메모 칸} — 고쳤지만 아직 저장 안 한 값 (v444) */
 const SU_CONS=['프린터 소모품','편의소모품','필터'];
 async function loadSupply(){
   SU_LOADED=true; $('su_rows').innerHTML='<tr><td colspan="7" class="empty">불러오는 중…</td></tr>';
@@ -7267,7 +7277,7 @@ async function loadSupply(){
   $('su_me').textContent=SU.me?`입력자 ${SU.me}`:'';
   const ms=SU.months||[]; $('su_month').innerHTML=ms.map(x=>`<option value="${x}">${x.replace('-','년 ')}월</option>`).join('')||'<option value="">자료 없음</option>';
   if(SU.month) $('su_month').value=SU.month;
-  paintSupply();
+  SU_ED={}; paintSupply();
 }
 function suFiltered(useQ){ const all=(SU&&SU.rows)||[], k=$('su_kind').value, q=useQ?$('su_q').value.trim().toUpperCase():'';
   const isC=r=>SU_CONS.includes(r[1]);
@@ -7276,22 +7286,39 @@ function suFiltered(useQ){ const all=(SU&&SU.rows)||[], k=$('su_kind').value, q=
 function paintSupply(){ if(!SU) return;
   const all=SU.rows||[], R=suFiltered(true), cons=all.filter(r=>SU_CONS.includes(r[1]));
   $('su_meta').innerHTML=`${SU.month} 판매 모델 ${all.length}개 · 소모품·필터 ${cons.length}개 중 <b>${cons.filter(r=>r[6]!=null).length}개 입력</b>`
-    +` · 전체 입력 ${all.filter(r=>r[6]!=null).length}개 · 숫자 넣고 Enter = 저장하고 다음 줄로`+(R.length>200?` · 화면에는 200줄까지 — 모델번호로 좁히기`:'');
-  SU_SHOWN=R.slice(0,200).map(([r,i])=>i);
-  $('su_rows').innerHTML=R.length?R.slice(0,200).map(([r,i])=>`<tr>
+    +` · 전체 입력 ${all.filter(r=>r[6]!=null).length}개 · 이 목록 ${R.length}줄 · 숫자 넣고 Enter = 저장하고 다음 줄로 · 여러 줄 고친 뒤 [전체 저장]`;
+  SU_SHOWN=R.map(([r,i])=>i);
+  const sv=(r,i)=>SU_ED[i]?SU_ED[i].s:(r[6]==null?'':Number(r[6]).toLocaleString('ko-KR')), mv=(r,i)=>SU_ED[i]?SU_ED[i].m:(r[7]||'');
+  $('su_rows').innerHTML=R.length?R.map(([r,i])=>`<tr id="suT${i}"${SU_ED[i]?' style="background:#FFF8E1"':''}>
     <td><b>${esc(r[0])}</b></td>
     <td style="white-space:normal;min-width:160px">${esc(r[1]||'')}${r[2]?`<br><small style="color:var(--muted)">${esc(r[2])}</small>`:''}</td>
     <td class="n">${Number(r[10]||0).toLocaleString('ko-KR')}개<br><small style="color:var(--muted)">${wonS(r[11])}</small></td>
     <td class="n">${r[3]&&r[4]!=null?Number(r[4]).toLocaleString('ko-KR'):'<small style="color:var(--muted)">조회 안 됨</small>'}</td>
-    <td class="n"><input class="in" id="suS${i}" inputmode="numeric" value="${r[6]==null?'':Number(r[6]).toLocaleString('ko-KR')}" placeholder="–" oninput="comma(this)" onkeydown="if(event.key==='Enter')saveSupply(${i},1)" style="width:110px;text-align:right"></td>
-    <td><input class="in" id="suM${i}" value="${esc(r[7]||'')}" placeholder="메모" onkeydown="if(event.key==='Enter')saveSupply(${i},1)" style="min-width:110px"></td>
+    <td class="n"><input class="in" id="suS${i}" inputmode="numeric" value="${esc(sv(r,i))}" placeholder="–" oninput="comma(this);suEd(${i})" onkeydown="if(event.key==='Enter')saveSupply(${i},1)" style="width:110px;text-align:right"></td>
+    <td><input class="in" id="suM${i}" value="${esc(mv(r,i))}" placeholder="메모" oninput="suEd(${i})" onkeydown="if(event.key==='Enter')saveSupply(${i},1)" style="min-width:110px"></td>
     <td style="white-space:nowrap"><button class="btn sm" id="suB${i}" onclick="saveSupply(${i})">저장</button>${r[9]?`<br><small style="color:var(--muted)">${esc(r[9])} ${esc(r[8]||'')}</small>`:''}</td></tr>`).join('')
     :'<tr><td colspan="7" class="empty">해당 모델 없음</td></tr>';
+  suBar();
 }
+function suBar(){ const n=Object.keys(SU_ED).length, b=$('su_saveall'); if(b){ b.textContent=n?`전체 저장 (${n}줄)`:'전체 저장'; b.disabled=!n; } }
+function suEd(i){ const r=SU.rows[i], s=$('suS'+i).value, m=$('suM'+i).value, os=r[6]==null?'':String(r[6]), om=r[7]||'';
+  if(s.replace(/[^0-9]/g,'')===os && m.trim()===om) delete SU_ED[i]; else SU_ED[i]={s,m};
+  const tr=$('suT'+i); if(tr) tr.style.background=SU_ED[i]?'#FFF8E1':''; suBar(); }
+async function suSaveAll(){ const ks=Object.keys(SU_ED).map(Number); if(!ks.length) return toast('고친 줄이 없습니다','bad');
+  const b=$('su_saveall'); b.disabled=true; const put=[], del=[];
+  ks.forEach(i=>{ const r=SU.rows[i], v=SU_ED[i], raw=v.s.replace(/[^0-9]/g,''); if(raw==='') del.push(i); else put.push([i,{m:r[0],o:Number(raw),memo:v.m.trim()||null}]); });
+  let ok=0; const bad=[];
+  try{ if(put.length){ const x=await rpc('fn_store_out_bulk',{p_code:CODE,p_rows:put.map(p=>p[1])}); const un=new Set((x.unknown||[]).map(String));
+      put.forEach(([i,p])=>{ if(un.has(p.m)){ bad.push(p.m); return; } const r=SU.rows[i]; r[6]=p.o; r[7]=p.memo; r[9]=x.by||ME; r[8]='방금'; delete SU_ED[i]; ok++; }); } }
+  catch(e){ toast('저장 실패 · '+e.message,'bad'); suBar(); return; }
+  for(const i of del){ const r=SU.rows[i], memo=SU_ED[i].m.trim();
+    try{ await rpc('fn_store_out_save',{p_code:CODE,p_model:r[0],p_out:null,p_memo:memo||null}); r[6]=null; r[7]=memo||null; r[8]=r[9]=null; delete SU_ED[i]; ok++; }catch(e){ bad.push(r[0]); } }
+  if(ok) toast(`출고가 ${ok}줄 저장`,'ok'); if(bad.length) toast('저장 못 함 '+bad.length+'줄 · '+bad.slice(0,5).join(', '),'bad');
+  paintSupply(); }
 async function saveSupply(i,next){ const r=SU.rows[i], raw=$('suS'+i).value.replace(/[^0-9]/g,''), memo=$('suM'+i).value.trim(), b=$('suB'+i);
   if(b) b.disabled=true;
   try{ const x=await rpc('fn_store_out_save',{p_code:CODE,p_model:r[0],p_out:raw===''?null:Number(raw),p_memo:memo||null});
-    r[6]=raw===''?null:Number(raw); r[7]=memo||null; r[9]=raw===''?null:(x&&x.by||ME); r[8]=raw===''?null:(x&&x.at||'');
+    r[6]=raw===''?null:Number(raw); r[7]=memo||null; r[9]=raw===''?null:(x&&x.by||ME); r[8]=raw===''?null:(x&&x.at||''); delete SU_ED[i];
     toast(r[0]+(raw===''?' 출고가 지움 (DPS 원가로)':' 출고가 저장'),'ok'); paintSupply();
     if(next){ const k=SU_SHOWN.indexOf(i), nx=k>=0&&SU_SHOWN[k+1]!=null?$('suS'+SU_SHOWN[k+1]):null; if(nx){ nx.focus(); nx.select(); } } }
   catch(e){ toast(e.message,'bad'); if(b) b.disabled=false; } }
@@ -7332,45 +7359,87 @@ async function obTemplate(){
     ws['!cols']=[{wch:20},{wch:32},{wch:18},{wch:18},{wch:24}];
     const wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,ws,'출고가'); XLSX.writeFile(wb,`출고가_입력양식_${SU&&SU.month||''}.xlsx`);
     toast(`양식 ${rows.length}줄 — 출고가 입력 칸을 채워 [엑셀 올리기]`,'ok'); }catch(e){ toast(e.message,'bad'); } }
-/* ── 채널 수수료 · 카드 수수료 (mvp_340) — fn_store_fee_get / fn_store_fee_set · core.pnl_fee (관리자 콘솔 [손익 설정]과 같은 표) ── */
-let FE_LOADED=false, FE=null, FE_OPEN=new Set();
+/* ── 채널 수수료 · 카드 수수료 (mvp_340 · v444) — fn_store_fee_get / fn_store_fee_set · core.pnl_fee (관리자 콘솔 [손익 설정]과 같은 표)
+   v444: 고친 값은 FE_ED 에 남겨 다시 그려도 안 사라짐(노란 줄) · 전체 저장 · 체크한 줄에 공통 적용 · 저장해도 표를 '불러오는 중'으로 비우지 않음(화면이 위로 튀지 않게)
+   표에 없는 판매 채널(0%)도 회색 줄로 보여 체크해서 넣을 수 있음 ── */
+let FE_LOADED=false, FE=null, FE_OPEN=new Set(), FE_ED={}, FE_SEL=new Set();
 const fePct=v=>String(Math.round((Number(v)||0)*1000)/1000);
-async function loadFee(){ FE_LOADED=true; $('fe_rows').innerHTML='<tr><td colspan="7" class="empty">불러오는 중…</td></tr>';
-  try{ FE=await rpc('fn_store_fee_get',{p_code:CODE}); }catch(e){ $('fe_rows').innerHTML=`<tr><td colspan="7" class="empty">${esc(e.message)}</td></tr>`; return; }
+const feKey=f=>f.channel+'\u0001'+(f.cat||'');
+const FE_SMART=/^(B2B|E스토어|가전시장)$|스마트/i;
+async function loadFee(quiet){ FE_LOADED=true; if(!quiet) $('fe_rows').innerHTML='<tr><td colspan="8" class="empty">불러오는 중…</td></tr>';
+  try{ FE=await rpc('fn_store_fee_get',{p_code:CODE}); }catch(e){ if(quiet) toast(e.message,'bad'); else $('fe_rows').innerHTML=`<tr><td colspan="8" class="empty">${esc(e.message)}</td></tr>`; return; }
   $('fe_me').textContent=FE.me?`입력자 ${FE.me}`:'';
   $('fe_chs').innerHTML=(FE.channels||[]).map(c=>`<option value="${esc(c)}">`).join('');
   $('fe_cat').innerHTML='<option value="">전체 (채널 기본값)</option>'+(FE.cats||[]).map(c=>`<option>${esc(c)}</option>`).join('');
+  FE.fees=FE.fees||[]; const have=new Set(FE.fees.map(f=>f.channel));
+  (FE.channels||[]).filter(c=>!have.has(c)).forEach(c=>FE.fees.push({channel:c,cat:null,rate:0,card_rate:0,note:null,none:true}));
+  const keys=new Set(FE.fees.map(feKey)); Object.keys(FE_ED).forEach(k=>{ if(!keys.has(k)) delete FE_ED[k]; }); [...FE_SEL].forEach(k=>{ if(!keys.has(k)) FE_SEL.delete(k); });
   paintFee(); }
+function feV(f){ return FE_ED[feKey(f)]||{r:fePct(f.rate),c:fePct(f.card_rate),n:f.note||''}; }
 function paintFee(){ const F=(FE&&FE.fees)||[], G=new Map(); F.forEach((f,i)=>{ if(!G.has(f.channel)) G.set(f.channel,[]); G.get(f.channel).push([f,i]); });
-  $('fe_meta').innerHTML=`채널 ${G.size}개 · 수수료율 ${F.length}줄 · 고치고 [저장](또는 Enter)하면 대시보드 손익에 바로 반영`;
-  const row=([f,i],sub)=>`<tr${sub?' style="background:#FAFBFD"':''}><td>${sub?`<small style="color:var(--muted);padding-left:12px">└ ${esc(f.channel)}</small>`:`<b>${esc(f.channel)}</b>`}</td>
-    <td>${f.cat?esc(f.cat):'<small style="color:var(--muted)">전체</small>'}</td>
-    <td class="n"><input class="in" id="feR${i}" type="number" step="0.01" min="0" max="100" value="${fePct(f.rate)}" oninput="feSum(${i})" onkeydown="if(event.key==='Enter')feSave(${i})" style="width:76px;text-align:right"></td>
-    <td class="n"><input class="in" id="feC${i}" type="number" step="0.01" min="0" max="100" value="${fePct(f.card_rate)}" oninput="feSum(${i})" onkeydown="if(event.key==='Enter')feSave(${i})" style="width:76px;text-align:right"></td>
-    <td class="n" id="feS${i}"><b>${fePct((+f.rate||0)+(+f.card_rate||0))}%</b></td>
-    <td><input class="in" id="feN${i}" value="${esc(f.note||'')}" placeholder="메모" onkeydown="if(event.key==='Enter')feSave(${i})" style="min-width:150px"></td>
-    <td style="white-space:nowrap"><button class="btn sm" onclick="feSave(${i})">저장</button> <button class="btn sm" onclick="feDel(${i})" style="color:#c62828">삭제</button>${f.at?`<br><small style="color:var(--muted)">${esc(f.by||'')} ${esc(f.at)}</small>`:''}</td></tr>`;
+  const nSaved=F.filter(f=>!f.none).length, nNone=F.length-nSaved;
+  $('fe_meta').innerHTML=`채널 ${G.size}개 · 수수료율 ${nSaved}줄`+(nNone?` · 회색 ${nNone}개는 아직 없는 채널(0%)`:'')+` · 고친 줄은 노랗게 → [저장](또는 Enter) · 여러 줄은 [전체 저장]`;
+  const row=([f,i],sub)=>{ const k=feKey(f), v=feV(f), ed=!!FE_ED[k];
+    return `<tr id="feT${i}" style="background:${ed?'#FFF8E1':sub?'#FAFBFD':f.none?'#F7F7F8':''}">
+    <td><input type="checkbox" ${FE_SEL.has(k)?'checked':''} onchange="feSel(${i},this.checked)"></td>
+    <td>${sub?`<small style="color:var(--muted);padding-left:12px">└ ${esc(f.channel)}</small>`:`<b${f.none?' style="color:var(--muted)"':''}>${esc(f.channel)}</b>`}${FE_SMART.test(f.channel)?' <small style="color:#03C75A">스마트스토어</small>':''}</td>
+    <td>${f.cat?esc(f.cat):'<small style="color:var(--muted)">전체</small>'}${f.none?'<br><small style="color:var(--muted)">아직 없음</small>':''}</td>
+    <td class="n"><input class="in" id="feR${i}" type="number" step="0.01" min="0" max="100" value="${esc(v.r)}" oninput="feEd(${i})" onkeydown="if(event.key==='Enter')feSave(${i})" style="width:64px;text-align:right"></td>
+    <td class="n"><input class="in" id="feC${i}" type="number" step="0.01" min="0" max="100" value="${esc(v.c)}" oninput="feEd(${i})" onkeydown="if(event.key==='Enter')feSave(${i})" style="width:64px;text-align:right"></td>
+    <td class="n" id="feS${i}"><b>${fePct((+v.r||0)+(+v.c||0))}%</b></td>
+    <td><input class="in" id="feN${i}" value="${esc(v.n)}" placeholder="메모" oninput="feEd(${i})" onkeydown="if(event.key==='Enter')feSave(${i})" style="min-width:110px;width:100%;box-sizing:border-box"></td>
+    <td style="white-space:nowrap"><button class="btn sm" onclick="feSave(${i})">저장</button>${f.none?'':` <button class="btn sm" onclick="feDel(${i})" style="color:#c62828">삭제</button>`}${f.at?`<br><small style="color:var(--muted)">${esc(f.by||'')} ${esc(f.at)}</small>`:''}</td></tr>`; };
   let h=''; G.forEach((L,ch)=>{ if(L.length===1){ h+=row(L[0],false); return; }
-    const open=FE_OPEN.has(ch), base=L.find(([f])=>!f.cat), rs=L.map(([f])=>(+f.rate||0)+(+f.card_rate||0)), mn=Math.min(...rs), mx=Math.max(...rs);
-    h+=`<tr data-ch="${esc(ch)}" onclick="feToggle(this.dataset.ch)" style="cursor:pointer;background:#F3F6FB"><td><b>${open?'▾':'▸'} ${esc(ch)}</b></td>`
-      +`<td><small style="color:var(--muted)">${L.length}줄${base?' · 전체 + 품목 '+(L.length-1):' · 품목별만'}</small></td>`
-      +`<td class="n" colspan="2"><small style="color:var(--muted)">${base?'전체 '+fePct(base[0].rate)+' + '+fePct(base[0].card_rate):''}</small></td>`
+    const open=FE_OPEN.has(ch), base=L.find(([f])=>!f.cat), rs=L.map(([f])=>{ const v=feV(f); return (+v.r||0)+(+v.c||0); }), mn=Math.min(...rs), mx=Math.max(...rs);
+    const allSel=L.every(([f])=>FE_SEL.has(feKey(f))), nEd=L.filter(([f])=>FE_ED[feKey(f)]).length, bv=base?feV(base[0]):null;
+    h+=`<tr data-ch="${esc(ch)}" onclick="feToggle(this.dataset.ch)" style="cursor:pointer;background:${nEd?'#FFF3CD':'#F3F6FB'}">`
+      +`<td onclick="event.stopPropagation()"><input type="checkbox" data-ch="${esc(ch)}" ${allSel?'checked':''} onchange="feSelCh(this.dataset.ch,this.checked)" title="이 채널 줄 전부 선택"></td>`
+      +`<td><b>${open?'▾':'▸'} ${esc(ch)}</b>${FE_SMART.test(ch)?' <small style="color:#03C75A">스마트스토어</small>':''}</td>`
+      +`<td><small style="color:var(--muted)">${L.length}줄${base?' · 전체 + 품목 '+(L.length-1):' · 품목별만'}${nEd?` · <b style="color:#B26A00">고침 ${nEd}</b>`:''}</small></td>`
+      +`<td class="n" colspan="2"><small style="color:var(--muted)">${bv?'전체 '+fePct(bv.r)+' + '+fePct(bv.c):''}</small></td>`
       +`<td class="n"><b>${mn===mx?fePct(mn)+'%':fePct(mn)+' ~ '+fePct(mx)+'%'}</b></td>`
-      +`<td><small style="color:var(--muted)">${esc(base&&base[0].note||'')}</small></td><td><span class="btn sm">${open?'접기':'펼치기'}</span></td></tr>`;
+      +`<td><small style="color:var(--muted)">${esc(bv&&bv.n||'')}</small></td><td><span class="btn sm">${open?'접기':'펼치기'}</span></td></tr>`;
     if(open) L.forEach(x=>{ h+=row(x,true); }); });
-  $('fe_rows').innerHTML=F.length?h:'<tr><td colspan="7" class="empty">넣은 수수료율이 없습니다 — 아래에서 추가</td></tr>'; }
+  $('fe_rows').innerHTML=F.length?h:'<tr><td colspan="8" class="empty">넣은 수수료율이 없습니다 — 아래에서 추가</td></tr>';
+  feBar(); }
+function feBar(){ const n=Object.keys(FE_ED).length, F=(FE&&FE.fees)||[];
+  $('fe_seln').textContent=`선택 ${FE_SEL.size}줄`;
+  const b=$('fe_saveall'); b.textContent=n?`전체 저장 (${n}줄)`:'전체 저장'; b.disabled=!n;
+  const all=$('fe_selall'); if(all){ all.checked=F.length>0&&F.every(f=>FE_SEL.has(feKey(f))); all.indeterminate=FE_SEL.size>0&&!all.checked; } }
 function feToggle(ch){ FE_OPEN.has(ch)?FE_OPEN.delete(ch):FE_OPEN.add(ch); paintFee(); }
 function feAll(on){ FE_OPEN=new Set(on?((FE&&FE.fees)||[]).map(f=>f.channel):[]); paintFee(); }
-function feSum(i){ $('feS'+i).innerHTML='<b>'+fePct((+$('feR'+i).value||0)+(+$('feC'+i).value||0))+'%</b>'; }
-async function feSave(i){ const f=FE.fees[i];
-  try{ await rpc('fn_store_fee_set',{p_code:CODE,p_channel:f.channel,p_cat:f.cat||'',p_rate:+$('feR'+i).value||0,p_card_rate:+$('feC'+i).value||0,p_note:$('feN'+i).value.trim()||null});
-    toast(f.channel+(f.cat?' · '+f.cat:'')+' 수수료율 저장','ok'); loadFee(); }catch(e){ toast(e.message,'bad'); } }
+function feEd(i){ const f=FE.fees[i], k=feKey(f), v={r:$('feR'+i).value,c:$('feC'+i).value,n:$('feN'+i).value};
+  if(+v.r===+fePct(f.rate) && +v.c===+fePct(f.card_rate) && v.n.trim()===(f.note||'') && !(f.none&&false)) delete FE_ED[k]; else FE_ED[k]=v;
+  $('feS'+i).innerHTML='<b>'+fePct((+v.r||0)+(+v.c||0))+'%</b>';
+  const tr=$('feT'+i); if(tr) tr.style.background=FE_ED[k]?'#FFF8E1':''; feBar(); }
+function feSel(i,on){ const k=feKey(FE.fees[i]); on?FE_SEL.add(k):FE_SEL.delete(k); feBar(); }
+function feSelCh(ch,on){ FE.fees.filter(f=>f.channel===ch).forEach(f=>on?FE_SEL.add(feKey(f)):FE_SEL.delete(feKey(f))); paintFee(); }
+function feSelAll(on){ FE_SEL=new Set(on?((FE&&FE.fees)||[]).map(feKey):[]); paintFee(); }
+function feSelClear(){ FE_SEL=new Set(); paintFee(); }
+function feSelSmart(){ const L=((FE&&FE.fees)||[]).filter(f=>FE_SMART.test(f.channel)); if(!L.length) return toast('스마트스토어 채널(B2B · E스토어 · 가전시장)이 표에 없습니다','bad');
+  L.forEach(f=>{ FE_SEL.add(feKey(f)); FE_OPEN.add(f.channel); }); paintFee(); toast('스마트스토어 채널 '+[...new Set(L.map(f=>f.channel))].join(' · ')+' 선택','ok'); }
+function feApply(){ if(!FE_SEL.size) return toast('먼저 왼쪽 칸을 체크해 줄을 고르세요','bad');
+  const r=$('fe_br').value.trim(), c=$('fe_bc').value.trim(), n=$('fe_bn').value.trim();
+  if(r===''&&c===''&&n==='') return toast('채널 % · 카드 % · 메모 중 하나는 넣어 주세요','bad');
+  if([r,c].some(x=>x!==''&&!(+x>=0&&+x<=100))) return toast('% 는 0 ~ 100','bad');
+  const keys=[...FE_SEL]; FE.fees.forEach(f=>{ const k=feKey(f); if(!FE_SEL.has(k)) return; const v=feV(f); FE_ED[k]={r:r!==''?r:v.r, c:c!==''?c:v.c, n:n!==''?n:v.n}; });
+  feSaveAll(keys); }
+async function feSaveAll(only){ const keys=(only||Object.keys(FE_ED)).filter(k=>FE_ED[k]);
+  if(!keys.length) return toast('고친 줄이 없습니다','bad');
+  const b=$('fe_saveall'); b.disabled=true; let ok=0; const bad=[];
+  for(const k of keys){ const f=FE.fees.find(x=>feKey(x)===k), v=FE_ED[k]; if(!f||!v) continue;
+    try{ await rpc('fn_store_fee_set',{p_code:CODE,p_channel:f.channel,p_cat:f.cat||'',p_rate:+v.r||0,p_card_rate:+v.c||0,p_note:v.n.trim()||null}); delete FE_ED[k]; ok++; }
+    catch(e){ bad.push(f.channel+(f.cat?' · '+f.cat:'')+' ('+e.message+')'); } }
+  if(ok) toast(ok===1&&keys.length===1?(keys[0].replace('\u0001',' · ').replace(/ · $/,''))+' 수수료율 저장':`수수료율 ${ok}줄 저장`,'ok');
+  if(bad.length) toast('저장 못 함 '+bad.length+'줄 · '+bad.slice(0,3).join(', '),'bad');
+  await loadFee(true); }
+function feSave(i){ const f=FE.fees[i], k=feKey(f); if(!FE_ED[k]) FE_ED[k]={r:$('feR'+i).value,c:$('feC'+i).value,n:$('feN'+i).value}; feSaveAll([k]); }
 async function feDel(i){ const f=FE.fees[i]; if(!confirm(f.channel+(f.cat?' · '+f.cat:' (채널 기본값)')+' 수수료율 줄을 지울까요?\n지우면 '+(f.cat?'그 채널 기본값':'0%')+'(으)로 계산합니다.')) return;
-  try{ await rpc('fn_store_fee_set',{p_code:CODE,p_channel:f.channel,p_cat:f.cat||'',p_rate:0,p_card_rate:0,p_delete:true}); toast('삭제','ok'); loadFee(); }catch(e){ toast(e.message,'bad'); } }
+  try{ await rpc('fn_store_fee_set',{p_code:CODE,p_channel:f.channel,p_cat:f.cat||'',p_rate:0,p_card_rate:0,p_delete:true}); delete FE_ED[feKey(f)]; toast('삭제','ok'); loadFee(true); }catch(e){ toast(e.message,'bad'); } }
 async function feAdd(){ const ch=$('fe_ch').value.trim(); if(!ch){ toast('판매 채널을 넣어 주세요','bad'); $('fe_ch').focus(); return; }
-  const cat=$('fe_cat').value||''; if(((FE&&FE.fees)||[]).some(f=>f.channel===ch&&(f.cat||'')===cat)) return toast('이미 있는 줄입니다 — 위 표에서 고치세요','bad');
+  const cat=$('fe_cat').value||''; if(((FE&&FE.fees)||[]).some(f=>!f.none&&f.channel===ch&&(f.cat||'')===cat)) return toast('이미 있는 줄입니다 — 위 표에서 고치세요','bad');
   try{ await rpc('fn_store_fee_set',{p_code:CODE,p_channel:ch,p_cat:cat,p_rate:+$('fe_r').value||0,p_card_rate:+$('fe_c').value||0,p_note:$('fe_n').value.trim()||null});
-    ['fe_ch','fe_r','fe_c','fe_n'].forEach(id=>$(id).value=''); FE_OPEN.add(ch); toast(ch+' 수수료율 추가','ok'); loadFee(); }catch(e){ toast(e.message,'bad'); } }
+    ['fe_ch','fe_r','fe_c','fe_n'].forEach(id=>$(id).value=''); FE_OPEN.add(ch); toast(ch+' 수수료율 추가','ok'); loadFee(true); }catch(e){ toast(e.message,'bad'); } }
 /* ═══ 문의 채널 · 유형 (고정 목록) ═══ */
 let INQ=null, C_CH='store_visit', C_CHS=['store_visit'], C_TYS=['product'], C_EV={}, C_PROOF='';   /* C_CHS = 고른 채널 전부(v370) · C_CH = 대표 채널(매장 직접 방문이 있으면 그것) */
 /* 문의 채널 여러 개 (v370) — DB 는 대표 채널 하나(channel_code)라, 더 고른 채널은 이름을 channel_etc 에 적는다 → 목록·상세에 '매장 직접 방문 (카카오채널)' 로 보이고 찾기에도 걸린다 */
