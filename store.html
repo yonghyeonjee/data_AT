@@ -1671,6 +1671,7 @@ try{ if(localStorage.getItem('staff_code') && (sessionStorage.getItem('st_open')
       <button class="tab" data-tab="alerts">CRM</button>
       <button class="tab" data-tab="stock" data-perm="stock">재고</button>
       <button class="tab" data-tab="order" data-perm="order">주문서</button>
+      <button class="tab" data-tab="supply" data-perm="supply">공급가 입력</button>
       <button class="tab" data-tab="daily" data-perm="daily">일 마감</button>
       <button class="tab" data-tab="stats">상담 현황</button>
       <button class="tab" data-tab="leave" data-mgr="1">일정(휴가)</button>
@@ -2785,6 +2786,24 @@ try{ if(localStorage.getItem('staff_code') && (sessionStorage.getItem('st_open')
       <div id="oc_rows"><div class="empty">불러오는 중…</div></div>
       <p class="note-in" id="oc_note"></p>
       <button class="btn" id="oc_btn" onclick="saveOnlineDay()">저장</button>
+    </div>
+  </section>
+
+  <!-- ── 소모품 공급가 입력 (mvp_337 · 2026-12-03) — 관리자 콘솔 [손익 설정] 제품가 데이터와 같은 칸(dps.price_sim.manual_supply) ── -->
+  <section class="panel hidden" id="tab-supply">
+    <div class="intro">소모품·필터의 <b>1개당 공급가(VAT 별도)</b>를 넣는 화면입니다. 넣은 모델은 대시보드 손익 원가가 <b>공급가 × 1.1 × 수량</b>으로 바뀝니다. 대물은 DPS 실적 원가를 그대로 쓰므로 넣지 않아도 됩니다.
+      <details><summary>사용 방법</summary><ol><li><i>1</i><span>달을 고르면 그 달에 팔린 모델이 매출 큰 순으로 나옵니다(DPS 가격시뮬레이션으로 받은 모델).</span></li><li><i>2</i><span>공급가 칸에 숫자를 넣고 <b>저장</b>(또는 Enter). 칸을 비우고 저장하면 지워지고 DPS 원가로 돌아갑니다.</span></li><li><i>3</i><span>관리자 콘솔 [손익 설정]과 같은 값입니다. 어느 쪽에서 고쳐도 같이 바뀝니다.</span></li></ol></details>
+    </div>
+    <div class="card">
+      <h2>소모품 공급가 입력 <span id="su_me"></span></h2>
+      <div class="daterow" style="flex-wrap:wrap;gap:6px">
+        <select class="in" id="su_month" onchange="loadSupply()" style="width:auto"></select>
+        <select class="in" id="su_kind" onchange="paintSupply()" style="width:auto"><option value="cons">소모품 · 필터</option><option value="todo">소모품 · 필터 중 미입력</option><option value="none">분류 없음</option><option value="done">입력한 것</option><option value="">전체</option></select>
+        <input class="in" id="su_q" placeholder="모델번호 · 상품명 찾기" oninput="paintSupply()" style="flex:1;min-width:150px">
+      </div>
+      <p class="note-in" id="su_meta"></p>
+      <div class="tw"><table class="rtbl"><thead><tr><th>모델번호</th><th>품목 · 상품명</th><th class="n">판매</th><th class="n" title="DPS 가격시뮬레이션 에누리 반영후 공급가 (참고)">DPS 공급가</th><th class="n">공급가 입력<br><small>1개 · VAT 별도</small></th><th>메모</th><th></th></tr></thead>
+        <tbody id="su_rows"><tr><td colspan="7" class="empty">-</td></tr></tbody></table></div>
     </div>
   </section>
 
@@ -4316,10 +4335,11 @@ NAV_ICON.alerts  ='<svg viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 
 /* 배정은 미배정·일괄 넘기기 같은 예외 처리 자리라 '현황' 맨 아래로 (v201 · 상담 탭 [넘기기]가 평소 쓰는 길) */
 /* 메뉴(서랍·하단 탭바)에서 가린 탭 — 2026-10-29 판매 입력·일 마감. 탭 자체는 살아 있어 [구매 확정]·흐름 띠 링크로는 열린다 */
 /* 2026-11-18: 상담 입력은 [상담] 화면 위 전환 버튼으로 (메뉴 하나로) · 견적서는 머리 [견적서 발행]·홈 마감 임박 카드에서 */
+NAV_ICON.supply  ='<svg viewBox="0 0 24 24"><path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><path d="M7 7h.01M10 14h4M12 12v4"/></svg>';   /* 공급가 입력 (mvp_337) */
 const NAV_HIDE=new Set(['sale','daily','consult','quote']);
 /* 매장 묶음 [가격표 관리] — 매장 POP·가격표 메이커(/store/tag/)를 새 창으로. 탭이 아니라 따로 있는 화면이고 로그인은 이 화면 것을 같이 쓴다 */
 const TAG_LINK='<a class="it" href="/store/tag/" target="_blank" rel="noopener" onclick="sideClose()" title="매장 POP · 가격표 만들기 (새 창)"><svg viewBox="0 0 24 24"><path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg><span>가격표 관리</span><span class="ext">새 창 ↗</span></a>';
-const NAV_GROUPS=[['상담',['home','inbox','consult','quote','sub','customer','alerts']],['매장',['display','lucky','stock','order','daily','sale']],['현황',['stats','leave','report','online','assign','salechk']]];
+const NAV_GROUPS=[['상담',['home','inbox','consult','quote','sub','customer','alerts']],['매장',['display','lucky','stock','order','daily','sale']],['현황',['stats','leave','report','online','supply','assign','salechk']]];
 const NAV_LABEL={home:'홈', inbox:'상담', salechk:'전표 미확인', consult:'상담 입력', quote:'견적서', sub:'구독 관리', customer:'내 고객', alerts:'CRM', assign:'배정', stats:'상담 현황', leave:'일정(휴가)', lucky:'행운 이벤트'};
 /* 사이드바 바로가기 — 홈페이지 견적서·계산기를 새 창으로 */
 /* 견적서·구독료 계산기 = 시흥몰 기존 페이지 (2026-11-09 되돌림) */
@@ -4368,7 +4388,7 @@ function syncNav(){
     return `<div class="grp">${g}</div>`+items.map(x=>`<button class="it${x.active?' active':''}" onclick="goTab('${x.t}');sideClose()">${NAV_ICON[x.t]||''}<span>${esc(x.label)}</span>${x.badge?`<span class="n${x.alarm?'':' soft'}">${esc(x.badge)}</span>`:''}</button>`).join('')+(g==='매장'?TAG_LINK:''); }).join('');
   /* 하단 탭바 : 앞 4개 + 더보기(서랍) */
   /* 하단 4칸은 매장에서 손이 가장 많이 가는 순서 — 판매 입력이 [더보기] 안에 숨지 않게 */
-  const vis=['home','inbox','customer','alerts','consult','sale','assign','stock','order','daily','report','online','quote','sub','customer','alerts','stats','salechk'].filter(t=>!NAV_HIDE.has(t)).map(tabInfo).filter(x=>x&&!x.hidden);
+  const vis=['home','inbox','customer','alerts','consult','sale','assign','stock','order','daily','report','online','supply','quote','sub','customer','alerts','stats','salechk'].filter(t=>!NAV_HIDE.has(t)).map(tabInfo).filter(x=>x&&!x.hidden);
   const first=vis.slice(0,4), rest=vis.slice(4);
   const restBadge=rest.reduce((a,x)=>a+(Number(x.badge)||0),0), restActive=rest.some(x=>x.active);
   bn.innerHTML=first.map(x=>`<button class="${x.active?'active':''}" onclick="goTab('${x.t}')">${NAV_ICON[x.t]||''}${esc(x.label)}${x.badge?`<span class="n${x.alarm?'':' soft'}">${esc(x.badge)}</span>`:''}</button>`).join('')
@@ -4389,7 +4409,7 @@ function goTab(name, fromHistory){
   const b=document.querySelector(`.tab[data-tab="${name}"]`); if(!b || b.classList.contains('hidden')) return;
   if($('cdDlg') && !$('cdDlg').classList.contains('hidden')) cdClose();   /* 상세 팝업이 떠 있으면 탭을 옮길 때 닫는다 */
   document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active')); b.classList.add('active');
-  ['home','inbox','salechk','assign','quote','sub','customer','alerts','stats','leave','display','lucky','sale','consult','stock','order','daily','report','online'].forEach(t=>$('tab-'+t).classList.toggle('hidden', t!==name));
+  ['home','inbox','salechk','assign','quote','sub','customer','alerts','stats','leave','display','lucky','sale','consult','stock','order','daily','report','online','supply'].forEach(t=>$('tab-'+t).classList.toggle('hidden', t!==name));
   if(name==='lucky') loadLucky();   /* 행운 이벤트 (mvp_290) */
   if(name==='sub' && !SP_LOADED){ SP_LOADED=true; loadSubPolicy(); }
   if(name==='sub' && !GN_LOADED){ GN_LOADED=true; loadGoodsNote(); }   /* 상품 안내 문구 (mvp_266) */   /* 구독 혜택 안내 (mvp_246) */
@@ -4404,6 +4424,7 @@ function goTab(name, fromHistory){
   if(name==='report' && !REPORT_LOADED) loadReport();
   if(name==='salechk'){ if(!SK_LOADED){ SK_LOADED=true; skInit(); } loadSaleChk(SK_OFF); }
   if(name==='online' && !OC_LOADED) loadOnlineDay();
+  if(name==='supply' && !SU_LOADED) loadSupply();
   if(name==='stock' && !STK_LOADED) loadStk();
   if(name==='order') initOrderTab();
   if(name==='customer') loadMyCustomers();
@@ -7152,6 +7173,42 @@ async function saveOnlineDay(){
   catch(e){ toast(e.message,'bad'); }
   b.disabled=false;
 }
+/* ── 소모품 공급가 입력 (mvp_337) — fn_store_supply_list / fn_store_supply_save · 관리자 콘솔 [손익 설정] 제품가 데이터와 같은 칸 ── */
+let SU_LOADED=false, SU=null;
+const SU_CONS=['프린터 소모품','편의소모품','필터'];
+async function loadSupply(){
+  SU_LOADED=true; $('su_rows').innerHTML='<tr><td colspan="7" class="empty">불러오는 중…</td></tr>';
+  const m=$('su_month').value;
+  try{ SU=await rpc('fn_store_supply_list',{p_code:CODE,p_month:m?m+'-01':null}); }catch(e){ $('su_rows').innerHTML=`<tr><td colspan="7" class="empty">${esc(e.message)}</td></tr>`; return; }
+  $('su_me').textContent=SU.me?`입력자 ${SU.me}`:'';
+  const ms=SU.months||[]; $('su_month').innerHTML=ms.map(x=>`<option value="${x}">${x.replace('-','년 ')}월</option>`).join('')||'<option value="">자료 없음</option>';
+  if(SU.month) $('su_month').value=SU.month;
+  paintSupply();
+}
+function paintSupply(){ if(!SU) return;
+  const all=SU.rows||[], k=$('su_kind').value, q=$('su_q').value.trim().toUpperCase();
+  const isC=r=>SU_CONS.includes(r[1]);
+  const R=all.map((r,i)=>[r,i]).filter(([r])=>(!q||String(r[0]).includes(q)||String(r[2]||'').toUpperCase().includes(q))
+    && (k!=='cons'||isC(r)) && (k!=='todo'||(isC(r)&&r[6]==null)) && (k!=='none'||r[1]==='분류 없음') && (k!=='done'||r[6]!=null));
+  const cons=all.filter(isC);
+  $('su_meta').innerHTML=`${SU.month} 판매 모델 ${all.length}개 · 소모품·필터 ${cons.length}개 중 <b>${cons.filter(r=>r[6]!=null).length}개 입력</b>`
+    +` · 전체 입력 ${all.filter(r=>r[6]!=null).length}개`+(R.length>200?` · 화면에는 200줄까지 — 모델번호로 좁히기`:'');
+  $('su_rows').innerHTML=R.length?R.slice(0,200).map(([r,i])=>`<tr>
+    <td><b>${esc(r[0])}</b></td>
+    <td style="white-space:normal;min-width:160px">${esc(r[1]||'')}${r[2]?`<br><small style="color:var(--muted)">${esc(r[2])}</small>`:''}</td>
+    <td class="n">${Number(r[10]||0).toLocaleString('ko-KR')}개<br><small style="color:var(--muted)">${wonS(r[11])}</small></td>
+    <td class="n">${r[3]&&r[5]!=null?Number(r[5]).toLocaleString('ko-KR'):'<small style="color:var(--muted)">조회 안 됨</small>'}</td>
+    <td class="n"><input class="in" id="suS${i}" inputmode="numeric" value="${r[6]==null?'':Number(r[6]).toLocaleString('ko-KR')}" placeholder="–" oninput="comma(this)" onkeydown="if(event.key==='Enter')saveSupply(${i})" style="width:110px;text-align:right"></td>
+    <td><input class="in" id="suM${i}" value="${esc(r[7]||'')}" placeholder="메모" onkeydown="if(event.key==='Enter')saveSupply(${i})" style="min-width:110px"></td>
+    <td style="white-space:nowrap"><button class="btn sm" id="suB${i}" onclick="saveSupply(${i})">저장</button>${r[9]?`<br><small style="color:var(--muted)">${esc(r[9])} ${esc(r[8]||'')}</small>`:''}</td></tr>`).join('')
+    :'<tr><td colspan="7" class="empty">해당 모델 없음</td></tr>';
+}
+async function saveSupply(i){ const r=SU.rows[i], raw=$('suS'+i).value.replace(/[^0-9]/g,''), memo=$('suM'+i).value.trim(), b=$('suB'+i);
+  if(b) b.disabled=true;
+  try{ const x=await rpc('fn_store_supply_save',{p_code:CODE,p_month:SU.month+'-01',p_model:r[0],p_manual_supply:raw===''?null:Number(raw),p_memo:memo||null});
+    r[6]=raw===''?null:Number(raw); r[7]=memo||null; r[9]=x&&x.by||ME; const d=new Date(); r[8]=`${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;
+    toast(r[0]+(raw===''?' 공급가 지움 (DPS 원가로)':' 공급가 저장'),'ok'); paintSupply(); }
+  catch(e){ toast(e.message,'bad'); if(b) b.disabled=false; } }
 /* ═══ 문의 채널 · 유형 (고정 목록) ═══ */
 let INQ=null, C_CH='store_visit', C_CHS=['store_visit'], C_TYS=['product'], C_EV={}, C_PROOF='';   /* C_CHS = 고른 채널 전부(v370) · C_CH = 대표 채널(매장 직접 방문이 있으면 그것) */
 /* 문의 채널 여러 개 (v370) — DB 는 대표 채널 하나(channel_code)라, 더 고른 채널은 이름을 channel_etc 에 적는다 → 목록·상세에 '매장 직접 방문 (카카오채널)' 로 보이고 찾기에도 걸린다 */
