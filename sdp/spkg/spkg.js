@@ -7,7 +7,7 @@
   var PRICE_SEL=['.price-box','.item_price','dl.item_price','.goods_price','.price_box','.item_price_box','.detail_price','.price'];
   var SCOPE_SEL=['#frmView','.item_info_box','.goods_view_info','.detail_info','.goods_info'];
   var ASK_URL='/main/html.php?htmid=service/SamSungSubscription.html';
-  var TEL='031-8042-3166';
+  var TEL='1588-4861';
   var EXTRA_GOODSNO=[]; /* 모델명 매칭이 안 되는 상품은 goodsNo를 넣으면 일반 문구로 노출 */
   var DC='https://db.samsungat.co.kr/sdp/spkg/';
   /* mvp_271: 카드 문구 · 상담 버튼 · 전화 · 켜기/끄기 · 숨길/더할 상품은 데이터센터 매장 › 구독 관리에서 몰 담당자가 고친다 (fn_spkg_conf · 빈 칸은 아래 원래 문구) */

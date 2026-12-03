@@ -15,7 +15,7 @@
   var fmt = A.fmt || function (n) { return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ','); };
   var esc = A.esc || function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
   var track = A.track || function () {};
-  var TEL = A.tel || CFG.tel || '031-8042-3166';
+  var TEL = A.tel || CFG.tel || '1588-4861';
   var STORE = CFG.store || {
     name: '삼성스토어 시흥', addr: '경기도 시흥시 서해안로1685번길 12 (대야동)', hours: '매일 10:30 ~ 20:00',
     map: 'https://map.naver.com/p/search/%EC%82%BC%EC%84%B1%EC%8A%A4%ED%86%A0%EC%96%B4%20%EC%8B%9C%ED%9D%A5'

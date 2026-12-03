@@ -26,7 +26,7 @@ DC = 'https://db.samsungat.co.kr/sdp/sub/'
 SITE = 'https://www.samsungsh.co.kr'
 API = 'https://wdahskrcpjooqhwwxjiu.supabase.co/rest/v1/rpc/fn_sub_catalog'
 API_KEY = 'sb_publishable_O74WxjCsacx4G7Dtemgvlw_M9_6VtlW'   # 공개키 (견적서·구독찾기와 같은 키)
-TEL = '031-8042-3166'
+TEL = '1588-4861'
 BRAND = '삼성 온라인 구독센터 시흥'   # 검색 키워드 「삼성 온라인 구독센터 시흥」 (2026-11-17 · 예전 '삼성스토어 구독센터' 는 별칭으로 남김)
 PAGE_DIR = 'subscribe'   # 스킨 안 폴더 — 주소 /main/html.php?htmid=subscribe/<파일>
 
@@ -230,8 +230,8 @@ def home_body():
             <li><span class="ss-lx-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.2L4 16.8V20h3.2l5.3-5.3a4 4 0 0 0 5.2-5.4l-2.4 2.4-2.6-.6-.6-2.6z"/></svg></span><b>설치·케어까지</b><p>삼성전자 전문 기사 설치, 약정 기간 동안 방문케어와 무상수리를 받습니다.</p></li>
         </ul>
         <div class="ss-lx-store">
-            <div class="ss-lx-store-info"><span class="ss-lx-store-k">STORE</span><b>삼성스토어 시흥</b><p>경기도 시흥시 서해안로1685번길 12 (대야동)</p><p>구독 상담 <a href="tel:031-8042-3166" data-cta="trust_tel_txt">031-8042-3166</a></p></div>
-            <div class="ss-lx-store-btns"><a class="is-main" href="https://www.samsungsh.co.kr/main/html.php?htmid=service/SamSungSubscription.html" data-cta="trust_consult">구독 상담 신청</a><a href="tel:031-8042-3166" data-cta="trust_tel">전화 상담</a><a href="https://map.naver.com/p/search/%%EC%%82%%BC%%EC%%84%%B1%%EC%%8A%%A4%%ED%%86%%A0%%EC%%96%%B4%%20%%EC%%8B%%9C%%ED%%9D%%A5" target="_blank" rel="noopener" data-cta="trust_map">오시는 길</a></div>
+            <div class="ss-lx-store-info"><span class="ss-lx-store-k">STORE</span><b>삼성스토어 시흥</b><p>경기도 시흥시 서해안로1685번길 12 (대야동)</p><p>구독 상담 <a href="tel:1588-4861" data-cta="trust_tel_txt">1588-4861</a></p></div>
+            <div class="ss-lx-store-btns"><a class="is-main" href="https://www.samsungsh.co.kr/main/html.php?htmid=service/SamSungSubscription.html" data-cta="trust_consult">구독 상담 신청</a><a href="tel:1588-4861" data-cta="trust_tel">전화 상담</a><a href="https://map.naver.com/p/search/%%EC%%82%%BC%%EC%%84%%B1%%EC%%8A%%A4%%ED%%86%%A0%%EC%%96%%B4%%20%%EC%%8B%%9C%%ED%%9D%%A5" target="_blank" rel="noopener" data-cta="trust_map">오시는 길</a></div>
         </div>
     </section>
 
@@ -319,7 +319,7 @@ def home_body():
         <h3>상담은 이렇게 진행됩니다</h3>
         <ol>
             <li>구독센터에서 관심 있는 모델과 월 구독료를 확인합니다.</li>
-            <li>[구독 상담 신청]을 남기시거나 031-8042-3166으로 전화하시면, 약정 기간·케어 주기·제휴카드·선납 조건을 맞춘 실제 월 납부액을 안내해 드립니다.</li>
+            <li>[구독 상담 신청]을 남기시거나 1588-4861으로 전화하시면, 약정 기간·케어 주기·제휴카드·선납 조건을 맞춘 실제 월 납부액을 안내해 드립니다.</li>
             <li>여러 조건을 비교해 보신 뒤 결정하시면 됩니다. 상담 신청만으로 계약이 되지는 않습니다.</li>
             <li>계약 뒤에는 설치 환경을 확인하고 배송·설치 일정을 안내해 드립니다.</li>
         </ol>
@@ -334,7 +334,7 @@ def home_body():
             <dt>상호</dt><dd>(주)삼성앤텍 · 삼성스토어 시흥</dd>
             <dt>대표자</dt><dd>장성원</dd>
             <dt>주소</dt><dd>경기도 시흥시 서해안로1685번길 12 (대야동)</dd>
-            <dt>구독 상담</dt><dd><a href="tel:031-8042-3166">031-8042-3166</a></dd>
+            <dt>구독 상담</dt><dd><a href="tel:1588-4861">1588-4861</a></dd>
             <dt>영업시간</dt><dd>매일 10:30 ~ 20:00</dd>
             <dt>사업자등록번호</dt><dd>791-85-02834</dd>
             <dt>통신판매업신고</dt><dd>제2024-경기시흥-2487호</dd>
@@ -484,7 +484,7 @@ def page_list():
     """페이지 목록 (파일, 제목, 설명, 키워드, 본문, 종류, 품목키) — build_gudok.py 도 이 목록을 쓴다"""
     files = []
     t = '삼성스토어 구독센터 시흥 | 온라인·매장 삼성 가전 구독 상담 · 구독 가격 비교 · 삼성 AI 구독클럽'
-    d = '온라인으로도, 매장에서도 상담받는 삼성 구독센터 시흥(삼성스토어 시흥). 냉장고·AI 콤보·에어컨·TV·정수기 등 1,000여 개 삼성 가전 구독 모델의 월 구독료와 제휴카드·선납 할인을 한 번에 비교하세요. 삼성전자 위촉 AI 구독 파트너 삼성스토어 시흥 상담 031-8042-3166.'
+    d = '온라인으로도, 매장에서도 상담받는 삼성 구독센터 시흥(삼성스토어 시흥). 냉장고·AI 콤보·에어컨·TV·정수기 등 1,000여 개 삼성 가전 구독 모델의 월 구독료와 제휴카드·선납 할인을 한 번에 비교하세요. 삼성전자 위촉 AI 구독 파트너 삼성스토어 시흥 상담 1588-4861.'
     k = '삼성 온라인 구독센터 시흥, 삼성 온라인 구독 센터 시흥, 시흥 삼성 구독센터, 삼성 구독센터 시흥, 삼성 온라인 구독센터, 삼성스토어 구독센터, 삼성스토어 구독, 삼성스토어 시흥 구독센터, 삼성 구독 가격, 삼성 가전 구독, 삼성 AI 구독클럽, 삼성 AI 콤보 구독, 가전 구독료 비교, 삼성스토어 시흥'
     files.append(('sub_home.html', t, d, k, home_body(), 'home', ''))
     for key, name, kw, lead, points, faq in PAGES:

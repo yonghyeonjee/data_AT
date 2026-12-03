@@ -231,7 +231,7 @@ def static_js(models, path):
 PAGE_SEG = {'aicombo': r'콤보', 'washer': r'^(드럼|전자동|세탁기\+건조기)', 'dryer': r'^건조기', 'airdresser': r'벌식',
             'dishwasher': r'인용|카운터탑', 'induction': r'전기레인지|인덕션|후드'}
 OG_IMG = 'https://cdn-saas-web-116-108.cdn-nhncommerce.com/samsungsh70_godomall_com/data/skin/front/designbook_air_RES/img/banner/slider_4269136848/1c46bcff18e426d9029809f031d477f8_66974.png'   # 시흥몰 구독센터 배너 (공유 미리보기)
-STORE = {'name': '삼성스토어 시흥', 'legal': '(주)삼성앤텍', 'tel': '031-8042-3166',
+STORE = {'name': '삼성스토어 시흥', 'legal': '(주)삼성앤텍', 'tel': '1588-4861',
          'street': '서해안로1685번길 12', 'locality': '시흥시', 'region': '경기도', 'country': 'KR',
          'hours': ['Mo-Su 10:30-20:00']}
 
