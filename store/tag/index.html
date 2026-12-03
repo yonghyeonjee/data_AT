@@ -414,6 +414,14 @@ body.ev #priceSec{display:none}
       <div class="line"><span>일반가 조정</span><input class="in" id="pctN" type="number" min="0" max="90" step="0.5" value="10" style="width:64px;flex:0 0 64px"><div class="seg" id="pctDir"><button data-v="-1" class="on">% 낮게</button><button data-v="1">% 높게</button></div></div>
       <button class="btn sm" id="btnPct">모든 카드에 적용</button>
       <span class="chip" id="priceSt"></span>
+      <!-- 출고가 → 예상판매가 (mvp_339·340 · 2026-12-03) — 출고가는 이 칸에서만 보이고 가격표에는 인쇄되지 않는다 -->
+      <div class="line" style="margin-top:12px;border-top:1px solid #e6e9ef;padding-top:10px"><b style="font-size:13px">출고가로 판매가 정하기</b></div>
+      <div class="line"><span>희망 이익율</span><input class="in" id="mgPct" type="number" max="99" step="0.5" value="15" style="width:64px;flex:0 0 64px" title="(−)값 ~ 99%"><span style="flex:0 0 auto;color:#6b7488">%</span></div>
+      <div class="line"><span>올림 단위</span><div class="seg" id="mgRnd"><button data-v="1000" class="on">천 원</button><button data-v="100">백 원</button><button data-v="1">그대로</button></div></div>
+      <button class="btn sm" id="btnMgCalc" title="데이터센터의 출고가(직접 입력 → 에누리 반영후 → 에누리 전 순)를 불러와 예상판매가 = 출고가 ÷ (1 − 희망 이익율) 계산">출고가 불러와 계산</button>
+      <button class="btn sm" id="btnMgApply" title="출고가가 있는 카드의 일반가를 예상판매가로 바꿉니다">예상판매가를 일반가로 넣기</button>
+      <span class="chip" id="mgSt">상담센터에 로그인해 있어야 출고가를 불러옵니다</span>
+      <div id="mgList" style="max-height:280px;overflow:auto;font-size:12px"></div>
     </details>
   </div>
   <div class="side-foot">
@@ -958,6 +966,34 @@ $('btnPct').onclick=()=>{ const n=parseFloat($('pctN').value), dir=+document.que
   /* 일반가 자체를 바꾼다. 처음 가격(lump0)을 기억해 두고 거기서 계산하므로 여러 번 눌러도 겹쳐 곱해지지 않는다 (0% = 처음 가격으로) */
   let k=0,no=0; S.cards.forEach(c=>{ const l=num(c.lump0)||num(c.lump); if(!l){ no++; return; } c.lump0=String(l); c.lump=String(Math.round(l*(1+dir*n/100)/1000)*1000); k++; });
   render(); $('priceSt').textContent=`일반가 ${k}장을 처음 가격에서 ${dir<0?'−':'+'}${n}%`+(no?` · 일반가 없는 ${no}장은 그대로`:''); toast(k?`일반가 ${k}장을 바꿨습니다 (천 원 단위)`:'일반가가 들어간 카드가 없습니다'); };
+/* ── 출고가 → 예상판매가 (mvp_339·340) — 희망 이익율 = (예상판매가 − 에누리 반영후 출고가) ÷ 예상판매가
+   → 예상판매가 = 출고가 ÷ (1 − 희망 이익율). 희망 이익율은 (−)값 ~ 99%. 출고가 = 데이터센터 직접 입력 → DPS 에누리 반영후 → DPS 에누리 전(*) 순 ── */
+let OUTP={};
+const MG_SRC={man:'직접 입력',sim:'DPS 에누리 반영후',base:'DPS 에누리 전'};
+const mgRate=()=>{ const v=parseFloat($('mgPct').value); return isFinite(v)?v:NaN; };
+const mgUnit=()=>+((document.querySelector('#mgRnd .on')||{}).dataset||{}).v||1;
+const mgOf=model=>{ const k=String(model||'').toUpperCase(); return OUTP[k]||OUTP[k.split('/')[0]]||null; };
+function mgExp(o,r){ const u=mgUnit(); return Math.ceil(o/(1-r/100)/u)*u; }
+async function mgLoad(){ const ms=[...new Set(S.cards.map(c=>String(c.model||'').toUpperCase()).filter(Boolean))]; if(!ms.length){ $('mgSt').textContent='카드에 모델번호가 없습니다'; return false; }
+  ms.slice().forEach(m=>{ if(m.includes('/')) ms.push(m.split('/')[0]); });
+  try{ OUTP=(await rpc('fn_store_out_lookup',{p_code:null,p_models:ms}))||{}; return true; }catch(e){ $('mgSt').textContent=e.message; return false; } }
+function mgDraw(){ const r=mgRate(); if(!(r<100)){ $('mgSt').textContent='희망 이익율은 (−)값 ~ 99% 까지'; return; }
+  const L=S.cards.filter(c=>c.model).map(c=>({c,o:mgOf(c.model),l:num(c.lump)})), has=L.filter(x=>x.o&&x.o.o);
+  $('mgSt').textContent=`출고가 있는 카드 ${has.length}장`+(L.length-has.length?` · 없는 ${L.length-has.length}장`:'')+` · 희망 이익율 ${r}%`;
+  $('mgList').innerHTML='<table style="width:100%;border-collapse:collapse;margin-top:6px"><tr style="color:#6b7488"><td>모델</td><td style="text-align:right">출고가</td><td style="text-align:right">예상판매가</td><td style="text-align:right">일반가 · 이익율</td></tr>'
+    +L.map(x=>{ const o=x.o&&x.o.o, e=o?mgExp(o,r):0, mr=o&&x.l?(x.l-o)/x.l*100:null;
+      return `<tr style="border-top:1px solid #eef0f4"><td>${esc(x.c.model)}</td>`
+        +`<td style="text-align:right" title="${o?esc(MG_SRC[x.o.s]+' · '+(x.o.at||'')):''}">${o?o.toLocaleString()+(x.o.s==='base'?'*':''):'–'}</td>`
+        +`<td style="text-align:right"><b>${e?e.toLocaleString():'–'}</b></td>`
+        +`<td style="text-align:right">${x.l?x.l.toLocaleString():'–'}${mr!=null?` <span style="color:${mr<0?'#c62828':'#6b7488'}">${mr.toFixed(1)}%</span>`:''}</td></tr>`; }).join('')+'</table>'
+    +(has.some(x=>x.o.s==='base')?'<div style="color:#6b7488;margin-top:4px">* DPS 에누리 전 출고가 (가격시뮬·직접 입력 없음) — 실제 이익율은 이보다 높습니다</div>':''); }
+$('btnMgCalc').onclick=async()=>{ if(await mgLoad()) mgDraw(); };
+$('mgPct').oninput=()=>{ if(Object.keys(OUTP).length) mgDraw(); };
+$('mgRnd').onclick=e=>{ const b=e.target.closest('button'); if(!b) return; document.querySelectorAll('#mgRnd button').forEach(x=>x.classList.toggle('on',x===b)); if(Object.keys(OUTP).length) mgDraw(); };
+$('btnMgApply').onclick=async()=>{ const r=mgRate(); if(!(r<100)) return toast('희망 이익율은 (−)값 ~ 99% 까지');
+  if(!Object.keys(OUTP).length && !(await mgLoad())) return;
+  let k=0; S.cards.forEach(c=>{ const o=mgOf(c.model); if(!o||!o.o) return; c.lump=String(mgExp(o.o,r)); delete c.lump0; k++; });
+  render(); mgDraw(); toast(k?`일반가 ${k}장을 예상판매가로 넣었습니다`:'출고가가 있는 카드가 없습니다'); };
 $('btnManual').onclick=()=>{ PI=-1; choose(null); setTimeout(()=>{ const el=document.querySelector(`.cell[data-i="${S.cards.length-1}"] [data-k="name"]`); if(el){ el.scrollIntoView({block:'center'}); el.focus(); } },60); };
 document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&$('cat').classList.contains('on')) closeCat(); });
 
