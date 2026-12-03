@@ -1,13 +1,13 @@
 /**
  * ═══════════════════════════════════════════════════════════════════
- *  네이버 예약 확정 메일 (지메일) → Datacenter 방문 예약 명단   v1.1 (2026-12-02 · mvp_333)
+ *  네이버 예약 확정 메일 (지메일) → Datacenter 방문 예약 명단   v1.2 (2026-12-03 · mvp_333 · mvp_341)
  *  ───────────────────────────────────────────────────────────────────
  *  네이버 예약이 보내는 "[네이버 예약] 삼성스토어 시흥 새로운 예약이 확정 되었습니다." 메일을
  *  받은편지함에서 찾아 Datacenter 로 보냅니다. Datacenter 가 본문을 읽어
  *  상담센터 홈 [방문 예약] · [디스플레이 관리] 명단에 올립니다.
  *     성함 · 예약상품 · 예약된 곳 · 신청일시 · 예약일시
- *  지금은 **확정 메일만** 명단에 올립니다. 취소·변경 메일은 Datacenter 에 원문만 남고 명단은 그대로입니다
- *  (실제 취소·변경 메일을 받아 본 뒤 처리를 만듭니다 — 그때도 이 파일은 그대로 두면 됩니다).
+ *  취소 메일('고객님이 예약을 취소하셨습니다')이 오면 그 예약은 명단에 '예약 취소' 로 표시되고 매장 화면에서 내려갑니다.
+ *  확정·취소 때 잔디로 카드가 갑니다. 변경 메일은 아직 처리하지 않습니다(원문만 남김 — 실제 메일을 받아 본 뒤 만듭니다).
  *
  *  ▸ 예약 메일이 다른 지메일 계정으로 오면, 그 계정에서 이 계정으로 전달(자동 전달 또는 손으로 전달)해도 읽습니다.
  *  ▸ 이 스크립트는 메일 원문만 보냅니다. 본문을 푸는 일은 Datacenter 가 합니다 —
@@ -78,7 +78,7 @@ function bkSync_(days, askDc){
   todo.forEach(function(m){ sentNow[m.getId()] = 1; m.getThread().addLabel(label); });
   bkSaveSent_(sentNow);
   Logger.log('✅ 예약 메일 ' + rows.length + '통 보냄 · 명단에 새로 ' + res.inserted + ' · 손으로 넣은 줄에 붙임 ' + res.adopted
-             + ' · 이미 있음 ' + res.duplicate + ' · 확정 메일 아님 ' + res.other + ' · 건너뜀 ' + res.skipped);
+             + ' · 예약 취소 ' + (res.canceled || 0) + ' · 이미 있음 ' + res.duplicate + ' · 그 밖의 메일 ' + res.other + ' · 건너뜀 ' + res.skipped);
   (res.rows || []).forEach(function(r){
     Logger.log('   ' + bkResultKo_(r.result) + ' · ' + (r.name || '(이름 못 읽음)') + ' · ' + (r.day || '-') + ' ' + (r.time || '')
                + (r.product ? ' · ' + r.product : '') + (r.result === 'not_confirm' ? ' · ' + (r.subject || '') : ''));
@@ -136,7 +136,9 @@ function bkStrip_(s){
 }
 function bkResultKo_(r){
   return ({ inserted: '명단에 올림', adopted: '손으로 넣은 줄에 붙임', duplicate_ref: '이미 있는 예약번호',
-            not_confirm: '확정 메일 아님(원문만 남김)', skipped: '건너뜀(예약 내용을 못 읽음)' })[r] || r;
+            canceled: '예약 취소로 표시', duplicate_cancel: '이미 취소로 표시된 예약', cancel_no_match: '취소 메일(명단에 없는 예약)',
+            inserted_canceled: '명단에 올림(이미 취소된 예약)', not_confirm: '확정·취소가 아닌 메일(원문만 남김)',
+            skipped: '건너뜀(예약 내용을 못 읽음)' })[r] || r;
 }
 
 /* ── 키 · 보낸 ID 기억 ───────────────────────────────────── */
