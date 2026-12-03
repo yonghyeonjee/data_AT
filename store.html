@@ -92,6 +92,23 @@ html.resuming body::after{content:'이어서 여는 중…';position:fixed;inset
 .side .font-ctrl .font-btn{flex:1;padding:8px 6px;background:rgba(255,255,255,.08);border:1.5px solid rgba(255,255,255,.15);border-radius:8px;color:#C6E0DC;font-size:calc(12px * var(--font-scale));font-weight:600;cursor:pointer;transition:.15s}
 .side .font-ctrl .font-btn:hover{background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.25);color:#fff}
 .side .font-ctrl .font-btn.active{background:#7A8CE8;border-color:#7A8CE8;color:#0B0F2E}
+/* 새 문의 알림 (브라우저 알림 · 윈도우 프로그램) */
+.side .font-ctrl .nt-side{width:100%;min-height:40px;text-align:left;display:flex;align-items:center;gap:8px;padding:8px 10px}
+.side .font-ctrl .nt-side b{margin-left:auto;font-weight:700;color:#A9B8DA}
+.side .font-ctrl .nt-side b.on{color:#7FE0C0}
+#ntDlg .lvdlg{width:min(540px,100%);max-height:calc(100dvh - 32px);overflow-y:auto;overscroll-behavior:contain}
+.ntsec{border:1px solid #E1E6EE;border-radius:12px;padding:12px 14px;margin:10px 0 0}
+.ntsec>b{font-size:calc(14.5px * var(--font-scale))}
+.ntsec .hint{color:#5F6878;font-size:calc(12px * var(--font-scale));margin-left:4px}
+.ntsec p{margin:6px 0 10px;color:#4A5262;font-size:calc(13px * var(--font-scale));line-height:1.55}
+.nt-st{margin:6px 0 10px;font-size:calc(13px * var(--font-scale));color:#4A5262}
+.nt-st .ok{color:#0B7A55}
+.nt-row{display:flex;gap:16px;flex-wrap:wrap;margin:4px 0 10px}
+.nt-row label{display:flex;align-items:center;gap:6px;min-height:40px;cursor:pointer}
+.nt-dev{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:8px 0;border-top:1px solid #EEF1F5}
+.nt-dev:first-child{border-top:0}
+.nt-dev small{display:block;color:#5F6878;margin-top:2px}
+.nt-dev .btn{width:auto;min-width:72px;min-height:40px;flex:0 0 auto}
 .side .foot{padding:12px 14px 16px;border-top:1px solid rgba(255,255,255,.08);display:flex;flex-wrap:wrap;gap:8px}
 .side .foot button{flex:1 1 auto;white-space:nowrap;padding:9px;border-radius:9px;border:1px solid rgba(255,255,255,.14);background:transparent;color:#C6E0DC;font:inherit;font-size:calc(12.5px * var(--font-scale));font-weight:600;cursor:pointer}
 .side .foot button:hover{background:rgba(255,255,255,.06);color:#fff}
@@ -1554,6 +1571,31 @@ try{ if(localStorage.getItem('staff_code') && (sessionStorage.getItem('st_open')
     <div class="btns" style="display:flex;gap:8px;margin-top:16px"><button type="button" class="btn ghost" style="width:auto;min-width:112px" onclick="niClose()">취소</button><button type="button" class="btn" id="niBtn" style="width:auto;min-width:112px;margin-left:auto" onclick="niOk()">저장</button></div>
   </div>
 </div>
+<div class="lvmask hidden" id="ntDlg" onclick="if(event.target===this)ntClose()" onkeydown="if(event.key==='Escape')ntClose()">
+  <div class="lvdlg" role="dialog" aria-modal="true" aria-labelledby="ntTitle">
+    <button type="button" class="lvx" onclick="ntClose()" aria-label="닫기">✕</button>
+    <h3 id="ntTitle">새 문의 알림</h3>
+    <p class="sub" style="margin:0">새 문의가 들어오면 화면 구석(윈도우는 오른쪽 아래)에 알림이 뜹니다. <b>상담센터 창을 닫아도</b> 옵니다. 알림을 누르면 그 문의가 열립니다. 알림에는 이름 가운데를 가린 것(김○○)과 문의 경로·관심 품목만 나옵니다.</p>
+    <div class="nt-row hidden" id="ntScopeRow" role="radiogroup" aria-label="받을 문의">
+      <label><input type="radio" name="ntScope" value="mine" checked> 내 담당 문의만</label>
+      <label><input type="radio" name="ntScope" value="all"> 매장 전체 문의</label>
+    </div>
+    <div class="ntsec">
+      <b>① 이 브라우저로 받기</b><span class="hint">PC · 안드로이드 휴대폰</span>
+      <div class="nt-st" id="ntPushSt"></div>
+      <button type="button" class="btn" id="ntPushBtn" style="width:auto;min-width:112px" onclick="ntPushToggle()">켜기</button>
+    </div>
+    <div class="ntsec">
+      <b>② 윈도우 알림 프로그램</b><span class="hint">윈도우 PC · 크롬을 꺼도 옴</span>
+      <p>[설치 파일 받기]를 누르면 파일 하나가 내려받아집니다. 그 파일을 <b>더블클릭</b>하면 설치되고, 윈도우를 켤 때마다 저절로 켜집니다. 처음에 <b>'Windows의 PC 보호'</b> 창이 뜨면 [추가 정보] → [실행]을 누르세요. ①과 같이 켜면 알림이 두 번 뜨니, 한 PC에서는 둘 중 하나만 켜세요.</p>
+      <button type="button" class="btn ghost" style="width:auto;min-width:112px" onclick="ntWinGet()">설치 파일 받기</button>
+    </div>
+    <div class="ntsec">
+      <b>알림을 받는 내 기기</b>
+      <div id="ntList" style="margin-top:6px"></div>
+    </div>
+  </div>
+</div>
 <div class="qhbar hidden" id="qhBar" role="status"><span id="qhTxt"></span><button type="button" class="btn sm" id="qhGo" onclick="qhGo()">상담 입력 보기</button><button type="button" class="qhx" onclick="qhHide()" aria-label="닫기">✕</button></div>
 <div class="lvmask hidden" id="cuStDlg" onclick="if(event.target===this)cuStClose()" onkeydown="if(event.key==='Escape')cuStClose()">
   <div class="lvdlg" role="dialog" aria-modal="true" aria-labelledby="cuStTitle">
@@ -1635,6 +1677,10 @@ try{ if(localStorage.getItem('staff_code') && (sessionStorage.getItem('st_open')
         <button class="font-btn" data-scale="1.3" onclick="setFontScale(1.3)">중간</button>
         <button class="font-btn" data-scale="1.6" onclick="setFontScale(1.6)">크게</button>
       </div>
+    </div>
+    <div class="font-ctrl">
+      <div class="lbl">새 문의 알림</div>
+      <button type="button" class="font-btn nt-side" onclick="ntOpen()" title="새 문의가 들어오면 이 기기 화면 구석에 알림 · 윈도우 프로그램 설치">🔔 알림 받기 설정<b id="ntSideSt">꺼짐</b></button>
     </div>
     <div class="foot"><button onclick="lockStore('잠갔습니다. 휴대폰 뒷번호 4자리로 이어서 씁니다.')">잠그기</button><button onclick="location.reload()">새로고침</button><button onclick="window.open('/store/guide/','_blank','noopener')">사용 안내</button></div>
   </aside>
@@ -3155,7 +3201,7 @@ async function start(){
   render();
   if(!MC_LOADED){ MC_LOADED=true; loadMyConsults(0); }
   if(DEEP_C) setTimeout(()=>deepOpen(DEEP_C),0);
-  REQ_SEEN=null; loadRequests(); reqPoll(); loadGifts(); askNotify(); skLoadBadge(); loadSched(); if(!window.SCHED_T) window.SCHED_T=setInterval(()=>{ if(!document.hidden) loadSched(); }, 600000);
+  REQ_SEEN=null; loadRequests(); reqPoll(); loadGifts(); askNotify(); ntSideSync(); skLoadBadge(); loadSched(); if(!window.SCHED_T) window.SCHED_T=setInterval(()=>{ if(!document.hidden) loadSched(); }, 600000);
 }
 /* 판매 입력 — 오늘 판매·확정 대기 목록. 거르개(내 건·단계/구분) + 쪽 나누기. 자료는 fn_store_status (today_sales · open_sales 최근 60일 60건) */
 let TS_FLT='all', TS_PG=0, OP_FLT='all', OP_PG=0;
@@ -8202,10 +8248,133 @@ function inboxCheck(ib){
 }
 function notify(title, body){
   try{ if(!('Notification' in window)) return;
-    if(Notification.permission==='granted'){ const n=new Notification(title,{body, tag:'dc-inbox', renotify:true}); n.onclick=()=>{ window.focus(); goTab('inbox'); n.close(); }; }
+    if(Notification.permission==='granted' && !PUSH_ON){ const n=new Notification(title,{body, tag:'dc-inbox', renotify:true}); n.onclick=()=>{ window.focus(); goTab('inbox'); n.close(); }; }
   }catch(e){}
 }
 function askNotify(){ try{ if('Notification' in window && Notification.permission==='default') Notification.requestPermission(); }catch(e){} }
+/* ═══ 새 문의 알림 — 브라우저 알림 받기 · 윈도우 알림 프로그램 ═══
+   서버: fn_store_notify_register / list / remove · fn_notify_feed · Edge Function push-notify(새 문의 트리거)
+   브라우저: /store/push-sw.js (토큰은 IndexedDB dc_push · kv · token) · 윈도우: /tools/winnotify/notify.ps1 (설치 파일이 내려받음)
+   이 브라우저로 알림을 받는 동안(PUSH_ON)은 화면 안 알림(notify)을 띄우지 않는다 — 두 번 뜨지 않게 */
+var PUSH_ON=false, NT=null;
+const NT_SW='/store/push-sw.js', NT_SCOPE='/store/';
+function ntIdb(){ return new Promise((ok,no)=>{ const r=indexedDB.open('dc_push',1); r.onupgradeneeded=()=>r.result.createObjectStore('kv'); r.onsuccess=()=>ok(r.result); r.onerror=()=>no(r.error); }); }
+async function ntKv(k,v){ const db=await ntIdb(); return new Promise((ok,no)=>{ const st=db.transaction('kv','readwrite').objectStore('kv');
+  const q= v===undefined ? st.get(k) : (v===null ? st.delete(k) : st.put(v,k)); q.onsuccess=()=>ok(q.result); q.onerror=()=>no(q.error); }); }
+function ntCan(){ return 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window; }
+function ntLabel(){ const u=navigator.userAgent;
+  const os=/Android/i.test(u)?'안드로이드':/iPhone|iPad/i.test(u)?'아이폰':/Windows/i.test(u)?'윈도우':/Mac/i.test(u)?'맥':'기기';
+  const br=/Edg\//.test(u)?'엣지':/Whale/.test(u)?'웨일':/SamsungBrowser/.test(u)?'삼성 인터넷':/Chrome\//.test(u)?'크롬':/Firefox/.test(u)?'파이어폭스':/Safari/.test(u)?'사파리':'브라우저';
+  return os+' · '+br; }
+async function ntSub(){ if(!ntCan()) return null; const reg=await navigator.serviceWorker.getRegistration(NT_SCOPE); return reg ? await reg.pushManager.getSubscription() : null; }
+function ntSideMark(){ const s=$('ntSideSt'); if(s){ s.textContent=PUSH_ON?'켜짐':'꺼짐'; s.classList.toggle('on',PUSH_ON); } }
+async function ntSideSync(){ let on=false; try{ on=!!(await ntSub()) && !!(await ntKv('token')); }catch(e){} PUSH_ON=on; ntSideMark(); }
+function ntB64u(s){ s=String(s).replace(/-/g,'+').replace(/_/g,'/'); while(s.length%4) s+='='; return Uint8Array.from(atob(s),c=>c.charCodeAt(0)); }
+function ntScopeVal(){ const r=document.querySelector('input[name="ntScope"]:checked'); return r?r.value:'mine'; }
+function ntOpen(){ sideClose(); $('ntDlg').classList.remove('hidden'); setTimeout(()=>{ const x=$('ntDlg').querySelector('.lvx'); if(x) x.focus(); },30); ntLoad(); }
+function ntClose(){ $('ntDlg').classList.add('hidden'); }
+function ntMine(sub){ return sub ? (NT&&NT.devices||[]).find(d=>d.kind==='push' && d.ep && sub.endpoint.endsWith(d.ep)) : null; }
+async function ntLoad(){
+  $('ntList').innerHTML='<div class="sub">불러오는 중…</div>';
+  try{ NT=await rpc('fn_store_notify_list',{p_code:CODE}); }
+  catch(e){ $('ntList').innerHTML=`<div class="sub">불러오지 못했습니다 · ${esc(e.message||'')}</div>`; return; }
+  $('ntScopeRow').classList.toggle('hidden', !NT.mgr);
+  const sub=await ntSub().catch(()=>null), mine=ntMine(sub);
+  PUSH_ON=!!mine; ntSideMark();
+  const st=$('ntPushSt'), b=$('ntPushBtn');
+  if(!ntCan()){
+    st.textContent=/iPhone|iPad/.test(navigator.userAgent)?'아이폰은 사파리에서 [공유] → [홈 화면에 추가]를 한 뒤, 홈 화면 아이콘으로 열어야 켤 수 있습니다.':'이 브라우저는 알림 받기를 지원하지 않습니다. 크롬·엣지에서 열어 주세요.';
+    b.disabled=true; b.textContent='켜기';
+  } else if(Notification.permission==='denied'){
+    st.innerHTML='이 브라우저에서 알림이 <b>차단</b>돼 있습니다. 주소창 왼쪽 자물쇠(또는 설정 아이콘) → 알림 → <b>허용</b>으로 바꾼 뒤 다시 누르세요.';
+    b.disabled=false; b.textContent='다시 시도'; b.classList.remove('ghost');
+  } else {
+    st.innerHTML=mine?`<b class="ok">켜짐</b> · 이 기기(${esc(mine.label||'')})로 ${mine.scope==='all'?'매장 전체 문의':'내 담당 문의'} 알림이 옵니다`:'꺼짐 · 이 기기로는 아직 알림이 오지 않습니다';
+    b.disabled=false; b.textContent=mine?'끄기':'켜기'; b.classList.toggle('ghost',!!mine);
+  }
+  const ds=NT.devices||[];
+  $('ntList').innerHTML=ds.length?ds.map(d=>`<div class="nt-dev"><div><b>${d.kind==='win'?'윈도우 프로그램':'브라우저'}</b> · ${esc(d.label||'')}${mine&&d.id===mine.id?' (이 기기)':''}<small>${d.scope==='all'?'매장 전체 문의':'내 담당 문의'} · 등록 ${esc(d.at||'')}${d.seen?' · 마지막 확인 '+esc(d.seen):''}</small></div><button type="button" class="btn ghost sm" onclick="ntRemove(${Number(d.id)})">해제</button></div>`).join('')
+    :'<div class="sub">아직 알림을 받는 기기가 없습니다</div>';
+}
+async function ntPushToggle(){
+  const b=$('ntPushBtn'); b.disabled=true;
+  try{
+    if(PUSH_ON){
+      const sub=await ntSub(), mine=ntMine(sub);
+      if(mine) await rpc('fn_store_notify_remove',{p_code:CODE,p_id:mine.id});
+      if(sub) await sub.unsubscribe(); await ntKv('token',null);
+      toast('이 기기 알림을 껐습니다','ok');
+    } else {
+      if(!NT||!NT.pub) throw new Error('알림 서버가 아직 준비되지 않았습니다 · 잠시 후 다시 시도해 주세요');
+      const perm=await Notification.requestPermission();
+      if(perm!=='granted') throw new Error('브라우저에서 알림을 [허용]해야 받을 수 있습니다');
+      const reg=await navigator.serviceWorker.register(NT_SW,{scope:NT_SCOPE});
+      const w=reg.installing||reg.waiting||reg.active;
+      if(w && w.state!=='activated') await new Promise(ok=>{ w.addEventListener('statechange',()=>{ if(w.state==='activated') ok(); }); setTimeout(ok,8000); });
+      let sub=await reg.pushManager.getSubscription();
+      if(sub) await sub.unsubscribe();   /* 예전 키로 만든 구독일 수 있어 새로 만든다 */
+      sub=await reg.pushManager.subscribe({userVisibleOnly:true, applicationServerKey:ntB64u(NT.pub)});
+      const r=await rpc('fn_store_notify_register',{p_code:CODE,p_kind:'push',p_label:ntLabel(),p_scope:ntScopeVal(),p_sub:sub.toJSON()});
+      await ntKv('token',r.token);
+      toast('이 기기로 새 문의 알림을 받습니다','ok');
+    }
+  }catch(e){ toast(e.message||'알림 설정을 하지 못했습니다','bad'); }
+  b.disabled=false; await ntLoad();
+}
+async function ntRemove(id){
+  const d=(NT&&NT.devices||[]).find(x=>x.id===id);
+  if(!confirm(`${d&&d.kind==='win'?'윈도우 프로그램':'브라우저'} · ${d&&d.label||''} 알림을 해제할까요?`)) return;
+  try{
+    await rpc('fn_store_notify_remove',{p_code:CODE,p_id:id});
+    const sub=await ntSub().catch(()=>null);
+    if(d && d.kind==='push' && sub && d.ep && sub.endpoint.endsWith(d.ep)){ await sub.unsubscribe(); await ntKv('token',null); }
+    toast(d&&d.kind==='win'?'해제했습니다 · 그 PC 프로그램은 20초 안에 스스로 꺼집니다':'해제했습니다','ok');
+  }catch(e){ toast(e.message,'bad'); }
+  ntLoad();
+}
+function ntU16b64(s){ let b=''; for(let i=0;i<s.length;i++){ const c=s.charCodeAt(i); b+=String.fromCharCode(c&255, c>>8); } return btoa(b); }
+function ntBat(tok){
+  const ps=[
+    "$ErrorActionPreference='Stop'",
+    "try {",
+    "[Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12",
+    "$d=Join-Path $env:APPDATA 'DatacenterNotify'",
+    "New-Item -ItemType Directory -Force -Path $d | Out-Null",
+    "Get-CimInstance Win32_Process -Filter \"Name='powershell.exe'\" | Where-Object { $_.CommandLine -like '*DatacenterNotify*notify.ps1*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }",
+    "Invoke-WebRequest -UseBasicParsing -Uri '"+location.origin+"/tools/winnotify/notify.ps1' -OutFile (Join-Path $d 'notify.ps1')",
+    "Set-Content -Path (Join-Path $d 'token.txt') -Value '"+tok+"' -Encoding ASCII",
+    "Set-Content -Path (Join-Path $d 'first.txt') -Value '1' -Encoding ASCII",
+    "$ps=Join-Path $env:WINDIR 'System32\\WindowsPowerShell\\v1.0\\powershell.exe'",
+    "$a='-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File \"'+(Join-Path $d 'notify.ps1')+'\"'",
+    "$w=New-Object -ComObject WScript.Shell",
+    "$s=$w.CreateShortcut((Join-Path ([Environment]::GetFolderPath('Startup')) 'DatacenterNotify.lnk'))",
+    "$s.TargetPath=$ps; $s.Arguments=$a; $s.WindowStyle=7; $s.Description='데이터센터 새 문의 알림'; $s.Save()",
+    "Start-Process -FilePath $ps -ArgumentList $a -WindowStyle Hidden",
+    "Write-Host ''",
+    "Write-Host '설치했습니다. 잠시 뒤 화면 오른쪽 아래에 [데이터센터 알림이 연결되었습니다]가 뜹니다.'",
+    "Write-Host '윈도우를 다시 켜도 저절로 켜집니다. 이 창은 닫아도 됩니다.'",
+    "} catch {",
+    "Write-Host ''",
+    "Write-Host ('설치하지 못했습니다: ' + $_.Exception.Message)",
+    "Write-Host '이 화면을 캡처해 알려 주세요.'",
+    "}"
+  ].join("\n");
+  return "@echo off\r\npowershell -NoProfile -ExecutionPolicy Bypass -EncodedCommand "+ntU16b64(ps)+"\r\npause\r\n";
+}
+async function ntWinGet(){
+  if(!/Windows/i.test(navigator.userAgent) && !confirm('지금 기기는 윈도우가 아닙니다. 설치 파일은 알림을 받을 윈도우 PC에서 받아야 합니다. 그래도 받을까요?')) return;
+  const label=prompt('이 PC를 부를 이름 (예: 계산대 PC)', '윈도우 PC'); if(label===null) return;
+  try{
+    const r=await rpc('fn_store_notify_register',{p_code:CODE,p_kind:'win',p_label:label,p_scope:ntScopeVal(),p_sub:null});
+    const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([ntBat(r.token)],{type:'application/octet-stream'}));
+    a.download='데이터센터_새문의알림_설치.bat'; document.body.appendChild(a); a.click();
+    setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); },3000);
+    toast('설치 파일을 받았습니다 · 내려받은 파일을 더블클릭하세요','ok');
+  }catch(e){ toast(e.message,'bad'); }
+  ntLoad();
+}
+/* 알림을 누르면 열려 있는 상담센터 창으로 와서 그 문의를 연다 (push-sw.js 가 보냄) */
+try{ if('serviceWorker' in navigator) navigator.serviceWorker.onmessage=e=>{ const id=e.data&&e.data.dcOpen; if(id && CODE && !LOCKED) deepOpen(id); }; }catch(e){}
 let RQ_FLT='all', RQ_PG=0;
 function rqFlt(v){ RQ_FLT=segPick('rq_flt',v); RQ_PG=0; renderRequests(); }
 function rqGo(p){ RQ_PG=p; renderRequests(); }
