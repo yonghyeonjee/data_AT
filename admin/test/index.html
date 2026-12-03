@@ -1541,6 +1541,29 @@ button[role=radio][aria-checked=true]::before,button[role=radio].on::before{bord
         </div>
       </div>
 
+      <!-- ═══ 상품 출고가 (mvp_339 · 2026-12-03) — 사이드바 상품 › 상품 출고가(#pprice) · 관리자만 ═══ -->
+      <div class="view hidden" id="v-pprice">
+        <div class="card">
+          <h3>상품 출고가 <span>DPS 가격시뮬레이션 <b>에누리 반영후 출고가</b>(수집기가 올림)와 <b>출고가 직접 입력</b>(1개 · VAT 포함 · 모델별 한 값). 직접 입력이 있으면 대시보드 손익 원가 = 출고가 × 수량이고, 가격표 메이커가 이 출고가로 예상판매가를 계산합니다. [손익 설정] 상품 공급가 데이터 · 상담센터 [출고가 입력]과 같은 값</span>
+            <span style="margin-left:auto;display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+              <select class="in" id="prKind" onchange="loadProdPrice(0)"><option value="">가격 자료 있는 모델</option><option value="man">출고가 직접 입력</option><option value="cons">소모품 · 필터</option><option value="sub">구독 요금 있는 모델</option><option value="all">전체 모델 (찾기)</option></select>
+              <input class="in" id="prQ" placeholder="모델번호 · 상품명" style="min-width:170px" onkeydown="if(event.key==='Enter')loadProdPrice(0)">
+              <button class="btn sm ghost" onclick="loadProdPrice(0)">조회</button></span></h3>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:4px 0 8px">
+            <button class="btn sm ghost" onclick="obTemplate()" title="지금 보이는 목록(모델번호 · 상품명 · DPS 출고가)을 엑셀로 받아 출고가 칸을 채우세요">양식 받기 (엑셀)</button>
+            <label class="btn sm ghost" style="cursor:pointer">엑셀 올리기<input type="file" id="obFileIn" accept=".xlsx,.xls,.csv" hidden onchange="obFile(this)"></label>
+            <button class="btn sm ghost" onclick="$('obPaste').classList.toggle('hidden')">시트 붙여넣기</button>
+            <span class="note">모델번호 · 출고가(1개 · VAT 포함) · 메모 — 모델번호가 맞는 줄만 들어갑니다</span></div>
+          <div id="obPaste" class="hidden" style="margin:6px 0"><textarea class="in" id="obText" rows="5" placeholder="구글 시트 · 엑셀에서 [모델번호 · 출고가 · 메모] 칸을 복사해 붙여넣기 (첫 줄 머리글은 있어도 되고 없어도 됨)" style="width:100%;box-sizing:border-box;font-family:inherit"></textarea>
+            <button class="btn sm" onclick="obFromPaste()">읽기</button></div>
+          <div id="obPrev" class="hidden" style="margin:6px 0;padding:10px 12px;border:1px solid var(--line);border-radius:10px"></div>
+          <div class="qmeta" id="prMeta"></div>
+          <div class="tw"><table><thead><tr><th>모델번호</th><th>품목 · 상품명</th><th class="num">출고가<br><small>DPS · 에누리 전</small></th><th class="num">에누리 반영후 출고가</th><th class="num">출고가 직접 입력<br><small>1개 · VAT 포함</small></th><th class="num">월 구독료</th><th>메모</th><th>수집 · 수정</th><th></th></tr></thead>
+            <tbody id="tbProdPrice"><tr><td colspan="9" class="note">-</td></tr></tbody></table></div>
+          <div class="pager"><span id="prRange"></span><div class="btns" id="prPg"></div></div>
+        </div>
+      </div>
+
       <!-- ═══ 대시보드 ═══ -->
       <div class="view hidden" id="v-dash">
         <div class="filters" id="dashBar" style="margin-bottom:8px;align-items:center;row-gap:6px">
@@ -2095,7 +2118,7 @@ button[role=radio][aria-checked=true]::before,button[role=radio].on::before{bord
         <!-- 손익 설정 (v435 · mvp_335e) — 사이드바 대시보드 › 손익 설정 · 대시보드 [손익] 칸이 쓰는 수수료율 · 제품가(가격시뮬) · 관리자만 -->
         <div class="card" id="pnlSetCard">
           <h3>채널 수수료 · 카드 수수료 <span>대시보드 손익의 수수료 = 매출(VAT 포함) × (채널 수수료율 + 카드 수수료율). 품목이 <b>전체</b>인 줄이 그 채널 기본값, 품목을 고른 줄은 그 품목만. 표에 없는 채널은 0%</span>
-            <span style="margin-left:auto;display:flex;gap:6px"><button class="btn sm ghost" onclick="loadPnlSet(true)">새로고침</button></span></h3>
+            <span style="margin-left:auto;display:flex;gap:6px"><button class="btn sm ghost" onclick="pfAll(true)">모두 펼치기</button><button class="btn sm ghost" onclick="pfAll(false)">모두 접기</button><button class="btn sm ghost" onclick="loadPnlSet(true)">새로고침</button></span></h3>
           <div class="qmeta" id="pfMeta"></div>
           <div class="tw"><table><thead><tr><th>판매 채널</th><th>품목</th><th class="num">채널 수수료 %</th><th class="num">카드 수수료 %</th><th class="num">합계</th><th>메모</th><th>마지막 수정</th><th></th></tr></thead>
             <tbody id="tbPnlFee"><tr><td colspan="8" class="note">-</td></tr></tbody>
@@ -2107,14 +2130,14 @@ button[role=radio][aria-checked=true]::before,button[role=radio].on::before{bord
               <td></td><td><input class="in" id="pfNewNote" placeholder="메모" style="min-width:160px"></td><td></td>
               <td><button class="btn sm" onclick="pnlFeeAdd()">+ 추가</button></td></tr></tfoot></table></div>
 
-          <h3 style="margin-top:26px">제품가 데이터 <span>DPS 가격시뮬레이션으로 받은 달별 판매 모델 값(수집기가 올림). <b>공급가 직접 입력</b>(VAT 별도)을 넣으면 그 모델 원가 = 공급가 × 1.1 × 수량으로 계산 — 소모품·필터용</span>
+          <h3 style="margin-top:26px">상품 공급가 데이터 <span>DPS 가격시뮬레이션으로 받은 달별 판매 모델 값(수집기가 올림). <b>출고가 직접 입력</b>(1개 · VAT 포함)을 넣으면 그 모델 손익 원가 = 출고가 × 수량 — 소모품·필터용. 모델별 한 값이라 모든 달에 같이 적용되고, [상품 출고가] 메뉴 · 상담센터 [출고가 입력]과 같은 값</span>
             <span style="margin-left:auto;display:flex;gap:6px;align-items:center;flex-wrap:wrap">
               <select class="in" id="ppMonth" onchange="loadPnlPrice()"></select>
-              <select class="in" id="ppKind" onchange="paintPnlPrice()"><option value="">전체</option><option value="man">공급가 직접 입력</option><option value="nf">조회 안 됨</option><option value="cons">소모품 · 필터</option></select>
+              <select class="in" id="ppKind" onchange="paintPnlPrice()"><option value="">전체</option><option value="man">출고가 직접 입력</option><option value="nf">조회 안 됨</option><option value="cons">소모품 · 필터</option></select>
               <input class="in" id="ppQ" placeholder="모델번호 찾기" style="min-width:150px" oninput="paintPnlPrice()"></span></h3>
           <div class="qmeta" id="ppMeta"></div>
-          <div class="tw" style="max-height:620px;overflow:auto"><table><thead><tr><th>모델번호</th><th>품목</th><th class="num">판매 수량</th><th class="num">매출</th><th class="num">출고가</th><th class="num">에누리 반영후 출고가</th><th class="num">에누리 반영후 공급가</th><th class="num">장려금</th><th class="num">공급가 직접 입력</th><th>메모</th><th>조회일</th><th></th></tr></thead>
-            <tbody id="tbPnlPrice"><tr><td colspan="12" class="note">-</td></tr></tbody></table></div>
+          <div class="tw" style="max-height:620px;overflow:auto"><table><thead><tr><th>모델번호</th><th>품목</th><th class="num">판매 수량</th><th class="num">매출</th><th class="num">에누리 반영후 출고가</th><th class="num">장려금</th><th class="num">출고가 직접 입력<br><small>1개 · VAT 포함</small></th><th class="num" title="출고가 직접 입력이 있으면 출고가 × 수량, 없으면 DPS 실적 원가">손익 원가</th><th>메모</th><th>수정 · 조회일</th><th></th></tr></thead>
+            <tbody id="tbPnlPrice"><tr><td colspan="11" class="note">-</td></tr></tbody></table></div>
         </div>
       </div>
       <!-- ═══ 상담 대시보드 — 문의 → 구매 · 채널 · 담당자 · 관심 제품 · 구매 제품·금액 (mvp_158) ═══ -->
@@ -5259,7 +5282,7 @@ document.querySelectorAll('.preset button').forEach(b=>b.addEventListener('click
 function applyPeriod(){ if(!$('pFrom').value||!$('pTo').value) return toast('시작일과 종료일을 넣어주세요','bad'); P={from:$('pFrom').value,to:$('pTo').value}; PRESET='custom'; document.querySelectorAll('.preset button').forEach(b=>b.classList.remove('on')); periodLabel(); refreshView(); }
 
 /* ═══════════════ 네비 ═══════════════ */
-const NAV_ICON={pnlset:`<svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/><circle cx="19" cy="6" r="2.5"/></svg>`,lucky:`<svg viewBox="0 0 24 24"><path d="M20 12v9H4v-9M2 7h20v5H2zM12 21V7M12 7H7.5a2.5 2.5 0 1 1 0-5C11 2 12 7 12 7zM12 7h4.5a2.5 2.5 0 1 0 0-5C13 2 12 7 12 7z"/></svg>`,exec:`<svg viewBox="0 0 24 24"><path d="M3 17l5-6 4 4 5-7 4 5"/><path d="M3 21h18"/></svg>`,sms:`<svg viewBox="0 0 24 24"><path d="M4 4h16v12H7l-3 3z"/><path d="M8 9h8M8 12h5"/></svg>`,followup:`<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>`,cdash:`<svg viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="M7 15l4-5 3 3 6-7"/><circle cx="20" cy="6" r="1.5"/></svg>`,utm:`<svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg>`,home:`<svg viewBox="0 0 24 24"><path d="M3 11 12 3l9 8v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></svg>`,dash:`<svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>`,orders:`<svg viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>`,flow:`<svg viewBox="0 0 24 24"><path d="M3 6h5l3 6-3 6H3M10 6h5l3 6-3 6h-5M17 6h4v12h-4"/></svg>`,online:`<svg viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4M6 13l3-3 3 2 5-5"/></svg>`,daily:`<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/></svg>`,inbox:`<svg viewBox="0 0 24 24"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5 5h14l3 7v7a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-7z"/></svg>`,consults:`<svg viewBox="0 0 24 24"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"/></svg>`,customers:`<svg viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/></svg>`,crm:`<svg viewBox="0 0 24 24"><path d="M22 2 11 13M22 2l-7 20-4-9-9-4z"/></svg>`,stock:`<svg viewBox="0 0 24 24"><path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/></svg>`,moves:`<svg viewBox="0 0 24 24"><path d="M4 7h11l-3-3M20 17H9l3 3"/><path d="M4 7v10M20 7v10"/></svg>`,items:`<svg viewBox="0 0 24 24"><path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><path d="M7 7h.01"/></svg>`,wiz:`<svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h10M4 17h16"/><path d="M18 10l3 2-3 2"/></svg>`,oq:`<svg viewBox="0 0 24 24"><path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h9"/></svg>`,upload:`<svg viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.7-4 3-9 3s-9-1.3-9-3M3 5v14c0 1.7 4 3 9 3s9-1.3 9-3V5"/></svg>`,log:`<svg viewBox="0 0 24 24"><path d="M12 8v4l3 2M21 12a9 9 0 1 1-9-9 9 9 0 0 1 9 9z"/></svg>`,settings:`<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>`,option:`<svg viewBox="0 0 24 24"><path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"/><path d="M3 12h3M18 12h3M12 3v3M12 18v3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/></svg>`,notify:`<svg viewBox="0 0 24 24"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg>`};
+const NAV_ICON={pprice:`<svg viewBox="0 0 24 24"><path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><path d="M7 7h.01"/></svg>`,pnlset:`<svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/><circle cx="19" cy="6" r="2.5"/></svg>`,lucky:`<svg viewBox="0 0 24 24"><path d="M20 12v9H4v-9M2 7h20v5H2zM12 21V7M12 7H7.5a2.5 2.5 0 1 1 0-5C11 2 12 7 12 7zM12 7h4.5a2.5 2.5 0 1 0 0-5C13 2 12 7 12 7z"/></svg>`,exec:`<svg viewBox="0 0 24 24"><path d="M3 17l5-6 4 4 5-7 4 5"/><path d="M3 21h18"/></svg>`,sms:`<svg viewBox="0 0 24 24"><path d="M4 4h16v12H7l-3 3z"/><path d="M8 9h8M8 12h5"/></svg>`,followup:`<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>`,cdash:`<svg viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="M7 15l4-5 3 3 6-7"/><circle cx="20" cy="6" r="1.5"/></svg>`,utm:`<svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg>`,home:`<svg viewBox="0 0 24 24"><path d="M3 11 12 3l9 8v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></svg>`,dash:`<svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>`,orders:`<svg viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>`,flow:`<svg viewBox="0 0 24 24"><path d="M3 6h5l3 6-3 6H3M10 6h5l3 6-3 6h-5M17 6h4v12h-4"/></svg>`,online:`<svg viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4M6 13l3-3 3 2 5-5"/></svg>`,daily:`<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/></svg>`,inbox:`<svg viewBox="0 0 24 24"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5 5h14l3 7v7a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-7z"/></svg>`,consults:`<svg viewBox="0 0 24 24"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"/></svg>`,customers:`<svg viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/></svg>`,crm:`<svg viewBox="0 0 24 24"><path d="M22 2 11 13M22 2l-7 20-4-9-9-4z"/></svg>`,stock:`<svg viewBox="0 0 24 24"><path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/></svg>`,moves:`<svg viewBox="0 0 24 24"><path d="M4 7h11l-3-3M20 17H9l3 3"/><path d="M4 7v10M20 7v10"/></svg>`,items:`<svg viewBox="0 0 24 24"><path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><path d="M7 7h.01"/></svg>`,wiz:`<svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h10M4 17h16"/><path d="M18 10l3 2-3 2"/></svg>`,oq:`<svg viewBox="0 0 24 24"><path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h9"/></svg>`,upload:`<svg viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.7-4 3-9 3s-9-1.3-9-3M3 5v14c0 1.7 4 3 9 3s9-1.3 9-3V5"/></svg>`,log:`<svg viewBox="0 0 24 24"><path d="M12 8v4l3 2M21 12a9 9 0 1 1-9-9 9 9 0 0 1 9 9z"/></svg>`,settings:`<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>`,option:`<svg viewBox="0 0 24 24"><path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"/><path d="M3 12h3M18 12h3M12 3v3M12 18v3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/></svg>`,notify:`<svg viewBox="0 0 24 24"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg>`};
 /* ===== 후속 관리 (2026-10-08 · mvp_194) — 구독 만료 · 견적 보낸 뒤 N일 · 정수기·AI콤보·공기청정기 산 고객. 세 카드가 각각 fn_crm_followups 를 부른다 ===== */
 const FU={sub:{days:180,page:0,rows:[],counts:{},total:0}, quote:{days:7,page:0,rows:[],counts:{},total:0}, product:{group:'정수기',min_m:'',page:0,rows:[],counts:{},total:0}};
 const FU_SEQ={sub:0,quote:0,product:0};
@@ -5682,7 +5705,7 @@ const NAV_FALLBACK=[
   {group:'crm',group_label:'고객·상담',items:[{code:'inbox',label:'문의 관리',state:'on'},{code:'consults',label:'상담·가망고객',state:'on'},{code:'customers',label:'고객 통합',state:'on'}]},
   {group:'mkt',group_label:'문자·마케팅',items:[{code:'sms',label:'문자 발송',state:'on'},{code:'crm',label:'보낼 고객 찾기',state:'on'},{code:'followup',label:'자동 발송',state:'on'},{code:'utm',label:'캠페인·단축 링크',state:'on'},{code:'lucky',label:'행운 이벤트',state:'on'}]},
   {group:'sales',group_label:'주문·매출',items:[{code:'orders',label:'통합 원장',state:'on'},{code:'online',label:'온라인 채널',state:'on'},{code:'daily',label:'매장 일마감',state:'on'},{code:'wiz',label:'주문 변환',state:'on'},{code:'oq',label:'이카운트 주문서',state:'on'}]},
-  {group:'inv',group_label:'상품',items:[{code:'items',label:'품목·구독 요금',state:'on'}]},
+  {group:'inv',group_label:'상품',items:[{code:'items',label:'품목·구독 요금',state:'on'},{code:'pprice',label:'상품 출고가',state:'on'}]},
   {group:'data',group_label:'데이터 수집',items:[{code:'upload',label:'데이터 가져오기',state:'on'},{code:'log',label:'서비스 로그',state:'on'}]},
   {group:'ops',group_label:'설정',items:[{code:'settings',label:'설정',state:'on'},{code:'option',label:'옵션·권한',state:'on'},{code:'notify',label:'잔디 알림',state:'on'}]}];
 const NAV_BADGE={inbox:'badgeInbox', oq:'badgeOq'};   // 뱃지를 다는 메뉴 (없어도 화면이 죽지 않게 쓰는 쪽에서 null 확인)
@@ -5853,7 +5876,7 @@ function renderUnderConstruction(v){
       <div class="uc-tape"></div>
     </div>`;
 }
-const TITLES={pnlset:'손익 설정',home:'홈',exec:'경영 지표',stock:'재고 현황',moves:'입출고',items:'품목·구독 요금',oq:'이카운트 주문서',wiz:'주문 변환',dash:'매출 대시보드',flow:'주문 · 판매 · 매출',orders:'통합 원장',online:'온라인 채널',daily:'매장 일마감',inbox:'문의 관리',consults:'상담·가망고객',customers:'고객 통합',crm:'보낼 고객 찾기',upload:'데이터 가져오기',log:'서비스 로그',settings:'설정',option:'옵션·권한',notify:'잔디 알림',utm:'캠페인·단축 링크',cdash:'상담 대시보드',followup:'자동 발송',sms:'문자 발송',lucky:'행운 이벤트'};
+const TITLES={pnlset:'손익 설정',pprice:'상품 출고가',home:'홈',exec:'경영 지표',stock:'재고 현황',moves:'입출고',items:'품목·구독 요금',oq:'이카운트 주문서',wiz:'주문 변환',dash:'매출 대시보드',flow:'주문 · 판매 · 매출',orders:'통합 원장',online:'온라인 채널',daily:'매장 일마감',inbox:'문의 관리',consults:'상담·가망고객',customers:'고객 통합',crm:'보낼 고객 찾기',upload:'데이터 가져오기',log:'서비스 로그',settings:'설정',option:'옵션·권한',notify:'잔디 알림',utm:'캠페인·단축 링크',cdash:'상담 대시보드',followup:'자동 발송',sms:'문자 발송',lucky:'행운 이벤트'};
 let VIEW='home';
 function toggleNav(force){ const on = force===undefined ? !document.body.classList.contains('nav-open') : !!force; document.body.classList.toggle('nav-open', on); }
 /* 뒤로가기 = 이전 화면. 화면을 바꿀 때마다 히스토리에 한 칸 쌓고, popstate 로 되돌아온다.
@@ -6152,7 +6175,7 @@ function renderPopAdmin(){ const tb=$('tbPop'), d=POP_ADM; if(!tb||!d) return;
   $('popImgs').innerHTML = rows.length ? `<details><summary style="cursor:pointer;font-weight:700">사진 보관함 ${Number(im.n)||rows.length}개 — 모델별로 올린 사진 (담당자 모두 함께 씀)</summary><div class="tw" style="margin-top:8px"><table><thead><tr><th>모델</th><th>종류</th><th class="num">크기</th><th>올린 사람</th><th>올린 때</th></tr></thead><tbody>`
       + rows.map(r=>`<tr><td><b>${esc(r.model)}</b></td><td>${r.link?'주소(링크)':'올린 파일'}</td><td class="num">${r.link?'-':Math.max(1,Math.round((Number(r.bytes)||0)/1024)).toLocaleString('ko-KR')+'KB'}</td><td>${esc(r.by||'')}</td><td>${esc(r.at||'')}</td></tr>`).join('')
       + '</tbody></table></div></details>' : ''; }
-const LOADERS={pnlset:()=>loadPnlSet(true),home:loadHome,exec:loadExec,stock:loadStock,moves:()=>loadMoves(0),items:()=>{loadItems(0);loadSubPlans();loadSubPolicy();loadPopAdmin();},oq:()=>loadOq(0),wiz:loadWiz,dash:loadDash,flow:loadFlow,orders:()=>loadOrders(0),online:loadOnline,daily:loadDaily,inbox:()=>{loadInquiry(0);loadInbox();},consults:()=>loadConsults(0),customers:()=>{ if(!IF.d) loadIflow(); return loadCustomers(0); },crm:()=>{setBasis(TG_BASIS);loadCrmFunnel();utmCampsEnsure().then(utmFillList); if(PENDING_TG){ tgApplyPending(); } else if(PENDING_PROD){ const o=PENDING_PROD; PENDING_PROD=null; setBasisQuiet('product'); prodSet(o.toks); $('crmFrom').value=''; $('crmTo').value=o.to||''; if(o.reason && !$('crmReason').value.trim()) $('crmReason').value=o.reason; loadTargets(0); } },upload:loadUploads,log:()=>loadLog(0),settings:()=>{loadSettings();loadPool();},option:loadOption,notify:loadNotify,utm:loadUtm,cdash:loadCdash,followup:loadFollowup,sms:loadSms,lucky:()=>loadLucky()};
+const LOADERS={pnlset:()=>loadPnlSet(true),pprice:()=>loadProdPrice(0),home:loadHome,exec:loadExec,stock:loadStock,moves:()=>loadMoves(0),items:()=>{loadItems(0);loadSubPlans();loadSubPolicy();loadPopAdmin();},oq:()=>loadOq(0),wiz:loadWiz,dash:loadDash,flow:loadFlow,orders:()=>loadOrders(0),online:loadOnline,daily:loadDaily,inbox:()=>{loadInquiry(0);loadInbox();},consults:()=>loadConsults(0),customers:()=>{ if(!IF.d) loadIflow(); return loadCustomers(0); },crm:()=>{setBasis(TG_BASIS);loadCrmFunnel();utmCampsEnsure().then(utmFillList); if(PENDING_TG){ tgApplyPending(); } else if(PENDING_PROD){ const o=PENDING_PROD; PENDING_PROD=null; setBasisQuiet('product'); prodSet(o.toks); $('crmFrom').value=''; $('crmTo').value=o.to||''; if(o.reason && !$('crmReason').value.trim()) $('crmReason').value=o.reason; loadTargets(0); } },upload:loadUploads,log:()=>loadLog(0),settings:()=>{loadSettings();loadPool();},option:loadOption,notify:loadNotify,utm:loadUtm,cdash:loadCdash,followup:loadFollowup,sms:loadSms,lucky:()=>loadLucky()};
 /* ═══ 행운 이벤트 (mvp_290) — 현황 · 참여 고객 · 1회 확인 추첨 · 회차 설정 ═══ */
 let LKA=null, LKA_EV=null, LKA_MODE='draw';
 const lkaNo=n=>'No.'+String(n).padStart(4,'0');
@@ -6620,15 +6643,29 @@ function paintPnlFee(){ const F=(PNLSET&&PNLSET.fees)||[];
   $('pfMeta').innerHTML='수수료율 '+F.length+'줄 · 고치고 [저장]을 누르면 대시보드 손익에 바로 반영 (대시보드는 기간을 바꾸거나 새로 열면 다시 계산)';
   $('pfChList').innerHTML=(PNLSET.channels||[]).map(c=>'<option value="'+esc(c)+'">').join('');
   $('pfNewCat').innerHTML='<option value="">전체 (채널 기본값)</option>'+(PNLSET.cats||[]).map(c=>'<option>'+esc(c)+'</option>').join('');
-  $('tbPnlFee').innerHTML=F.length?F.map((f,i)=>'<tr>'
-    +'<td><b>'+esc(f.channel)+'</b></td><td>'+(f.cat?esc(f.cat):'<span class="note">전체</span>')+'</td>'
+  /* 채널별로 접는다 (v440) — 줄이 하나뿐인 채널은 바로 보이고, 여러 줄이면 요약 한 줄 · 누르면 펼침 */
+  const G=new Map(); F.forEach((f,i)=>{ if(!G.has(f.channel)) G.set(f.channel,[]); G.get(f.channel).push([f,i]); });
+  const row=([f,i],sub)=>'<tr'+(sub?' style="background:var(--surface-2,#FAFBFD)"':'')+'>'
+    +'<td>'+(sub?'<span class="note" style="padding-left:14px">└ '+esc(f.channel)+'</span>':'<b>'+esc(f.channel)+'</b>')+'</td><td>'+(f.cat?esc(f.cat):'<span class="note">전체</span>')+'</td>'
     +'<td class="num"><input class="in" id="pfR'+i+'" type="number" min="0" max="100" step="0.01" value="'+pnlPct(f.rate)+'" style="width:84px;text-align:right" oninput="pnlFeeSum('+i+')"></td>'
     +'<td class="num"><input class="in" id="pfC'+i+'" type="number" min="0" max="100" step="0.01" value="'+pnlPct(f.card_rate)+'" style="width:84px;text-align:right" oninput="pnlFeeSum('+i+')"></td>'
     +'<td class="num" id="pfS'+i+'"><b>'+pnlPct((+f.rate||0)+(+f.card_rate||0))+'%</b></td>'
     +'<td><input class="in" id="pfN'+i+'" value="'+esc(f.note||'')+'" style="min-width:200px;width:100%"></td>'
     +'<td class="note">'+esc(f.at||'')+'</td>'
-    +'<td style="white-space:nowrap"><button class="btn sm" onclick="pnlFeeSave('+i+')">저장</button> <button class="btn sm ghost" onclick="pnlFeeDel('+i+')">삭제</button></td></tr>').join('')
-    :'<tr><td colspan="8" class="note">넣은 수수료율이 없습니다 — 아래 줄에서 추가</td></tr>'; }
+    +'<td style="white-space:nowrap"><button class="btn sm" onclick="pnlFeeSave('+i+')">저장</button> <button class="btn sm ghost" onclick="pnlFeeDel('+i+')">삭제</button></td></tr>';
+  let h=''; G.forEach((L,ch)=>{ if(L.length===1){ h+=row(L[0],false); return; }
+    const open=PF_OPEN.has(ch), base=L.find(([f])=>!f.cat), rs=L.map(([f])=>(+f.rate||0)+(+f.card_rate||0)), mn=Math.min(...rs), mx=Math.max(...rs), at=L.map(([f])=>f.at||'').sort().pop();
+    h+='<tr data-ch="'+esc(ch)+'" onclick="pfToggle(this.dataset.ch)" style="cursor:pointer;background:var(--zone,#F3F6FB)">'
+      +'<td><b>'+(open?'▾ ':'▸ ')+esc(ch)+'</b></td><td class="note">'+L.length+'줄'+(base?' · 전체 + 품목 '+(L.length-1):' · 품목별만')+'</td>'
+      +'<td class="num note" colspan="2">'+(base?'전체 '+pnlPct(+base[0].rate||0)+' + '+pnlPct(+base[0].card_rate||0):'')+'</td>'
+      +'<td class="num"><b>'+(mn===mx?pnlPct(mn)+'%':pnlPct(mn)+' ~ '+pnlPct(mx)+'%')+'</b></td>'
+      +'<td class="note">'+esc(base&&base[0].note||'')+'</td><td class="note">'+esc(at)+'</td>'
+      +'<td><span class="btn sm ghost">'+(open?'접기':'펼치기')+'</span></td></tr>';
+    if(open) L.forEach(x=>{ h+=row(x,true); }); });
+  $('tbPnlFee').innerHTML=F.length?h:'<tr><td colspan="8" class="note">넣은 수수료율이 없습니다 — 아래 줄에서 추가</td></tr>'; }
+let PF_OPEN=new Set();
+function pfToggle(ch){ PF_OPEN.has(ch)?PF_OPEN.delete(ch):PF_OPEN.add(ch); paintPnlFee(); }
+function pfAll(on){ PF_OPEN=new Set(on?((PNLSET&&PNLSET.fees)||[]).map(f=>f.channel):[]); paintPnlFee(); }
 function pnlFeeSum(i){ $('pfS'+i).innerHTML='<b>'+pnlPct((+$('pfR'+i).value||0)+(+$('pfC'+i).value||0))+'%</b>'; }
 async function pnlFeeSave(i){ const f=PNLSET.fees[i];
   try{ await rpcQuiet('fn_pnl_fee_set',{p_channel:f.channel,p_cat:f.cat||'',p_rate:+$('pfR'+i).value||0,p_card_rate:+$('pfC'+i).value||0,p_note:$('pfN'+i).value||null});
@@ -6638,28 +6675,104 @@ async function pnlFeeDel(i){ const f=PNLSET.fees[i]; if(!confirm(f.channel+(f.ca
 async function pnlFeeAdd(){ const ch=$('pfNewCh').value.trim(); if(!ch){ toast('판매 채널 입력 필요','err'); $('pfNewCh').focus(); return; }
   const cat=$('pfNewCat').value||''; if((PNLSET.fees||[]).some(f=>f.channel===ch&&(f.cat||'')===cat)){ toast('이미 있는 줄 — 위 표에서 수정','err'); return; }
   try{ await rpcQuiet('fn_pnl_fee_set',{p_channel:ch,p_cat:cat,p_rate:+$('pfNewRate').value||0,p_card_rate:+$('pfNewCard').value||0,p_note:$('pfNewNote').value||null});
-    ['pfNewCh','pfNewRate','pfNewCard','pfNewNote'].forEach(id=>$(id).value=''); toast(ch+' 수수료율 추가','ok'); loadPnlSet(true); }catch(e){ toast('추가 실패 · '+e.message,'err'); } }
+    ['pfNewCh','pfNewRate','pfNewCard','pfNewNote'].forEach(id=>$(id).value=''); PF_OPEN.add(ch); toast(ch+' 수수료율 추가','ok'); loadPnlSet(true); }catch(e){ toast('추가 실패 · '+e.message,'err'); } }
 async function loadPnlPrice(){ const m=$('ppMonth').value; if(!m){ $('ppMeta').textContent='가격시뮬 자료 없음 — 수집기 [추가 수집] 판매 모델 가격시뮬'; $('tbPnlPrice').innerHTML=''; return; }
   $('ppMeta').textContent='불러오는 중…';
-  try{ PNLPRICE=await rpcQuiet('fn_pnl_price_list',{p_month:m+'-01'}); }catch(e){ $('ppMeta').textContent='불러오지 못함 · '+e.message; return; }
+  try{ PNLPRICE=await rpcQuiet('fn_pnl_out_list',{p_month:m+'-01'}); }catch(e){ $('ppMeta').textContent='불러오지 못함 · '+e.message; return; }
   paintPnlPrice(); }
 const PNL_CONS=['프린터 소모품','편의소모품','필터'];
+function pnlComma(el){ const v=el.value.replace(/[^0-9]/g,''); el.value=v?Number(v).toLocaleString():''; }
+/* rows: [모델, 품목, 조회됨, 출고가, 에누리후 출고가, 에누리후 공급가, 장려금, 출고가 직접 입력, 메모, 조회일, 수량, 매출, DPS 원가, 사유, 넣은 때, 넣은 사람] (fn_pnl_out_list · mvp_339) */
+let PP_SHOWN=[];
 function paintPnlPrice(){ if(!PNLPRICE) return; const all=PNLPRICE.rows||[], q=$('ppQ').value.trim().toUpperCase(), k=$('ppKind').value;
   const R=all.map((r,i)=>[r,i]).filter(([r])=>(!q||String(r[0]).includes(q)) && (k!=='man'||r[7]!=null) && (k!=='nf'||!r[2]) && (k!=='cons'||PNL_CONS.includes(r[1])));
-  $('ppMeta').innerHTML=PNLPRICE.month+' 판매 모델 '+all.length+'개 · 조회됨 '+all.filter(r=>r[2]).length+' · 조회 안 됨 '+all.filter(r=>!r[2]).length+' · 공급가 직접 입력 <b>'+all.filter(r=>r[7]!=null).length+'</b>개'
-    +(R.length!==all.length?' · 지금 '+R.length+'개 표시':'')+(R.length>300?' (화면에는 300줄까지 — 모델번호로 좁히기)':'')+' · 출고가·공급가·장려금은 DPS 가격시뮬 값 그대로 · 공급가 직접 입력만 VAT 별도';
+  $('ppMeta').innerHTML=PNLPRICE.month+' 판매 모델 '+all.length+'개 · 조회됨 '+all.filter(r=>r[2]).length+' · 조회 안 됨 '+all.filter(r=>!r[2]).length+' · 출고가 직접 입력 <b>'+all.filter(r=>r[7]!=null).length+'</b>개'
+    +(R.length!==all.length?' · 지금 '+R.length+'개 표시':'')+(R.length>300?' (화면에는 300줄까지 — 모델번호로 좁히기)':'')+' · 숫자 넣고 Enter = 저장하고 다음 줄로 · 칸을 비우고 저장하면 DPS 원가로';
+  PP_SHOWN=R.slice(0,300).map(([r,i])=>i);
   $('tbPnlPrice').innerHTML=R.length?R.slice(0,300).map(([r,i])=>'<tr>'
     +'<td class="mono"><b>'+esc(r[0])+'</b></td><td>'+esc(r[1]||'')+'</td><td class="num">'+pnlNum(r[10])+'</td><td class="num">'+pnlNum(r[11])+'</td>'
-    +(r[2]?'<td class="num">'+pnlNum(r[3])+'</td><td class="num">'+pnlNum(r[4])+'</td><td class="num">'+pnlNum(r[5])+'</td><td class="num">'+pnlNum(r[6])+'</td>'
-          :'<td colspan="4" class="note">조회 안 됨'+(r[13]?' · '+esc(r[13]):'')+'</td>')
-    +'<td class="num"><input class="in" id="ppS'+i+'" type="number" min="0" step="1" value="'+(r[7]==null?'':r[7])+'" placeholder="–" style="width:110px;text-align:right"></td>'
-    +'<td><input class="in" id="ppM'+i+'" value="'+esc(r[8]||'')+'" placeholder="메모" style="min-width:120px"></td>'
-    +'<td class="note">'+esc(r[9]||'')+'</td>'
+    +(r[2]?'<td class="num"><b>'+pnlNum(r[4])+'</b></td><td class="num">'+pnlNum(r[6])+'</td>'
+          :'<td colspan="2" class="note">조회 안 됨'+(r[13]?' · '+esc(r[13]):'')+'</td>')
+    +'<td class="num"><input class="in" id="ppS'+i+'" inputmode="numeric" value="'+(r[7]==null?'':Number(r[7]).toLocaleString())+'" placeholder="–" oninput="pnlComma(this)" onkeydown="if(event.key===\'Enter\')pnlPriceSave('+i+',1)" style="width:120px;text-align:right"></td>'
+    +'<td class="num">'+(r[7]!=null?'<b>'+pnlNum(Math.round(r[7]*(r[10]||0)))+'</b><br><span class="note">DPS '+pnlNum(r[12])+'</span>':pnlNum(r[12]))+'</td>'
+    +'<td><input class="in" id="ppM'+i+'" value="'+esc(r[8]||'')+'" placeholder="메모" onkeydown="if(event.key===\'Enter\')pnlPriceSave('+i+',1)" style="min-width:120px"></td>'
+    +'<td class="note" style="white-space:nowrap">'+(r[14]?'수정 '+esc(r[14])+' · '+esc(r[15]||''):'조회 '+esc(r[9]||''))+'</td>'
     +'<td><button class="btn sm" onclick="pnlPriceSave('+i+')">저장</button></td></tr>').join('')
-    :'<tr><td colspan="12" class="note">해당 모델 없음</td></tr>'; }
-async function pnlPriceSave(i){ const r=PNLPRICE.rows[i], v=$('ppS'+i).value.trim(), memo=$('ppM'+i).value;
-  try{ await rpcQuiet('fn_pnl_price_set',{p_month:PNLPRICE.month+'-01',p_model:r[0],p_manual_supply:v===''?null:Math.round(+v),p_memo:memo||null});
-    r[7]=v===''?null:Math.round(+v); r[8]=memo||null; toast(r[0]+(v===''?' 공급가 직접 입력 지움':' 공급가 저장'),'ok'); paintPnlPrice(); }catch(e){ toast('저장 실패 · '+e.message,'err'); } }
+    :'<tr><td colspan="11" class="note">해당 모델 없음</td></tr>'; }
+async function pnlPriceSave(i,next){ const r=PNLPRICE.rows[i], raw=$('ppS'+i).value.replace(/[^0-9]/g,''), memo=$('ppM'+i).value.trim();
+  try{ const x=await rpcQuiet('fn_pnl_out_set',{p_model:r[0],p_out:raw===''?null:+raw,p_memo:memo||null});
+    r[7]=raw===''?null:+raw; r[8]=memo||null; r[14]=raw===''?null:(x&&x.at)||''; r[15]=raw===''?null:'admin';
+    toast(r[0]+(raw===''?' 출고가 직접 입력 지움 (DPS 원가로)':' 출고가 저장'),'ok'); paintPnlPrice();
+    if(next){ const k=PP_SHOWN.indexOf(i), nx=k>=0&&PP_SHOWN[k+1]!=null?$('ppS'+PP_SHOWN[k+1]):null; if(nx){ nx.focus(); nx.select(); } } }catch(e){ toast('저장 실패 · '+e.message,'err'); } }
+
+/* ── 출고가 한꺼번에 넣기 (mvp_340) — 엑셀 올리기 · 시트 붙여넣기 · 양식 받기 (상담센터 [출고가 입력]과 같은 방식) ── */
+let OB=null;
+function obParse(aoa){
+  const rows=(aoa||[]).map(r=>(r||[]).map(x=>String(x==null?'':x).trim())).filter(r=>r.some(x=>x!==''));
+  const hi=rows.findIndex(r=>r.some(x=>/모델/.test(x))&&r.some(x=>/출고가|가격|금액/.test(x)));
+  let cm=0, cp=1, cn=2;
+  if(hi>=0){ const h=rows[hi]; cm=h.findIndex(x=>/모델/.test(x));
+    cp=h.findIndex(x=>/입력/.test(x)&&/출고가|가격|금액/.test(x)); if(cp<0) cp=h.findIndex(x=>/출고가|가격|금액/.test(x)&&!/참고/.test(x)); if(cp<0) cp=h.findIndex(x=>/출고가|가격|금액/.test(x));
+    cn=h.findIndex(x=>/메모|비고/.test(x)); }
+  const seen=new Map(), bad=[];
+  rows.slice(hi+1).forEach(r=>{ const m=String(r[cm]||'').toUpperCase().replace(/\s+/g,''), p=String(r[cp]||'').replace(/[^0-9.]/g,'');
+    if(!m) return; if(!p){ bad.push(m); return; } seen.set(m,{m,o:Math.round(+p),memo:cn>=0?(r[cn]||''):''}); });
+  return {rows:[...seen.values()], bad}; }
+async function obFile(inp){ const f=inp.files&&inp.files[0]; inp.value=''; if(!f) return;
+  try{ await needXLSX(); const wb=XLSX.read(new Uint8Array(await f.arrayBuffer()),{type:'array'}); const sh=wb.Sheets[wb.SheetNames[0]];
+    obShow(obParse(XLSX.utils.sheet_to_json(sh,{header:1,defval:'',raw:false})), f.name); }catch(e){ toast('엑셀을 읽지 못했습니다 · '+e.message,'err'); } }
+function obFromPaste(){ const t=$('obText').value; if(!t.trim()) return toast('붙여넣은 내용이 없습니다','err'); obShow(obParse(t.split(/\r?\n/).map(l=>l.split('\t'))),'붙여넣기'); }
+function obShow(P,src){ OB=P; const b=$('obPrev'); b.classList.remove('hidden');
+  if(!P.rows.length){ b.innerHTML='<b>'+esc(src)+'</b> — 넣을 줄이 없습니다. 모델번호 · 출고가 칸이 있는지 확인하세요 <button class="btn sm ghost" onclick="obClose()">닫기</button>'; return; }
+  b.innerHTML='<b>'+esc(src)+'</b> — '+P.rows.length+'개 모델'+(P.bad.length?' · 출고가가 빈 '+P.bad.length+'줄은 건너뜀':'')
+    +'<div class="tw" style="max-height:200px;overflow:auto;margin:6px 0"><table><thead><tr><th>모델번호</th><th class="num">출고가</th><th>메모</th></tr></thead><tbody>'
+    +P.rows.slice(0,100).map(r=>'<tr><td class="mono">'+esc(r.m)+'</td><td class="num">'+r.o.toLocaleString()+'</td><td>'+esc(r.memo)+'</td></tr>').join('')+'</tbody></table>'
+    +(P.rows.length>100?'<span class="note">… 외 '+(P.rows.length-100)+'개</span>':'')+'</div>'
+    +'<button class="btn sm" id="obGo" onclick="obSave()">'+P.rows.length+'개 저장</button> <button class="btn sm ghost" onclick="obClose()">취소</button>'; }
+function obClose(){ OB=null; $('obPrev').classList.add('hidden'); }
+async function obSave(){ if(!OB) return; const b=$('obGo'); if(b) b.disabled=true;
+  try{ const x=await rpcQuiet('fn_pnl_out_bulk',{p_rows:OB.rows}); const un=x.unknown||[];
+    $('obPrev').innerHTML='<b>'+x.saved+'개 저장</b>'+(un.length?' · 모델번호를 찾지 못해 넣지 않은 '+un.length+'개: <span class="note">'+esc(un.slice(0,40).join(', '))+(un.length>40?' …':'')+'</span>':'')+' <button class="btn sm ghost" onclick="obClose()">닫기</button>';
+    $('obText').value=''; OB=null; toast('출고가 '+x.saved+'개 저장','ok'); loadProdPrice(); PNLPRICE=null; }
+  catch(e){ toast('저장 실패 · '+e.message,'err'); if(b) b.disabled=false; } }
+async function obTemplate(){
+  try{ await needXLSX(); const R=((PROD_PR&&PROD_PR.rows)||[]).map(r=>[r.model, r.name||r.cat||'', r.net!=null?r.net:'', r.man==null?'':r.man, r.memo||'']);
+    const rows=R.length?R:[['HAF-HIN','(예시) 필터','',124500,'메모'],['MLT-K250L/TND','(예시) 프린터 소모품','',147000,'']];
+    const ws=XLSX.utils.aoa_to_sheet([['모델번호','상품명 (참고)','DPS 에누리 반영후 출고가 (참고)','출고가 입력 (1개 · VAT 포함)','메모'],...rows]);
+    ws['!cols']=[{wch:20},{wch:32},{wch:18},{wch:18},{wch:24}];
+    const wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,ws,'출고가'); XLSX.writeFile(wb,'출고가_입력양식.xlsx');
+    toast('양식 '+rows.length+'줄 — 출고가 입력 칸을 채워 [엑셀 올리기]','ok'); }catch(e){ toast(e.message,'err'); } }
+
+/* ═══ 상품 출고가 (mvp_339) — 사이드바 상품 › 상품 출고가(#pprice) · dps.product_price + dps.price_manual + sub.plan · 관리자만 ═══ */
+let PROD_PR=null, prPage=0; const PR_N=100;
+async function loadProdPrice(pg){ if(pg!=null) prPage=pg;
+  if(!(typeof ME!=='undefined'&&ME&&ME.role==='admin')){ $('prMeta').innerHTML='<b>관리자 계정만 볼 수 있습니다.</b>'; $('tbProdPrice').innerHTML=''; return; }
+  const k=$('prKind').value, q=$('prQ').value.trim();
+  if(k==='all'&&!q){ $('prMeta').textContent='전체 모델에서는 모델번호나 상품명을 넣고 조회하세요'; $('tbProdPrice').innerHTML=''; $('prPg').innerHTML=''; $('prRange').textContent=''; return; }
+  $('prMeta').textContent='불러오는 중…';
+  try{ PROD_PR=await rpcQuiet('fn_prod_price_list',{p_q:q||null,p_kind:k,p_limit:PR_N,p_offset:prPage*PR_N}); }catch(e){ $('prMeta').textContent='불러오지 못함 · '+e.message; return; }
+  paintProdPrice(); }
+function paintProdPrice(){ const d=PROD_PR||{}, R=d.rows||[], t=d.total||0, N=v=>Number(v||0).toLocaleString();
+  $('prMeta').innerHTML=N(t)+'개 모델 · 출고가 직접 입력 <b>'+N(d.man)+'</b>개 (전체) · 가격시뮬 마지막 수집 '+esc(d.sim_at||'-')+' · 숫자 넣고 Enter = 저장하고 다음 줄로';
+  $('tbProdPrice').innerHTML=R.length?R.map((r,i)=>'<tr>'
+    +'<td class="mono"><b>'+esc(r.model)+'</b></td>'
+    +'<td style="white-space:normal;min-width:150px">'+esc(r.cat||'')+(r.name?'<br><span class="note">'+esc(r.name)+'</span>':'')+'</td>'
+    +'<td class="num">'+pnlNum(r.out)+'</td>'
+    +'<td class="num">'+(r.net!=null?'<b>'+pnlNum(r.net)+'</b>':'<span class="note">조회 안 됨</span>')+'</td>'
+    +'<td class="num"><input class="in" id="prS'+i+'" inputmode="numeric" value="'+(r.man==null?'':Number(r.man).toLocaleString())+'" placeholder="–" oninput="pnlComma(this)" onkeydown="if(event.key===\'Enter\')prodPriceSave('+i+',1)" style="width:120px;text-align:right"></td>'
+    +'<td class="num">'+(r.sub_n?(r.sub_min===r.sub_max?N(r.sub_min):N(r.sub_min)+' ~ '+N(r.sub_max))+'<br><span class="note">플랜 '+r.sub_n+'개 · 최장 '+(r.sub_term||'-')+'년</span>':'<span class="note">–</span>')+'</td>'
+    +'<td><input class="in" id="prM'+i+'" value="'+esc(r.memo||'')+'" placeholder="메모" onkeydown="if(event.key===\'Enter\')prodPriceSave('+i+',1)" style="min-width:110px"></td>'
+    +'<td class="note" style="white-space:nowrap">'+(r.sim_at?'수집 '+esc(r.sim_at):r.seen?'DPS 확인 '+esc(r.seen):'')+(r.man_at?'<br>수정 '+esc(r.man_at)+' · '+esc(r.man_by||''):'')+(r.sub_at?'<br>구독 요금 '+esc(r.sub_at):'')+'</td>'
+    +'<td><button class="btn sm" onclick="prodPriceSave('+i+')">저장</button></td></tr>').join('')
+    :'<tr><td colspan="9" class="note">해당 모델 없음</td></tr>';
+  const pages=Math.max(1,Math.ceil(t/PR_N));
+  $('prRange').textContent=t?N(prPage*PR_N+1)+'–'+N(Math.min(t,(prPage+1)*PR_N))+' / '+N(t):'';
+  $('prPg').innerHTML=pages>1?'<button class="btn sm ghost" '+(prPage?'':'disabled ')+'onclick="loadProdPrice('+(prPage-1)+')">‹ 이전</button><span class="note" style="padding:0 8px">'+(prPage+1)+' / '+pages+'</span><button class="btn sm ghost" '+(prPage+1<pages?'':'disabled ')+'onclick="loadProdPrice('+(prPage+1)+')">다음 ›</button>':''; }
+async function prodPriceSave(i,next){ const r=PROD_PR.rows[i], raw=$('prS'+i).value.replace(/[^0-9]/g,''), memo=$('prM'+i).value.trim();
+  try{ const x=await rpcQuiet('fn_pnl_out_set',{p_model:r.model,p_out:raw===''?null:+raw,p_memo:memo||null});
+    r.man=raw===''?null:+raw; r.memo=memo||null; r.man_at=raw===''?null:new Date().getFullYear()+'-'+((x&&x.at)||''); r.man_by=raw===''?null:'admin';
+    toast(r.model+(raw===''?' 출고가 직접 입력 지움':' 출고가 저장'),'ok'); paintProdPrice();
+    if(next){ const nx=$('prS'+(i+1)); if(nx){ nx.focus(); nx.select(); } } }catch(e){ toast('저장 실패 · '+e.message,'err'); } }
 
 function dashFreshBtn(on, at){ const b=$('dashFreshBtn'); if(!b) return; b.classList.toggle('hidden',!on); if(on) b.textContent=`새 자료 보기 · ${dashHM(at)} 집계`; }
 function dashApplyFresh(){ DASH_WANT=false; dashFreshBtn(false); DASH_PAY=null; loadDashDc(); }
