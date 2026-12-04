@@ -1506,6 +1506,14 @@ button[role=radio][aria-checked=true]::before,button[role=radio].on::before{bord
           <div class="qmeta" id="cmMeta"></div>
           <div class="tw"><table><thead><tr><th>모델번호 (샵링커)</th><th class="num">주문</th><th>이카운트 후보</th><th>주문 변환이 고르는 코드</th><th>상태</th><th style="min-width:230px">맞는 품목코드</th></tr></thead><tbody id="tbCm"><tr><td colspan="6" class="note">-</td></tr></tbody></table></div>
           <div class="pager"><span id="cmRange"></span><div class="btns" id="cmPg"></div></div>
+          <details style="margin-top:12px" ontoggle="if(this.open&&!CMP.d)cmpLoad()"><summary style="cursor:pointer;font-weight:700">이카운트로 보낼 목록 <span class="note" style="font-weight:400">맞춘 모델번호 → 이카운트 품목 · 이카운트 붙여넣기용 복사</span></summary>
+            <div class="note" style="margin:8px 0">이카운트 품목등록 › 웹자료올리기 › <b>품목 등록자료 변경하기</b> › 변경항목선택에서 칸 선택 → 아래 복사 내용을 표에 붙여넣기 → 저장(F8). 처음에는 1줄로 결과 확인 · 샵링커 모델명이 원본이라 샵링커로 보낼 값 없음</div>
+            <div class="qsum" id="cmpSum"></div>
+            <div class="filters" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px"><input class="in" id="cmpQ" aria-label="보낼 목록 찾기" placeholder="품목코드 · 품목명 · 모델번호" style="min-width:200px;flex:1" oninput="clearTimeout(CMP.qt);CMP.qt=setTimeout(()=>cmpGo(0),250)"><button class="btn sm" onclick="cmpCopy('spec')" title="규격 비어 있는 품목만 · 품목코드 · 규격구분(1 = 규격명) · 규격">규격 칸 복사</button><button class="btn sm ghost" onclick="cmpCopy('win')" title="모델이 하나로 정해진 품목 전부 · 품목코드 · 검색창내용">검색창내용 칸 복사</button><button class="btn sm ghost" onclick="cmpLoad()">새로고침</button></div>
+            <div class="qmeta" id="cmpMeta"></div>
+            <div class="tw"><table><thead><tr><th>품목코드</th><th>품목명</th><th>지금 규격</th><th>보낼 모델번호</th><th class="num">주문</th><th>상태</th></tr></thead><tbody id="tbCmp"><tr><td colspan="6" class="note">-</td></tr></tbody></table></div>
+            <div class="pager"><span id="cmpRng"></span><div class="btns" id="cmpPg"></div></div>
+          </details>
           <details style="margin-top:12px"><summary style="cursor:pointer;font-weight:700">최근 바꾼 기록</summary><div class="tw" style="margin-top:8px"><table><thead><tr><th>때</th><th>누가</th><th>내용</th><th>품목코드</th><th>모델번호(별칭)</th><th>메모</th></tr></thead><tbody id="tbCmLog"></tbody></table></div></details>
         </div>
         <div class="card" id="setCard">
@@ -6281,6 +6289,38 @@ async function cmBulkOpen(){ let rows=null;
 function cmLogPaint(){ const tb=$('tbCmLog'), L=(CM.d&&CM.d.log)||[]; if(!tb) return;
   tb.innerHTML=L.length?L.map(x=>`<tr><td>${esc(x.at)}</td><td>${esc(x.by||'')}</td><td>${x.act==='add'?'<span class="tag ok">추가</span>':'<span class="tag bad">뺌</span>'}</td><td class="mono">${esc(x.code)}</td><td class="mono">${esc(x.alias)}</td><td>${esc(x.note||'')}</td></tr>`).join('')
     :'<tr><td colspan="6" class="note">아직 바꾼 기록 없음</td></tr>'; }
+/* 이카운트로 보낼 목록 — 이카운트 OAPI 는 기존 품목 수정 불가라 웹자료올리기 › 품목 등록자료 변경하기 표에 붙여 넣는 내용을 만든다 (읽기 전용) */
+var CMP={d:null,st:'all',page:0,qt:null};
+const CMP_ST={fill:['규격 비어 있음','ok','규격 칸에 모델번호를 채울 품목'],diff:['규격에 다른 내용','y','규격에 설명 등이 있어 규격 칸 복사에서 빠짐 · 검색창내용 칸에는 들어감'],same:['이미 같음','n','규격 = 모델번호'],multi:['모델 여럿','bad','한 품목코드에 모델이 여럿 — 어느 칸에도 보내지 않음']};
+async function cmpLoad(){ const tb=$('tbCmp'); if(!tb) return; tb.innerHTML='<tr><td colspan="6" class="note">불러오는 중…</td></tr>';
+  try{ CMP.d=await rpc('fn_code_push_ec',{},{fresh:true}); }
+  catch(e){ CMP.d=null; tb.innerHTML=`<tr><td colspan="6" class="note">불러오지 못했습니다 · ${esc(e.message||'')}</td></tr>`; return; }
+  cmpGo(0); }
+function cmpPick(st){ CMP.st=st; cmpGo(0); }
+function cmpGo(p){ const d=CMP.d, tb=$('tbCmp'); if(!d||!tb) return; CMP.page=Number(p)||0;
+  const q=($('cmpQ')?$('cmpQ').value:'').trim().toUpperCase().replace(/\s+/g,'');
+  const base=(d.rows||[]).filter(r=>!q||[r.c,r.n,...(r.ms||[])].join(' ').toUpperCase().replace(/\s+/g,'').includes(q));
+  const cnt={all:base.length}; Object.keys(CMP_ST).forEach(k=>cnt[k]=base.filter(r=>r.st===k).length);
+  $('cmpSum').innerHTML=['all','fill','diff','same','multi'].map(k=>{ const on=CMP.st===k, lb=k==='all'?'전체':CMP_ST[k][0];
+      return `<button type="button" class="q ${k==='fill'?'ok':k==='multi'&&cnt[k]?'bad':''}" aria-pressed="${on}" onclick="cmpPick('${k}')" title="${esc(k==='all'?'모든 상태':CMP_ST[k][2])}" style="text-align:left;font:inherit;cursor:pointer;${on?'outline:2px solid var(--navy,#1428A0);outline-offset:-1px;background:#fff':''}"><small>${lb}</small><b>${n(cnt[k])}<i>개</i></b></button>`; }).join('');
+  const rows=CMP.st==='all'?base:base.filter(r=>r.st===CMP.st);
+  const P=pgCut('cmp',CMP.page,rows,'cmpGo'); CMP.page=P.page; $('cmpPg').innerHTML=P.bar; $('cmpRng').textContent=P.range||(rows.length?`${n(rows.length)}개`:'');
+  $('cmpMeta').innerHTML=`기준 ${esc(dtfmt(d.at))} · 코드 맞추기에서 <b>맞음 · TND만</b>인 모델을 품목코드로 묶음 · 규격 칸 복사 <b>${n(cmpLines('spec').length)}</b>줄 · 검색창내용 칸 복사 <b>${n(cmpLines('win').length)}</b>줄`;
+  tb.innerHTML=P.rows.length?P.rows.map(r=>{ const st=CMP_ST[r.st]||['-',''];
+      const ms=(r.ms||[]).length>1?(r.ms||[]).map(m=>`<span class="mono">${esc(m)}</span>`).join(' · '):`<b class="mono">${esc(r.m||'')}</b>`;
+      return `<tr><td class="mono"><b>${esc(r.c)}</b></td><td>${esc((r.n||'').slice(0,40))}</td><td>${r.spec?esc(r.spec):'<span class="note">비어 있음</span>'}</td><td>${ms}</td><td class="num">${n(r.no)}</td><td><span class="tag ${st[1]}" title="${esc(st[2]||'')}">${st[0]}</span></td></tr>`; }).join('')
+    :'<tr><td colspan="6" class="note">맞는 줄 없음</td></tr>'; }
+function cmpLines(kind){ const R=(CMP.d&&CMP.d.rows)||[];
+  return kind==='spec'?R.filter(r=>r.st==='fill').map(r=>[r.c,'1',r.m].join('\t')):R.filter(r=>r.st!=='multi'&&r.m).map(r=>[r.c,r.m].join('\t')); }
+async function cmpCopy(kind){ if(!CMP.d){ await cmpLoad(); if(!CMP.d) return; }
+  const L=cmpLines(kind); if(!L.length){ toast('복사할 줄 없음','bad'); return; }
+  const go=await modal({title:kind==='spec'?'규격 칸 복사':'검색창내용 칸 복사',ok:`${n(L.length)}줄 복사`,
+    html:`<div>변경항목선택: <b>${kind==='spec'?'규격':'검색창내용'}</b> · 표 칸 순서: <b class="mono">${kind==='spec'?'품목코드 · 규격구분 · 규격':'품목코드 · 검색창내용'}</b></div>`
+      + (kind==='spec'?'<div class="note" style="margin-top:6px">규격이 비어 있는 품목만 · 규격구분 1 = 규격명 · 이미 다른 내용이 있는 규격은 빠짐</div>':'<div class="note" style="margin-top:6px">모델이 하나로 정해진 품목 전부 · 이카운트 검색창내용에 있던 값은 덮어씀</div>')
+      + `<div class="note" style="margin-top:6px">처음에는 첫 줄만 붙여 저장 → 이카운트 품목 화면에서 값 확인 → 나머지</div><pre class="mono" style="margin-top:8px;max-height:30vh;overflow:auto;background:var(--bg2,#f6f7f9);padding:8px;border-radius:6px">${esc(L.slice(0,8).join('\n'))}${L.length>8?'\n…':''}</pre>`});
+  if(!go) return; const tsv=L.join('\n');
+  try{ await navigator.clipboard.writeText(tsv); }catch(e){ const ta=document.createElement('textarea'); ta.value=tsv; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); }
+  toast(`${n(L.length)}줄 복사 완료`,'ok'); }
 const LOADERS={pnlset:()=>loadPnlSet(true),pprice:()=>loadProdPrice(0),home:loadHome,exec:loadExec,stock:loadStock,moves:()=>loadMoves(0),items:()=>{loadItems(0);loadSubPlans();loadSubPolicy();loadPopAdmin();cmLoad();},oq:()=>loadOq(0),wiz:loadWiz,dash:loadDash,flow:loadFlow,orders:()=>loadOrders(0),online:loadOnline,daily:loadDaily,inbox:()=>{loadInquiry(0);loadInbox();},consults:()=>loadConsults(0),customers:()=>{ if(!IF.d) loadIflow(); return loadCustomers(0); },crm:()=>{setBasis(TG_BASIS);loadCrmFunnel();utmCampsEnsure().then(utmFillList); if(PENDING_TG){ tgApplyPending(); } else if(PENDING_PROD){ const o=PENDING_PROD; PENDING_PROD=null; setBasisQuiet('product'); prodSet(o.toks); $('crmFrom').value=''; $('crmTo').value=o.to||''; if(o.reason && !$('crmReason').value.trim()) $('crmReason').value=o.reason; loadTargets(0); } },upload:loadUploads,log:()=>loadLog(0),settings:()=>{loadSettings();loadPool();},option:loadOption,notify:loadNotify,utm:loadUtm,cdash:loadCdash,followup:loadFollowup,sms:loadSms,lucky:()=>loadLucky()};
 /* ═══ 행운 이벤트 (mvp_290) — 현황 · 참여 고객 · 1회 확인 추첨 · 회차 설정 ═══ */
 let LKA=null, LKA_EV=null, LKA_MODE='draw';
