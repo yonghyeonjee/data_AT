@@ -49,7 +49,7 @@ class Site:
         self.site, self.dir, self.out = site.rstrip('/'), dir_, out
         self.url = self.site + dir_
         self.links = dict(homeUrl=dir_ + 'index.html', catUrl=dir_, cardUrl=dir_ + 'card.html', guideUrl=dir_ + 'guide.html', eventUrl=dir_ + 'event.html',
-                          findUrl=dir_ + 'find.html', viewUrl=dir_ + 'view.html?model=', viewStatic=dir_ + 'm/', guideDir=dir_ + 'g/', bundleUrl=dir_ + 'bundle.html', consultUrl=CONSULT)
+                          findUrl=dir_ + 'find.html', viewUrl=dir_ + 'view.html?model=', viewStatic=dir_ + 'm/', guideDir=dir_ + 'g/', bundleUrl=dir_ + 'bundle.html', rentalUrl=dir_ + 'rental.html', consultUrl=CONSULT)
 
     def remap(self, s):
         """build_sub_pages 본문의 고도몰 주소(htmid=subscribe/…)를 이 사이트 주소로"""
@@ -372,6 +372,89 @@ class Site:
 </section>
 ''' + self.foot() + self.loader('bundle', 'SUB_BUNDLE_CONFIG', 'SUB_BUNDLE_READY', 'bundle', preload=['sub_tab.js']) + '</body>\n</html>\n')
 
+    def rental_page(self):
+        """B2B 렌탈 (2026-12-04) — 사업자몰(samsungat.com) 렌탈 카테고리의 상품명·상세 링크·이미지를 그대로 쓴다 (tools/gudok/rental_b2b.json)"""
+        D = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'rental_b2b.json'), encoding='utf-8'))
+        items = D['items']
+        css = '''  .rt-hero { margin:16px 0 20px; }
+  .rt-hero .eyebrow { color:#1d6fe8; font-size:14px; font-weight:700; margin:0 0 8px; }
+  .rt-hero h1 { font-size:30px; font-weight:800; line-height:1.35; margin:0 0 10px; letter-spacing:-.02em; }
+  .rt-hero .desc { font-size:15px; color:#666; line-height:1.7; margin:0; }
+  .rt-jump { display:flex; flex-wrap:wrap; gap:8px; list-style:none; margin:16px 0 0; padding:0; font-size:14px; }
+  .rt-jump a { display:block; padding:7px 13px; border:1px solid #e3e6ea; border-radius:18px; color:#111; text-decoration:none; background:#fff; }
+  .rt-jump a:hover { border-color:#1d6fe8; color:#1d6fe8; }
+  .rt-jump small { color:#888; margin-left:4px; }
+  .rt-sec { margin:36px 0 0; scroll-margin-top:16px; }
+  .rt-sec h2 { font-size:21px; margin:0 0 14px; }
+  .rt-sec h2 small { font-size:14px; font-weight:500; color:#888; margin-left:6px; }
+  .rt-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:16px; list-style:none; margin:0; padding:0; }
+  .rt-card { display:flex; flex-direction:column; border:1px solid #eceef1; border-radius:14px; overflow:hidden; background:#fff; }
+  .rt-card:hover { border-color:#1d6fe8; box-shadow:0 6px 18px rgba(0,0,0,.06); }
+  .rt-card .ph { display:block; aspect-ratio:1/1; background:#f6f7f9; }
+  .rt-card .ph img { width:100%%; height:100%%; object-fit:contain; display:block; }
+  .rt-card .tx { display:flex; flex-direction:column; gap:6px; flex:1; padding:12px 14px 14px; }
+  .rt-card .nm { font-size:14.5px; font-weight:700; line-height:1.45; color:#111; text-decoration:none; }
+  .rt-card .nm:hover { color:#1d6fe8; }
+  .rt-card .cd { font-size:13px; line-height:1.5; color:#555; margin:0; }
+  .rt-card .go { margin-top:auto; padding-top:8px; font-size:13px; font-weight:700; color:#1d6fe8; text-decoration:none; }
+  .rt-cta { margin:44px 0 0; padding:22px 24px; border-radius:16px; background:#f5f7fa; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:14px; }
+  .rt-cta h2 { font-size:19px; margin:0 0 4px; }
+  .rt-cta p { margin:0; font-size:14px; color:#666; }
+  .rt-cta .btns { display:flex; flex-wrap:wrap; gap:8px; }
+  .rt-cta a { padding:11px 18px; border-radius:10px; font-size:14px; font-weight:700; text-decoration:none; background:#1d6fe8; color:#fff; }
+  .rt-cta a.sub { background:#fff; color:#111; border:1px solid #dfe3e8; }
+  .rt-note { margin:18px 0 0; font-size:13px; color:#888; line-height:1.7; }
+  @media (max-width:900px) { .rt-grid { grid-template-columns:repeat(3,1fr); } }
+  @media (max-width:640px) { .rt-hero h1 { font-size:23px; } .rt-hero .desc { font-size:13.5px; } .rt-grid { grid-template-columns:repeat(2,1fr); gap:10px; } .rt-card .tx { padding:10px 11px 12px; } .rt-card .nm { font-size:13.5px; } .rt-card .cd { font-size:12px; } .rt-sec h2 { font-size:18px; } }
+'''
+        view = 'https://samsungat.com/goods/goods_view.php?goodsNo='
+        groups = []
+        for it in items:
+            if it['group'] not in groups: groups.append(it['group'])
+
+        def split(name):   # 상품명 그대로 — 끝의 (월…/3년약정/…) · […] 조건만 줄을 나눠 보여 준다
+            m = re.match(r'^(.*?)\s*[\(\[]\s*(월[^\)\]]*)[\)\]]\s*$', name)
+            return (m.group(1), m.group(2).replace('/', ' · ')) if m else (name, '')
+
+        def card(it):
+            nm, cond = split(it['name'])
+            href = view + it['no']
+            return ('<li class="rt-card"><a class="ph" href="%(h)s" target="_blank" rel="noopener" data-cta="rental_img"><img src="%(img)s" alt="%(alt)s" loading="lazy" width="280" height="280"></a>'
+                    '<div class="tx"><a class="nm" href="%(h)s" target="_blank" rel="noopener" data-cta="rental_name">%(nm)s</a>%(cd)s'
+                    '<a class="go" href="%(h)s" target="_blank" rel="noopener" data-cta="rental_view">상세 보기 →</a></div></li>') % dict(
+                        h=e(href), img=e(it['img']), alt=e(it['name']), nm=e(nm), cd=('<p class="cd">%s</p>' % e(cond)) if cond else '')
+
+        secs = []
+        for n, g in enumerate(groups):
+            its = [it for it in items if it['group'] == g]
+            secs.append('<section class="rt-sec" id="rt%d"><h2>%s<small>%d개</small></h2>\n<ul class="rt-grid">\n%s\n</ul></section>' % (n + 1, e(g), len(its), '\n'.join(card(it) for it in its)))
+        jump = ''.join('<li><a href="#rt%d">%s<small>%d</small></a></li>' % (n + 1, e(g), sum(1 for it in items if it['group'] == g)) for n, g in enumerate(groups))
+        b2b_consult = CONSULT + '&evt=b2b'
+        title = '삼성 B2B 렌탈 · 복합기·프린터·공기청정기 사업자 렌탈 | 삼성 온라인 구독센터 시흥'
+        desc = '사무실·매장용 삼성 복합기·레이저 프린터·공기청정기 렌탈 상품 %d개. 월 렌탈료와 약정 조건을 확인하고 사업자 렌탈 상담을 신청하세요. 삼성스토어 시흥 구독 상담 %s.' % (len(items), B.TEL)
+        ld = {'@context': 'https://schema.org', '@type': 'ItemList', 'name': '삼성 B2B 렌탈 상품', 'numberOfItems': len(items),
+              'itemListElement': [{'@type': 'ListItem', 'position': n + 1, 'url': view + it['no'], 'name': it['name']} for n, it in enumerate(items)]}
+        crumb = {'@context': 'https://schema.org', '@type': 'BreadcrumbList', 'itemListElement': [
+            {'@type': 'ListItem', 'position': 1, 'name': '구독센터', 'item': self.site + self.dir + 'index.html'},
+            {'@type': 'ListItem', 'position': 2, 'name': 'B2B 렌탈', 'item': self.url + 'rental.html'}]}
+        body = '''<div class="rt-hero">
+    <p class="eyebrow">사업자 전용 · 삼성스토어 시흥</p>
+    <h1>B2B 렌탈</h1>
+    <p class="desc">사무실·매장에서 쓰는 삼성 복합기·레이저 프린터·공기청정기 렌탈 상품입니다.<br>가전 구독과는 별도인 렌탈 상품이며, 상품을 누르면 사업자몰 상세 페이지에서 월 렌탈료·약정·기본 매수 조건을 볼 수 있습니다.</p>
+    <ul class="rt-jump">%(jump)s</ul>
+</div>
+%(secs)s
+<section class="rt-cta">
+    <div><h2>사업자 렌탈 상담</h2><p>설치 환경·사용 매수에 맞는 모델과 조건 안내</p></div>
+    <div class="btns"><a href="%(consult)s" data-cta="rental_consult">렌탈 상담 신청</a><a class="sub" href="tel:%(tel)s" data-cta="rental_tel">전화 상담 %(tel)s</a><a class="sub" href="%(src)s" target="_blank" rel="noopener" data-cta="rental_mall">사업자몰 렌탈 전체 보기</a></div>
+</section>
+<p class="rt-note">상품명·조건은 사업자몰(samsungat.com) 렌탈 상품 기준이며, 실제 렌탈료와 조건은 상담 때 안내해 드립니다.</p>
+''' % dict(jump=jump, secs='\n'.join(secs), consult=e(b2b_consult), tel=B.TEL, src=e(D['source']))
+        return (self.head(title, desc, '삼성 복합기 렌탈, 삼성 프린터 렌탈, 사무실 복합기 렌탈, 공기청정기 렌탈, 삼성 B2B 렌탈, 사업자 렌탈, 삼성스토어 시흥',
+                          self.url + 'rental.html', css, og_image=items[0]['img'], extra_head=MP.ld_tag([ld, crumb])) +
+                '<div id="subShopRoot">\n    <div data-ss="nav"></div>\n' + body + '</div>\n' +
+                self.foot() + self.loader('shop', 'SUB_SHOP_CONFIG', 'SUB_SHOP_READY', 'rental', '') + '</body>\n</html>\n')
+
     def sitemap_html(self, pages, models_by_cat, cat_names):
         css = """  .sm h1 { font-size:26px; margin:16px 0 6px; }
   .sm .lead { color:#666; font-size:14px; margin:0 0 24px; }
@@ -404,6 +487,7 @@ class Site:
             pages.append((new, self.shop_page(new, t, d, k, body, kind, key), pri))
         pages.append(('bundle.html', self.bundle_page(), ('0.8', 'weekly')))
         pages.append(('find.html', self.find_page(), ('0.6', 'daily')))
+        pages.append(('rental.html', self.rental_page(), ('0.7', 'weekly')))   # B2B 렌탈 (2026-12-04)
         pages.append(('view.html', self.view_page(), None))
         # HTML 사이트맵 — 웹FTP 가 .xml 을 못 받으므로 링크 목록 페이지도 같이 (검색엔진이 링크를 따라온다)
         models_by_cat, cat_names = [], {}
@@ -465,10 +549,17 @@ if __name__ == '__main__':
     ap.add_argument('--out'); ap.add_argument('--site'); ap.add_argument('--dir')
     ap.add_argument('--index', default=os.path.join(REPO, 'sdp', 'sub', 'sub_index.js'))
     ap.add_argument('--dc', help='데이터센터 주소 바꿔 끼우기 (PC 에서 시험할 때 http://localhost:8765/sdp/sub/)')
+    ap.add_argument('--only-rental', action='store_true', help='rental.html 만 다시 만든다 (다른 페이지는 그대로)')
     a = ap.parse_args()
     if a.dc: B.DC = a.dc
     if a.test:
         s = Site(a.site or 'https://db.samsungat.co.kr', a.dir or '/gudok/', a.out or os.path.join(REPO, 'gudok'))
     else:
         s = Site(a.site or SHOP, a.dir or '/data/gudok/', a.out or os.path.join(REPO, 'dist', 'gudok_godo'))
-    s.build(a.index)
+    if a.only_rental:
+        os.makedirs(s.out, exist_ok=True)
+        with open(os.path.join(s.out, 'rental.html'), 'w', encoding='utf-8', newline='\n') as f:
+            f.write(s.finish(s.rental_page()))
+        print('rental.html ->', s.out)
+    else:
+        s.build(a.index)
