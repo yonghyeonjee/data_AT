@@ -89,6 +89,7 @@ window.SUB_SHOP_READY = true;
     bundle: CFG.bundleUrl || GD + 'bundle.html',
     // 이벤트(2026-11-11): 예전에 올린 정적 페이지 설정엔 eventUrl 이 없다 → 카드 혜택 주소 옆 event.html
     event: CFG.eventUrl || (/card\.html$/.test(CFG.cardUrl || '') ? CFG.cardUrl.replace(/card\.html$/, 'event.html') : GD + 'event.html'),
+    rental: CFG.rentalUrl || (/card\.html$/.test(CFG.cardUrl || '') ? CFG.cardUrl.replace(/card\.html$/, 'rental.html') : GD + 'rental.html'),   // B2B 렌탈 (2026-12-04 · 사업자몰 렌탈 상품)
     b2b: CFG.b2bUrl || 'https://www.samsungsh.co.kr/board/view.php?&bdId=blog&sno=121',   // 사업자 구독 (시흥몰 B2B 구독 페스티벌 글 · 2026-11-04)
     consult: CFG.consultUrl || '/main/html.php?htmid=service/SamSungSubscription.html'
   };
@@ -675,7 +676,7 @@ window.SUB_SHOP_READY = true;
     var h = '<nav class="ss-nav' + (hasTip ? ' has-tip' : '') + '" aria-label="구독센터 메뉴"><div class="ss-nav-top">' +
       '<a class="ss-brand" href="' + esc(LINK.home) + '"><span class="ss-brand-mk" aria-hidden="true"></span><span class="ss-brand-t"><span>삼성 <b>구독센터</b></span><small>삼성스토어 시흥</small></span></a>' +
       '<div class="ss-nav-links">' + link(['home', '구독 홈', LINK.home]) + mega + link(['event', '이벤트', LINK.event]) + link(['bundle', '다품목 계산기', LINK.bundle, true]) + drop +
-      info.map(function (t) { return link(t, 'ss-m-only'); }).join('') + link(['find', '상품 찾기', LINK.find]) + '</div>' +
+      info.map(function (t) { return link(t, 'ss-m-only'); }).join('') + link(['find', '상품 찾기', LINK.find]) + link(['rental', 'B2B 렌탈', LINK.rental], 'ss-nav-rt') + '</div>' +   /* B2B 렌탈 (2026-12-04) — 구독과 다른 상품이라 구분선 뒤 맨 오른쪽 */
       '<form class="ss-nav-q" role="search" action="#"><input type="search" name="q" placeholder="모델명·제품 검색" aria-label="구독 상품 검색" autocomplete="off">' +
       '<button type="submit" aria-label="검색"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg></button><div class="ss-nav-sug" role="listbox"></div></form>' +
       '<a class="ss-nav-cta" href="' + esc(consultHref(null, 'nav')) + '" data-cta="consult">구독 상담 신청</a></div>' +
@@ -1079,6 +1080,7 @@ window.SUB_SHOP_READY = true;
     if (CFG.page === 'card') crumbs.push({ name: '제휴카드 혜택', url: LINK.card });
     if (CFG.page === 'guide') crumbs.push({ name: '구독 안내', url: LINK.guide });
     if (CFG.page === 'event') crumbs.push({ name: '구독 이벤트', url: LINK.event });
+    if (CFG.page === 'rental') crumbs.push({ name: 'B2B 렌탈', url: LINK.rental });
     ld({ '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: crumbs.map(function (c, i) {
       return { '@type': 'ListItem', position: i + 1, name: c.name, item: abs(c.url) };
     }) });
