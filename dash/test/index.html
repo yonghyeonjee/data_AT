@@ -222,6 +222,10 @@ button:focus-visible,input:focus-visible,[tabindex]:focus-visible{outline:3px so
 .kdbar{display:flex;height:28px;border-radius:7px;overflow:hidden;background:var(--rule-soft);margin:2px 0 14px}
 .kdbar i{display:flex;align-items:center;justify-content:center;font-family:var(--mono);font-size:12px;font-weight:700;color:#fff;background:var(--navy);white-space:nowrap;overflow:hidden;transition:width .3s}
 .kdbar i.sub{background:#8A98E0}
+.kdvenn{display:block;width:100%;max-width:560px;height:auto;margin:0 auto}
+.kdvenn text{font-family:var(--mono)}
+.kdv-leg{display:flex;flex-wrap:wrap;gap:6px 18px;justify-content:center;font-size:13px;color:var(--ink-2);margin-top:6px}
+.kdv-leg b{font-family:var(--mono);color:var(--ink)}
 .kdrows{display:grid;grid-template-columns:auto 1fr auto auto;gap:9px 12px;align-items:center}
 .kdrows .nm{display:inline-flex;align-items:center;gap:7px;font-weight:650;font-size:14px;white-space:nowrap}
 .kdrows .nm i{width:10px;height:10px;border-radius:3px;background:var(--navy);flex-shrink:0}.kdrows .nm i.sub{background:#8A98E0}
@@ -284,6 +288,8 @@ button:focus-visible,input:focus-visible,[tabindex]:focus-visible{outline:3px so
 #pnl-models td,#pnl-chans td{white-space:nowrap}
 #pnl-mhead th.srt{cursor:pointer;user-select:none} #pnl-mhead th.srt:hover{color:var(--ink)} #pnl-mhead th.on{color:var(--navy)}
 #pnl-kpis{grid-template-columns:repeat(6,1fr)}
+#pnl-kpis .pop{display:inline-block;min-width:13px;color:var(--muted);font-weight:800}
+.pnl-nc summary{cursor:pointer;color:var(--ink-2)} .pnl-nc{margin-top:2px;font-size:12.5px}
 #pnl-sec:not(.open) .pnl-d{display:none}
 #pnl-open{margin-left:8px;font-weight:650}
 #pnl-sec:not(.open) #pnl-kpis{margin-bottom:4px}
@@ -714,7 +720,7 @@ body{background:
   <!-- 손익 (DPS 실적 기준) — 관리자 콘솔 안(부모가 fn_dash_pnl 을 불러 넘겨 줌) · 따로 연 화면(로그인 · 공유 비밀번호 fn_dash_pnl_pub) 모두 -->
   <section class="step" data-title="손익" id="pnl-sec" style="display:none">
     <div class="grid"><div class="card sp12">
-      <div class="card-h"><h2>손익 · DPS 실적 기준</h2><span class="note" id="pnl-note"></span>
+      <div class="card-h"><h2 id="pnl-h">손익 · DPS 실적 기준</h2><span class="note" id="pnl-note"></span>
         <div class="tabs" id="pnl-fee" title="채널 수수료·카드 수수료 = 채널(품목)별 임시 수수료율 × 매출(VAT 포함)">
           <button data-f="1" aria-pressed="true">수수료 반영</button>
           <button data-f="0" aria-pressed="false">수수료 제외</button>
@@ -727,14 +733,14 @@ body{background:
       </div>
       <div class="kpis" id="pnl-kpis"></div>
       <div class="card-b pnl-d"><div class="mx-scroll"><table class="tbl pnltbl"><thead><tr>
-        <th class="l">품목</th><th>수량</th><th>매출</th><th>원가</th><th class="pnl-fee">수수료</th><th class="pnl-inc">장려금</th><th>이익</th><th>이익률</th>
+        <th class="l">품목</th><th>수량</th><th>매출</th><th>매입</th><th class="pnl-fee">수수료</th><th class="pnl-inc">장려금</th><th>이익</th><th>이익률</th>
       </tr></thead><tbody id="pnl-cats"></tbody></table></div>
       <p class="note" id="pnl-foot" style="margin:10px 2px 0;line-height:1.7"></p></div>
     </div></div>
     <div class="grid pnl-d"><div class="card sp12">
       <div class="card-h"><h2>판매 채널별 손익</h2><span class="note">채널을 누르면 아래 모델 표가 그 채널로 좁혀짐 · 다시 누르면 해제</span></div>
       <div class="card-b"><div class="mx-scroll"><table class="tbl pnltbl"><thead><tr>
-        <th class="l">판매 채널</th><th>모델 수</th><th>수량</th><th>매출</th><th>원가</th><th class="pnl-fee">수수료</th><th class="pnl-inc">장려금</th><th>이익</th><th>이익률</th>
+        <th class="l">판매 채널</th><th>모델 수</th><th>수량</th><th>매출</th><th>매입</th><th class="pnl-fee">수수료</th><th class="pnl-inc">장려금</th><th>이익</th><th>이익률</th>
       </tr></thead><tbody id="pnl-chans"></tbody></table></div></div>
     </div></div>
     <div class="grid pnl-d"><div class="card sp12" id="pnl-dcard">
@@ -765,7 +771,11 @@ body{background:
         <div class="card-b" id="kd-cmp"></div>
       </div>
       <div class="card sp7">
-        <div class="card-h"><h2>구독 비중 추이</h2><span class="note" id="kdt-note"></span></div>
+        <div class="card-h"><h2>구독 비중</h2><span class="note" id="kdt-note"></span>
+          <div class="tabs" id="kd-view" title="벤다이어그램 = 일반·구독 크기 비교 · 기간별 추이 = 일·주·월 막대">
+            <button data-k="venn" aria-pressed="true">벤다이어그램</button>
+            <button data-k="trend" aria-pressed="false">기간별 추이</button>
+          </div></div>
         <div class="card-b" id="kd-trend"></div>
       </div>
     </div>
@@ -1607,13 +1617,12 @@ function drawKind(){
   /* v303 — 몰을 고르면 그 몰의 일반·구독, 안 골랐으면 매장(시흥) */
   const ci=kdCh(), nm=ci>=0?CH[ci].name:'매장(시흥)';
   if(tt)tt.textContent=nm+' 일반 · 구독'; const sec=$('#kd-sec'); if(sec)sec.dataset.title=nm+' 일반 · 구독';
-  if(ci<0||!inScope(ci)){ el.innerHTML='<div class="empty">범위에 '+esc(nm)+' 이(가) 없습니다</div>'; tr.innerHTML=''; nt.textContent=''; tn.textContent=''; return; }
+  if(ci<0||!inScope(ci)){ KD_LAST=null; el.innerHTML='<div class="empty">범위에 '+esc(nm)+' 이(가) 없습니다</div>'; tr.innerHTML=''; nt.textContent=''; tn.textContent=''; return; }
   if(SSUB&&ci===STORE_CH){ const c1=kdNow(cur), c0=prv?kdNow(prv):null; if(!c1||c1.t<=0){ el.innerHTML='<div class="empty">이 기간에 매장 매출이 없습니다</div>'; tr.innerHTML=''; nt.textContent=''; tn.textContent=''; return; } el.innerHTML=subcHtml(c1,c0);
     nt.textContent='일반 = 매장 사원 DPS 실적 (사원별목표/실적 · 판매 속보와 같은 금액) · 구독 = 구독계약조회(올인원) 신청일 기준'
       +((!LSUB&&c1.a1>0)?' · 일반 '+wonS(c1.t)+' 중 구독 전표가 붙은 판매번호 '+wonS(c1.a1)+' (임시 전표 · 함께 산 일시불 품목)':'');
-    const kb=kdBuckets(), n=kb.rows.length;
-    tr.innerHTML=n?barChart(kb.rows,'#1428A0',true,{label:r=>r.v>0?Math.round(pct(r.v1,r.v))+'%':''}):'<div class="empty">자료 없음</div>';
-    tn.innerHTML=({d:'일별',w:'주별',m:'월별'})[kb.mode]+' · '+n+'구간 · <i class="kdl"></i>일반 (DPS 실적) <i class="kdl sub"></i>구독 (계약 · 해지 제외) · 막대 위 숫자 = 구독 비중';
+    const sc=scAgg(a,b), ov=(!LSUB&&c1.a1>0)?c1.a1:0;
+    kdTrendPaint(STORE_CH,{g:c1.t,s:sc?sc.live:0,o:ov,gl:'일반 (DPS 실적)',sl:'구독 (계약 · 해지 제외)',ol:'구독 전표가 붙은 실적',tl:'일반 (DPS 실적)',tsl:'구독 (계약 · 해지 제외)'});
     return; }
   if(!kdChHas(ci)){ el.innerHTML='<div class="empty">'+(ci===STORE_CH?'구독을 가를 자료가 없습니다':esc(nm)+' 은(는) 이 기준에 구독 구분 자료가 없습니다 · [DPS] 기준에서 보입니다')+'</div>'; tr.innerHTML=''; nt.textContent=''; tn.textContent=''; return; }
   const c1=kdNow(cur,ci), c0=prv?kdNow(prv,ci):null, t=c1?c1.t:0;
@@ -1631,10 +1640,47 @@ function drawKind(){
   nt.textContent=(ci===STORE_CH
     ?'매장 사원 판매번호 + 매장 채널 판매번호(합집합) · 일반 = 매장(시흥) · 구독 = 매장구독(시흥)'
     :'이 몰 판매번호의 구독 전표(DPS) = 구독 · 나머지 = 일반')+' · '+mname()+(c1.a1>0?'':' · 이 기간엔 구독 전표가 없습니다')+' · 위에서 몰을 고르면 그 몰 기준';
+  kdTrendPaint(ci,{g:c1.a0,s:c1.a1,o:0,gl:'일반',sl:'구독',tl:'일반',tsl:'구독'});
+}
+/* v458 — 구독 비중: 기본은 벤다이어그램(원 넓이 = 금액) · [기간별 추이] 를 고르면 일·주·월 막대 (선택은 이 탭에서만 기억) */
+let KD_VIEW=(()=>{ try{ return sessionStorage.getItem('dash_kdv')==='trend'?'trend':'venn'; }catch(e){ return 'venn'; } })();
+let KD_LAST=null;
+function kdTrendPaint(ci,V){ KD_LAST={ci:ci,V:V};
+  const tr=$('#kd-trend'), tn=$('#kdt-note'); if(!tr)return;
+  document.querySelectorAll('#kd-view button').forEach(bt=>bt.setAttribute('aria-pressed',bt.dataset.k===KD_VIEW));
+  if(KD_VIEW==='venn'){ tr.innerHTML=kdVennSvg(V); tn.textContent='원 넓이 = 금액 · '+mname(); return; }
   const kb=kdBuckets(ci), n=kb.rows.length;
   tr.innerHTML=n?barChart(kb.rows,'#1428A0',true,{label:r=>r.v>0?Math.round(pct(r.v1,r.v))+'%':''}):'<div class="empty">자료 없음</div>';
-  tn.innerHTML=({d:'일별',w:'주별',m:'월별'})[kb.mode]+' · '+n+'구간 · <i class="kdl"></i>일반 <i class="kdl sub"></i>구독 · 막대 위 숫자 = 그 기간의 구독 비중';
+  tn.innerHTML=({d:'일별',w:'주별',m:'월별'})[kb.mode]+' · '+n+'구간 · <i class="kdl"></i>'+V.tl+' <i class="kdl sub"></i>'+V.tsl+' · 막대 위 숫자 = 그 기간의 구독 비중';
 }
+document.querySelectorAll('#kd-view button').forEach(bt=>bt.addEventListener('click',()=>{ KD_VIEW=bt.dataset.k; try{ sessionStorage.setItem('dash_kdv',KD_VIEW); }catch(e){} if(KD_LAST) kdTrendPaint(KD_LAST.ci,KD_LAST.V); }));
+/* 두 원의 넓이 = 일반·구독 금액, 겹친 넓이 = 둘 다에 잡힌 금액(있을 때만) — 겹침 넓이에 맞는 중심 거리를 이분법으로 찾는다 */
+function kdVennSvg(V){
+  const g=Math.max(0,+V.g||0), sb=Math.max(0,+V.s||0), t=g+sb; if(!(t>0)) return '<div class="empty">이 기간엔 금액이 없습니다</div>';
+  const ov=Math.min(Math.max(0,+V.o||0),g,sb), r1=Math.sqrt(g/Math.PI), r2=Math.sqrt(sb/Math.PI);
+  const lens=(d)=>{ if(d>=r1+r2)return 0; if(d<=Math.abs(r1-r2))return Math.PI*Math.min(r1,r2)**2;
+    const A=r1*r1*Math.acos((d*d+r1*r1-r2*r2)/(2*d*r1)), B=r2*r2*Math.acos((d*d+r2*r2-r1*r1)/(2*d*r2));
+    return A+B-0.5*Math.sqrt((-d+r1+r2)*(d+r1-r2)*(d-r1+r2)*(d+r1+r2)); };
+  let d;
+  if(!(r1>0&&r2>0)) d=0;
+  else if(ov<=0) d=(r1+r2)*1.06;
+  else { let lo=Math.abs(r1-r2), hi=r1+r2; for(let k=0;k<50;k++){ const m=(lo+hi)/2; if(lens(m)>ov) lo=m; else hi=m; } d=(lo+hi)/2; }
+  const W=560,H=250,pad=16, span=Math.max(r1*2,r1+d+r2,r2*2)||1, sc=Math.min((W-2*pad)/span,(H-2*pad)/(2*Math.max(r1,r2)||1));
+  const R1=r1*sc, R2=r2*sc, wid=(r1>0&&r2>0)?(R1+d*sc+R2):Math.max(R1,R2)*2, x0=(W-wid)/2;
+  const cx1=x0+R1, cx2=(r1>0)?cx1+d*sc:x0+R2, cy=H/2, p1=pct(g,t), p2=pct(sb,t);
+  const lbl=(x,y,a,b,c,col)=>'<text x="'+x.toFixed(1)+'" y="'+(y-8).toFixed(1)+'" text-anchor="middle" font-size="12.5" fill="'+col+'" font-weight="700">'+esc(a)+'</text>'
+    +'<text x="'+x.toFixed(1)+'" y="'+(y+10).toFixed(1)+'" text-anchor="middle" font-size="15" fill="'+col+'" font-weight="800">'+b+'</text>'
+    +'<text x="'+x.toFixed(1)+'" y="'+(y+27).toFixed(1)+'" text-anchor="middle" font-size="12" fill="'+col+'">'+c+'</text>';
+  let h='<svg class="kdvenn" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="'+esc(V.gl)+' '+wonS(g)+' · '+esc(V.sl)+' '+wonS(sb)+' · 구독 비중 '+p2.toFixed(1)+'%">';
+  if(R1>0) h+='<circle cx="'+cx1.toFixed(1)+'" cy="'+cy+'" r="'+R1.toFixed(1)+'" fill="#1428A0" fill-opacity=".78"/>';
+  if(R2>0) h+='<circle cx="'+cx2.toFixed(1)+'" cy="'+cy+'" r="'+R2.toFixed(1)+'" fill="#8A98E0" fill-opacity=".72" stroke="#fff" stroke-width="1.5"/>';
+  const big1=R1>=46, big2=R2>=46;
+  if(R1>0) h+=big1?lbl(cx1-(ov>0?R1*.25:0),cy,V.gl,p1.toFixed(1)+'%',wonS(g),'#fff'):'';
+  if(R2>0) h+=big2?lbl(cx2+(ov>0?R2*.25:0),cy,V.sl,p2.toFixed(1)+'%',wonS(sb),R2>60?'#0B1A5C':'#0B1A5C'):'';
+  h+='</svg>';
+  h+='<div class="kdv-leg"><span><i class="kdl"></i>'+esc(V.gl)+' <b>'+wonS(g)+'</b> '+p1.toFixed(1)+'%</span><span><i class="kdl sub"></i>'+esc(V.sl)+' <b>'+wonS(sb)+'</b> '+p2.toFixed(1)+'%</span>'
+    +(ov>0?'<span>겹침 · '+esc(V.ol||'')+' <b>'+wonS(ov)+'</b></span>':'')+'<span>구독 비중 <b>'+p2.toFixed(1)+'%</b></span></div>';
+  return h; }
 
 /* ===== 구독 계약 (mvp_300 · mvp_301 · 2026-11-19) — DPS 구독계약조회(올인원)와 같은 셈
    신청일이 기간 안인 계약 전체 + 상태별(접수 · 구독 · 해지완료). 구독은 판매 전표가 자동으로 생기지 않아 실적(전표) 금액으로는 알 수 없다
@@ -2660,16 +2706,18 @@ let PNL=null, PNL_KEY='', PNL_T=null;
 let PNL_INC=(()=>{try{return sessionStorage.getItem('dash_pnl_inc')!=='0';}catch(e){return true;}})();
 let PNL_FEE=(()=>{try{return sessionStorage.getItem('dash_pnl_fee')!=='0';}catch(e){return true;}})();
 const PNL_EMBED=/[?&]embed=1/.test(location.search);
-const pnlOn=()=>PNL_EMBED || (typeof DATA!=='undefined' && !!DATA && DATA.source!=='gas');   /* 관리자 콘솔 안 · 따로 연 대시보드(로그인·공유 비밀번호) 모두 — 집계 기준(DPS·원장·수기입력)과 무관하게 같은 손익 */
+const pnlOn=()=>PNL_EMBED || (typeof DATA!=='undefined' && !!DATA && DATA.source!=='gas');   /* 관리자 콘솔 안 · 따로 연 대시보드(로그인·공유 비밀번호) 모두 */
+/* v458 · mvp_348 — 원장 기준이면 손익도 원장 매출 − DPS 매입가(fn_dash_pnl p_basis 'ledger') · DPS·수기입력은 DPS 실적 */
+const pnlBasis=()=>(typeof DATA!=='undefined' && DATA && DATA.mode==='ledger')?'ledger':'dps';
 /* 따로 연 대시보드: 사내 로그인 세션이 있으면 fn_dash_pnl, 없으면 공유 비밀번호로 fn_dash_pnl_pub */
-async function pnlFetch(from,to,key){
+async function pnlFetch(from,to,key,basis){
   const base='https://wdahskrcpjooqhwwxjiu.supabase.co/rest/v1/rpc/', tk=(typeof dcToken==='function')?dcToken():'';
   let pw=''; try{ pw=sessionStorage.getItem('dash_pw')||''; }catch(e){}
   const call=async(fn,auth,body)=>{ const r=await fetch(base+fn,{method:'POST',headers:{'Content-Type':'application/json','apikey':DC_ANON,'Authorization':'Bearer '+auth},body:JSON.stringify(body)});
     if(!r.ok) throw new Error(String(r.status)); let j=await r.json(); if(typeof j==='string') j=JSON.parse(j); return j; };
   let data=null;
-  if(tk){ try{ data=await call('fn_dash_pnl',tk,{p_from:from,p_to:to}); }catch(e){} }
-  if(!data && pw){ try{ data=await call('fn_dash_pnl_pub',DC_ANON,{p_pw:pw,p_from:from,p_to:to}); }catch(e){} }
+  if(tk){ try{ data=await call('fn_dash_pnl',tk,{p_from:from,p_to:to,p_basis:basis}); }catch(e){} }
+  if(!data && pw){ try{ data=await call('fn_dash_pnl_pub',DC_ANON,{p_pw:pw,p_from:from,p_to:to,p_basis:basis}); }catch(e){} }
   if(key!==PNL_KEY) return;
   const sec=$('#pnl-sec'); if(!data){ sec.style.display='none'; return; }
   PNL=Object.assign({key},data); (PNL.chans||[]).forEach(c=>{ if(Array.isArray(c)) c[0]=naverNm(c[0]); }); sec.style.display=''; paintPnl();
@@ -2677,13 +2725,13 @@ async function pnlFetch(from,to,key){
 function drawPnl(){
   const sec=$('#pnl-sec'); if(!sec) return;
   if(!pnlOn()){ sec.style.display='none'; return; }
-  const k=DAYS[a]+'|'+DAYS[b];
+  const bs=pnlBasis(), k=bs+'|'+DAYS[a]+'|'+DAYS[b];
   if(PNL && PNL.key===k){ paintPnl(); return; }
   if(PNL_KEY===k) return;
   PNL_KEY=k; clearTimeout(PNL_T);
   if(PNL){ $('#pnl-note').textContent='기간 바꾸는 중…'; }
   const f0=DAYS[a], t0=DAYS[b];
-  PNL_T=setTimeout(()=>{ if(!PNL_EMBED){ pnlFetch(f0,t0,k); return; } try{ parent.postMessage({type:'dash-pnl-req',from:f0,to:t0,key:k},'*'); }catch(e){} },150);
+  PNL_T=setTimeout(()=>{ if(!PNL_EMBED){ pnlFetch(f0,t0,k,bs); return; } try{ parent.postMessage({type:'dash-pnl-req',from:f0,to:t0,key:k,basis:bs},'*'); }catch(e){} },150);
 }
 window.addEventListener('message',e=>{ const d=e.data; if(!d||d.type!=='dash-pnl'||e.source!==parent) return;
   const sec=$('#pnl-sec');
@@ -2717,7 +2765,7 @@ function paintPnlDetail(){
   if(!PNL) return;
   const inc=PNL_INC, cm=PNL_F.view==='cm', R=pnlRows(), n=v=>Math.round(v).toLocaleString();
   document.querySelectorAll('#pnl-view button').forEach(bt=>bt.setAttribute('aria-pressed',bt.dataset.v===PNL_F.view));
-  const H=[['m','모델번호','l'],['ch','판매 채널','l'],['cat','품목','l'],['q','수량'],['a','매출'],['ua','평균 판매가'],['c','원가'],['uc','평균 원가']].concat(PNL_FEE?[['f','수수료']]:[],inc?[['i','장려금']]:[],[['p','이익'],['r','이익률'],['so','가격표 에누리후 출고가']]);
+  const H=[['m','모델번호','l'],['ch','판매 채널','l'],['cat','품목','l'],['q','수량'],['a','매출'],['ua','평균 판매가'],['c','매입'],['uc','평균 매입가']].concat(PNL_FEE?[['f','수수료']]:[],inc?[['i','장려금']]:[],[['p','이익'],['r','이익률'],['so','가격표 에누리후 출고가']]);
   $('#pnl-mhead').innerHTML=H.map(h=>{ const srt=h[0]!=='ua'&&h[0]!=='uc'&&!(h[0]==='ch'&&!cm);
     return '<th class="'+(h[2]||'')+(srt?' srt':'')+(PNL_F.sort===h[0]?' on':'')+'"'+(srt?' data-k="'+h[0]+'"':'')+'>'+h[1]+(PNL_F.sort===h[0]?(PNL_F.dir<0?' ▾':' ▴'):'')+'</th>'; }).join('');
   $('#pnl-mhead').querySelectorAll('th[data-k]').forEach(th=>th.onclick=()=>{ const k=th.dataset.k;
@@ -2735,12 +2783,12 @@ function paintPnlDetail(){
   const T=PNL.tot||{}, cut=(T.n_rows||0)>(PNL.rows||[]).length;
   $('#pnl-more').textContent=(R.length>PNL_SHOW?'화면에는 '+PNL_SHOW+'줄까지 · 전체 '+R.length.toLocaleString()+'줄은 CSV 로 · ':'')
     +(cut?'기간이 길어 매출 큰 '+(PNL.rows||[]).length.toLocaleString()+'줄만 받음(전체 '+T.n_rows.toLocaleString()+'줄) — 기간을 좁히면 전부 나옴 · ':'')
-    +'평균 판매가·평균 원가 = 금액 ÷ 수량(VAT 포함) · 가격표 에누리후 출고가 = 제품 가격표의 최근 가격시뮬 값';
+    +'평균 판매가·평균 매입가 = 금액 ÷ 수량(VAT 포함) · 가격표 에누리후 출고가 = 제품 가격표의 최근 가격시뮬 값';
 }
 function pnlCsv(){
   const R=pnlRows(), cm=PNL_F.view==='cm', inc=PNL_INC;
   const cell=v=>{ if(v==null) return ''; const s=String(v); return /[",\r\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s; };
-  const head=['모델번호','판매 채널','품목','수량','매출(VAT포함)','평균 판매가','원가(VAT포함)','평균 원가','수수료(임시)','장려금','이익('+(PNL_FEE?'수수료 반영':'수수료 제외')+' · '+(inc?'장려금 포함':'장려금 제외')+')','이익률(%)','가격표 에누리후 출고가','공급가 직접 입력'];
+  const head=['모델번호','판매 채널','품목','수량','매출(VAT포함)','평균 판매가','매입(VAT포함)','평균 매입가','수수료(임시)','장려금','이익('+(PNL_FEE?'수수료 반영':'수수료 제외')+' · '+(inc?'장려금 포함':'장려금 제외')+')','이익률(%)','가격표 에누리후 출고가','공급가 직접 입력'];
   const lines=R.map(r=>[r.m,cm?r.ch:r.chs.join(' / '),r.cat,r.q,Math.round(r.a),r.q>0?Math.round(r.a/r.q):'',Math.round(r.c),r.q>0?Math.round(r.c/r.q):'',Math.round(r.f),Math.round(r.i),Math.round(r.p),r.r==null?'':r.r.toFixed(1),r.so==null?'':r.so,r.man?'Y':''].map(cell).join(','));
   const blob=new Blob(['﻿'+[head.join(',')].concat(lines).join('\r\n')+'\r\n'],{type:'text/csv;charset=utf-8'});
   const el=document.createElement('a'); el.href=URL.createObjectURL(blob);
@@ -2767,13 +2815,17 @@ function paintPnl(){
   const pf=(am,co,ic,fe)=>am-co+(inc?ic:0)-(fee?(+fe||0):0);
   const rate=(p,am)=>am>0?(p/am*100).toFixed(1)+'%':'–';   /* 환불만 있는 줄(매출 −)은 이익률 없음 */
   const P=pf(T.amt,T.cost,T.inc,T.fee);
+  const L=PNL.basis==='ledger', G=T.amt-T.cost;
+  const hd=$('#pnl-h'); if(hd) hd.textContent=L?'손익 · 원장 기준':'손익 · DPS 실적 기준';
+  /* 손익계산서 순서: 매출 − 매입 = 매출총이익 − 수수료 + 장려금 = 이익 (v458) */
+  const op=o=>'<b class="pop">'+o+'</b> ';
   const K=[
-    {k:'매출 · DPS 실적',v:won(T.amt),cls:'accent',sub:'VAT 포함 · '+(T.lines||0).toLocaleString()+'줄'},
-    {k:'원가',v:won(T.cost),sub:T.man_models?'직접 넣은 공급가 '+T.man_models+'개 모델 반영':'에누리 반영후 출고가(판매 당시)'},
-    {k:'수수료 · 임시',v:fee?won(T.fee):'<span style="color:var(--muted)">제외</span>',sub:fee?'채널·카드 수수료율 × 매출'+(T.amt>0?' · '+(T.fee/T.amt*100).toFixed(1)+'%':''):'반영하면 '+wonS(T.fee)},
-    {k:'장려금',v:inc?won(T.inc):'<span style="color:var(--muted)">제외</span>',sub:inc?'가격시뮬 장려금 × 수량':'포함하면 '+wonS(T.inc)},
-    {k:'이익',v:won(P),cls:P<0?'neg':'',sub:'매출 − 원가'+(fee?' − 수수료':'')+(inc?' + 장려금':'')},
-    {k:'이익률',v:rate(P,T.amt),sub:'이익 ÷ 매출'}];
+    {k:'매출 · '+(L?'원장':'DPS 실적'),v:won(T.amt),cls:'accent',sub:L?((T.store_amt||0)>0?'매장 '+wonS(T.store_amt)+' + 온라인 '+wonS(T.online_amt||0):'온라인 '+wonS(T.online_amt||0)+' · 매장 DPS 실적 아직 없음')+' · VAT 포함':'VAT 포함 · '+(T.lines||0).toLocaleString()+'줄'},
+    {k:op('−')+'매입',v:won(T.cost),sub:(L?'DPS 매입가 · 매장 = 판매 당시 출고가 · 온라인 = 모델 단가 × 수량':'DPS 매입가 · 에누리 반영후 출고가(판매 당시)')+(T.man_models?' · 직접 넣은 공급가 '+T.man_models+'개 모델':'')},
+    {k:op('=')+'매출총이익',v:won(G),cls:G<0?'neg':'',sub:'매출 − 매입 · '+rate(G,T.amt)},
+    {k:op('−')+'수수료 · 임시',v:fee?won(T.fee):'<span style="color:var(--muted)">제외</span>',sub:fee?'채널·카드 수수료율 × 매출'+(T.amt>0?' · '+(T.fee/T.amt*100).toFixed(1)+'%':''):'반영하면 '+wonS(T.fee)},
+    {k:op('+')+'장려금',v:inc?won(T.inc):'<span style="color:var(--muted)">제외</span>',sub:inc?'가격시뮬 장려금 × 수량':'포함하면 '+wonS(T.inc)},
+    {k:op('=')+'이익',v:won(P),cls:P<0?'neg':'',sub:'이익률 <b>'+rate(P,T.amt)+'</b> · 매출총이익'+(fee?' − 수수료':'')+(inc?' + 장려금':'')}];
   $('#pnl-kpis').innerHTML=K.map(x=>'<div class="kpi"><span class="k">'+x.k+'</span><span class="v '+(x.cls||'')+'">'+x.v+'</span>'
     +(x.sub?'<span class="sub2">'+x.sub+'</span>':'')+'</div>').join('');
   const n=v=>Math.round(v).toLocaleString();
@@ -2782,13 +2834,13 @@ function paintPnl(){
   const incTd=(v)=>inc?'<td class="c-num">'+(v?n(v):'–')+'</td>':'';
   const feeTd=(v,am)=>fee?'<td class="c-num">'+(v?n(v)+(am>0?' <span class="note">'+(v/am*100).toFixed(1)+'%</span>':''):'–')+'</td>':'';
   const pTd=(p,am)=>'<td class="c-num"'+(p<0?' style="color:#C0392B"':'')+'>'+n(p)+'</td><td class="c-num">'+rate(p,am)+'</td>';
-  const C=PNL.cats||[];   // [품목, 소모품?, 수량, 매출, 원가, 장려금, DPS 원가]
+  const C=PNL.cats||[];   // [품목, 소모품?, 수량, 매출, 매입, 장려금, DPS 매입]
   const grp=f=>C.filter(f).reduce((s,c)=>(s.q+=+c[2],s.a+=+c[3],s.c+=+c[4],s.i+=+c[5],s.f+=+(c[7]||0),s),{q:0,a:0,c:0,i:0,f:0});
   const big=grp(c=>!c[1]), cons=grp(c=>c[1]);
   const sumRow=(name,g)=>row(['<td class="c-name"><b>'+name+'</b></td>',numTd(g.q),numTd(g.a),numTd(g.c),feeTd(g.f,g.a),incTd(g.i),pTd(pf(g.a,g.c,g.i,g.f),g.a)],'pnl-sum');
   $('#pnl-cats').innerHTML=sumRow('대물',big)+sumRow('소모품 · 필터',cons)
     +C.map(c=>row(['<td class="c-name">'+esc(c[0])+(c[1]?' <span class="note">소모품</span>':'')+'</td>',numTd(c[2]),numTd(c[3]),numTd(c[4]),feeTd(+c[7]||0,+c[3]),incTd(c[5]),pTd(pf(+c[3],+c[4],+c[5],c[7]),+c[3])])).join('');
-  const CN=PNL.chans||[];   // [채널, 수량, 매출, 원가, 장려금, 모델 수]
+  const CN=PNL.chans||[];   // [채널, 수량, 매출, 매입, 장려금, 모델 수]
   if(PNL_F.ch && !CN.some(c=>c[0]===PNL_F.ch)) PNL_F.ch='';
   $('#pnl-chans').innerHTML=CN.map(c=>row(['<td class="c-name" title="'+esc(c[7]?'수수료 · '+c[7]:'수수료율 미정 — 0% 로 계산')+'">'+esc(c[0])+(c[7]?'':' <span class="note">수수료 미정</span>')+'</td>',numTd(c[5]),numTd(c[1]),numTd(c[2]),numTd(c[3]),feeTd(+c[6]||0,+c[2]),incTd(c[4]),pTd(pf(+c[2],+c[3],+c[4],c[6]),+c[2])],c[0]===PNL_F.ch?'on':'')).join('');
   $('#pnl-chans').querySelectorAll('tr').forEach((tr,i)=>tr.onclick=()=>{ PNL_F.ch=PNL_F.ch===CN[i][0]?'':CN[i][0]; paintPnl(); });
@@ -2797,11 +2849,19 @@ function paintPnl(){
   if(PNL_F.cat && !C.some(c=>c[0]===PNL_F.cat)) PNL_F.cat='';
   $('#pnl-fcat').innerHTML=opt('','품목 전체',PNL_F.cat)+C.map(c=>opt(c[0],c[0],PNL_F.cat)).join('');
   paintPnlDetail();
-  $('#pnl-note').textContent=dot(PNL.from)+' – '+dot(PNL.to)+(PNL.fetched?' · DPS 실적 '+PNL.fetched+' 수집':'')+(PNL.sim_at?' · 가격시뮬 '+PNL.sim_at+' 조회':'');
-  $('#pnl-foot').innerHTML='원가 = DPS 실적줄의 원가(판매 당시 에누리 반영후 출고가, VAT 포함). 소모품·필터처럼 계산이 다른 모델은 수집기 엑셀 노란 칸에 넣은 <b>공급가(VAT 별도) × 1.1 × 수량</b>으로 바꿉니다.'
-    +'<br>장려금 = DPS 가격시뮬레이션 장려금(조회일 정책 값) × 수량. DPS 실적에 없는 판매(DPS 전표가 없는 샵링커·이카운트 주문)는 들어 있지 않습니다.'
+  $('#pnl-note').textContent=dot(PNL.from)+' – '+dot(PNL.to)+(PNL.fetched?' · '+(L?'매장 ':'')+'DPS 실적 '+PNL.fetched+' 수집':(L?' · 매장 DPS 실적 아직 없음':''))+(PNL.sim_at?' · 가격시뮬 '+PNL.sim_at+' 조회':'');
+  const NC=PNL.nocost||[];
+  $('#pnl-foot').innerHTML=(L
+      ?'매출 = <b>원장</b>: 매장(시흥)은 매장 사원의 DPS 실적, 온라인은 샵링커·고도몰·스마트스토어 주문(총매출 − 환불 · 세트는 낱개 모델로 나눔) · VAT 포함.'
+       +'<br>매입 = <b>DPS 매입가</b>: 매장 줄은 DPS 실적의 판매 당시 에누리 반영후 출고가 · 온라인 줄은 모델 단가 × 수량 — 직접 넣은 공급가 → 그 달 DPS 실적 평균 단가 → 기간 평균 → 제품 가격표(에누리후 출고가) 순으로 찾습니다.'
+       +((T.direct_amt||0)>0?'<br>직판 '+wonS(T.direct_amt)+'은 시트의 하루 합계라 모델이 없어 매입을 알 수 없으므로 손익에서 뺐습니다.':'')
+       +(NC.length?'<br><details class="pnl-nc"><summary>매입가를 찾지 못한 온라인 '+(T.nocost_models||NC.length)+'개 모델 '+wonS(T.nocost_amt||0)+' — 손익에서 뺌 (펼쳐 보기)</summary>'
+         +NC.slice(0,60).map(r=>esc(r[0])+' · <span class="mono">'+esc(r[1])+'</span> · '+Math.round(+r[2])+'개 · '+wonS(+r[3])).join('<br>')+(NC.length>60?'<br>외 '+(NC.length-60)+'줄':'')+'</details>':'')
+      :'매입 = DPS 실적줄의 매입가(판매 당시 에누리 반영후 출고가, VAT 포함). 소모품·필터처럼 계산이 다른 모델은 수집기 엑셀 노란 칸에 넣은 <b>공급가(VAT 별도) × 1.1 × 수량</b>으로 바꿉니다.'
+       +'<br>DPS 실적에 없는 판매(DPS 전표가 없는 샵링커·이카운트 주문)는 들어 있지 않습니다 — 위 [원장] 기준으로 바꾸면 원장 매출로 계산합니다.')
+    +'<br>장려금 = DPS 가격시뮬레이션 장려금(조회일 정책 값) × 수량 · 그 달 가격시뮬이 아직 없으면 수집기가 받은 제품 가격표의 장려금.'
     +'<br>수수료 = <b>임시 값</b>: 채널(품목)별 수수료율 × 매출(VAT 포함) — 고도몰 3.8% · SSG 11% · 쿠팡 4.95~8.58% · 11번가 9~11% · G마켓·옥션 9~11% · 롯데온 15~17% · 토스 12.1% · SK스토아 15% · H몰 14% · 쿠팡이츠 10.78% · 매장(카드) 3% · 대량·B2B 2%. 수수료율이 정해지지 않은 채널은 0% (채널 이름에 마우스를 올리면 적용 기준).'
-    +(T.nosim_amt?'<br>가격시뮬로 조회하지 않은 모델 매출 '+wonS(T.nosim_amt)+' — 장려금 0으로 계산':'');
+    +(T.nosim_amt?'<br>그 달 가격시뮬로 조회하지 않은 모델 매출 '+wonS(T.nosim_amt)+' — 제품 가격표 장려금(없으면 0)으로 계산':'');
   if(typeof bindFolds==='function') bindFolds();
 }
 function setMetric(m){metric=m;['n','g','r'].forEach(k=>$('#b-'+k).setAttribute('aria-pressed',k===m));render();}
