@@ -1,7 +1,7 @@
 /* 상품상세 구독탭 데이터 판 — goods_view 가 5분마다 이 파일로 최신 판을 확인합니다 */
-var SUB_VER = "261103-1+261203-1522+d261202-1905+u6992";
+var SUB_VER = "261103-1+261203-1522+d261204-1759+ubefa";
 var SUB_SDP_VER = "261103-1";
 var SUB_POLICY_VER = "261203-1522";
 var SUB_PUBLISHED_AT = "2026-11-03T03:30:15.192936+00:00";
-var SUB_DPS_VER = "d261202-1905";
-var SUB_MODELS = 1080;
+var SUB_DPS_VER = "d261204-1759";
+var SUB_MODELS = 1109;
