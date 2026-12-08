@@ -1,4 +1,4 @@
--- mvp_356 — 상담센터 코드 확인 화면: 이카운트로 보낼 목록 (읽기 전용)
+-- mvp_357 — 상담센터 코드 확인 화면: 이카운트로 보낼 목록 (읽기 전용)
 -- core.f_code_push_ec() 를 상담센터 담당자 로그인으로 볼 수 있게 감쌈 (fn_store_* 방식: anon 호출 가능, 함수 안에서 담당자 확인)
 -- 약 0.9초 (anon 3초 한도 안)
 create or replace function public.fn_store_code_push_ec(p_code text default null)
