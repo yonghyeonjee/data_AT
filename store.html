@@ -108,6 +108,7 @@ html.resuming body::after{content:'이어서 여는 중…';position:fixed;inset
 .nt-dev{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:8px 0;border-top:1px solid #EEF1F5}
 .nt-dev:first-child{border-top:0}
 .nt-dev small{display:block;color:#5F6878;margin-top:2px}
+.nt-acts{display:flex;gap:6px;flex:0 0 auto}
 .nt-dev .btn{width:auto;min-width:72px;min-height:40px;flex:0 0 auto}
 .side .foot{padding:12px 14px 16px;border-top:1px solid rgba(255,255,255,.08);display:flex;flex-wrap:wrap;gap:8px}
 .side .foot button{flex:1 1 auto;white-space:nowrap;padding:9px;border-radius:9px;border:1px solid rgba(255,255,255,.14);background:transparent;color:#C6E0DC;font:inherit;font-size:calc(12.5px * var(--font-scale));font-weight:600;cursor:pointer}
@@ -8362,8 +8363,9 @@ async function ntLoad(){
     b.disabled=false; b.textContent=mine?'끄기':'켜기'; b.classList.toggle('ghost',!!mine);
   }
   const ds=NT.devices||[];
-  $('ntList').innerHTML=ds.length?ds.map(d=>`<div class="nt-dev"><div><b>${d.kind==='win'?'윈도우 프로그램':'브라우저'}</b> · ${esc(d.label||'')}${mine&&d.id===mine.id?' (이 기기)':''}<small>${d.scope==='all'?'매장 전체 문의':'내 담당 문의'} · 등록 ${esc(d.at||'')}${d.seen?' · 마지막 확인 '+esc(d.seen):''}</small></div><button type="button" class="btn ghost sm" onclick="ntRemove(${Number(d.id)})">해제</button></div>`).join('')
+  $('ntList').innerHTML=ds.length?ds.map(d=>`<div class="nt-dev"><div><b>${d.kind==='win'?'윈도우 프로그램':'브라우저'}</b> · ${esc(d.label||'')}${mine&&d.id===mine.id?' (이 기기)':''}<small>${d.scope==='all'?'매장 전체 문의':'내 담당 문의'} · 등록 ${esc(d.at||'')}${d.seen?' · 마지막 확인 '+esc(d.seen):''}</small></div><span class="nt-acts">${d.kind==='win'?`<button type="button" class="btn ghost sm" onclick="ntTest(${Number(d.id)})">시험 알림</button>`:''}<button type="button" class="btn ghost sm" onclick="ntRemove(${Number(d.id)})">해제</button></span></div>`).join('')
     :'<div class="sub">아직 알림을 받는 기기가 없습니다</div>';
+  $('ntList').insertAdjacentHTML('beforeend','<div class="sub" style="margin-top:6px">알림은 설치 파일을 받을 때 로그인한 사람 것입니다. 다른 사람으로 로그인해 받은 프로그램은 그 사람 목록에 있고 그 사람 문의만 알립니다 — 이 PC를 내 알림으로 바꾸려면 [설치 파일 받기]를 다시 받아 실행하세요(예전 연결은 저절로 끊깁니다).</div>');
 }
 async function ntPushToggle(){
   const b=$('ntPushBtn'); b.disabled=true;
@@ -8390,6 +8392,11 @@ async function ntPushToggle(){
   }catch(e){ toast(e.message||'알림 설정을 하지 못했습니다','bad'); }
   b.disabled=false; await ntLoad();
 }
+/* 시험 알림 — 그 PC 프로그램이 다음 확인(20초) 때 '알림 시험' 을 띄운다 (v467 · mvp_356) */
+async function ntTest(id){
+  try{ const r=await rpc('fn_store_notify_test',{p_code:CODE,p_id:id});
+    toast(r.alive?'20초 안에 그 PC 화면 오른쪽 아래에 [알림 시험]이 뜹니다':`그 PC 프로그램이 한동안 확인하지 않았습니다(마지막 ${r.seen||'없음'}) · PC가 꺼져 있거나 프로그램이 멈췄으면 설치 파일을 다시 실행하세요`, r.alive?'ok':'bad');
+  }catch(e){ toast(e.message,'bad'); } }
 async function ntRemove(id){
   const d=(NT&&NT.devices||[]).find(x=>x.id===id);
   if(!confirm(`${d&&d.kind==='win'?'윈도우 프로그램':'브라우저'} · ${d&&d.label||''} 알림을 해제할까요?`)) return;
@@ -8411,6 +8418,9 @@ function ntBat(tok){
     "New-Item -ItemType Directory -Force -Path $d | Out-Null",
     "Get-CimInstance Win32_Process -Filter \"Name='powershell.exe'\" | Where-Object { $_.CommandLine -like '*DatacenterNotify*notify.ps1*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }",
     "Invoke-WebRequest -UseBasicParsing -Uri '"+location.origin+"/tools/winnotify/notify.ps1' -OutFile (Join-Path $d 'notify.ps1')",
+    /* 다시 설치하면 이 PC 의 예전 연결(다른 사람으로 받은 것 포함)을 끊고 새 연결로 바꾼다 (v467) */
+    "$old=Join-Path $d 'token.txt'",
+    "if(Test-Path $old){ try { $ot=(Get-Content $old -TotalCount 1).Trim(); if($ot){ Invoke-RestMethod -Method Post -Uri '"+SUPABASE_URL+"/rest/v1/rpc/fn_notify_unregister' -Headers @{apikey='"+SUPABASE_KEY+"';Authorization='Bearer "+SUPABASE_KEY+"'} -ContentType 'application/json' -Body ('{\"p_token\":\"'+$ot+'\"}') -TimeoutSec 10 | Out-Null } } catch {} }",
     "Set-Content -Path (Join-Path $d 'token.txt') -Value '"+tok+"' -Encoding ASCII",
     "Set-Content -Path (Join-Path $d 'first.txt') -Value '1' -Encoding ASCII",
     "$ps=Join-Path $env:WINDIR 'System32\\WindowsPowerShell\\v1.0\\powershell.exe'",
