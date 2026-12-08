@@ -142,7 +142,7 @@ const VIEWS={
   alt:['후보 여럿','추측 코드는 있지만 비슷한 이카운트 품목이 여럿. 후보 중 바른 코드 골라 확인'],
   man:['직접 입력','주문은 있는데 이카운트 후보를 못 찾은 줄. 대부분 이카운트에 품목이 없어 품목 등록 먼저'],
   idle:['주문 없음','샵링커에 등록만 있고 주문이 한 번도 없는 모델. 주문서 · 재고에 영향 없어 나중에'],
-  nx:['발행 안함','주문서를 만들지 않는 제품으로 표시한 모델. 코드 맞추기에서 뺌 · [되돌리기]로 다시 넣기'],
+  nx:['발행 안함','주문서를 만들지 않는 제품으로 표시한 모델. 코드 맞추기 · 샵링커 주문서 만들기 · 자동 주문서에서 모두 뺌 · [되돌리기]로 다시 넣기'],
   ok:['맞음','샵링커 모델 → 이카운트 코드가 이미 맞는 줄. 할 일 없음'],
   all:['전체','위 칸 모두']};
 const KINDS={all:'전체',big:'대물',sup:'소모품',etc:'기타'};
@@ -211,7 +211,7 @@ function rowHtml(r){ const i=r._i, g=guessOf(r), done=DONE[r.k], isok=r.st==='ok
   else if(g) why=`<span class="tag y">추측</span><div class="why">${esc(g.why||'')}${g.alt>1?` · 후보 ${n(g.alt)}개`:''}</div>`;
   else { const nc=NEWC[r.k]; why='<span class="tag bad">후보 없음</span><div class="why">이카운트에 맞는 품목 없음 · 있으면 품목코드 직접 입력</div>'
     + (nc?`<div class="newc">새 코드 추천 <b>${esc(nc)}</b><button type="button" class="btn sm" onclick="copyTxt('${esc(nc)}\t${esc(r.m)}','${esc(nc)} · ${esc(r.m)} 복사')">복사</button></div><div class="why">기존 코드와 겹치지 않는 다음 번호 · 이카운트에 이 코드 · 모델명으로 품목 등록 → 품목 동기화(하루 2번) 뒤 [확인]</div>`:''); }
-  if(NX[r.k]&&!done) why=`<span class="tag nx">발행 안함</span><div class="why">${esc(NX[r.k][0]||'')} · ${esc(NX[r.k][1]||'')} 표시 · 주문서를 만들지 않아 코드 맞추기에서 뺌</div>`;
+  if(NX[r.k]&&!done) why=`<span class="tag nx">발행 안함</span><div class="why">${esc(NX[r.k][0]||'')} · ${esc(NX[r.k][1]||'')} 표시 · 코드 맞추기 · 주문서 만들기에서 뺌</div>`;
   const others=(r.c||[]).filter(x=>x.c!==cur);
   const cands=others.length&&!isok?`<div class="cands">${others.map(x=>{ const e=ecOf(x.c); return `<button type="button" onclick="fill(${i},'${esc(x.c)}')" title="${esc((x.s||[]).map(s=>SRC[s]||s).join(' · '))} · ${esc(x.n||'')}"><b class="mono">${esc(x.c)}</b> ${esc(((e&&(e.md||e.nm))||x.n||'').slice(0,24))}${x.off?' · 쓰지 않는 품목':''}</button>`; }).join('')}</div>`:'';
   return `<tr class="${done?'done':''}" id="r${i}">`
@@ -280,7 +280,7 @@ function newCodes(){ NEWC={}; const used={}, nxt={};
     const u=(used[cp]=used[cp]||new Set()); let x=(nxt[cp]||0)+1; while(u.has(x)) x++; u.add(x); nxt[cp]=x; NEWC[r.k]=cp+'-'+String(x).padStart(5,'0'); }); }
 async function copyTxt(t,msg){ try{ await navigator.clipboard.writeText(t); }catch(e){ const ta=document.createElement('textarea'); ta.value=t; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); } toast((msg||t)+' 복사'); }
 async function noOrder(i,on){ const r=D.rows[i]; if(!r) return;
-  if(on){ const go=await ask('주문서 발행 안함',`<div><b class="mono">${esc(r.m)}</b> ${esc((r.nm||'').slice(0,60))}</div><div class="note" style="margin-top:6px">주문서를 만들지 않는 제품으로 표시 · 코드 맞추기 목록에서 빠지고 '발행 안함' 칸으로 이동 · [되돌리기]로 다시 넣기 가능</div>`,'발행 안함'); if(!go) return; }
+  if(on){ const go=await ask('주문서 발행 안함',`<div><b class="mono">${esc(r.m)}</b> ${esc((r.nm||'').slice(0,60))}</div><div class="note" style="margin-top:6px">주문서를 만들지 않는 제품으로 표시 · 코드 맞추기 목록에서 빠지고 '발행 안함' 칸으로 이동 · 샵링커 주문서 만들기 · 자동 주문서에서도 이 모델 줄은 빠짐(이 모델만 든 주문은 목록에 안 나옴) · [되돌리기]로 다시 넣기 가능</div>`,'발행 안함'); if(!go) return; }
   try{ await rpc('fn_store_code_noorder',{p_code:null,p_models:[r.m],p_on:!!on}); }catch(e){ toast(e.message||'저장 실패',true); return; }
   if(on) NX[r.k]=[($('me').textContent||'').replace(/ 님$/,''),new Date().toISOString().slice(0,10)]; else delete NX[r.k];
   toast(on?`${r.m} 발행 안함`:`${r.m} 되돌림`); render(); }
