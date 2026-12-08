@@ -128,15 +128,17 @@ const VIEWS={
   all:['전체','위 칸 모두']};
 const KINDS={all:'전체',big:'대물',sup:'소모품',etc:'기타'};
 const SRC={alias:'별칭',alias_tnd:'별칭 · TND',item:'품목',item_tnd:'품목 · TND',name:'상품명'};
-// 주문 분류(core.f_category · f_goods_kind)와 같은 규칙
-function fcat(name,model){ const s=name||'', m=String(model||'').toUpperCase();
+// 무조건 소모품: 토너 CLT- · MLT- · INK-, 프린터 SL- · 프린터 · 복합기, CFX (사용자 기준 2026-12-08)
+function hardSup(name,model){ const s=name||'', m=String(model||'').trim().toUpperCase(); return /^(CLT-|MLT-|INK-|SL-|CFX)/.test(m)||/프린터|복합기/.test(s); }
+// 그 밖은 주문 분류(core.f_category · f_goods_kind)와 같은 규칙
+function fcat(name,model){ const s=name||'', m=String(model||'').toUpperCase(); if(hardSup(s,m)) return 'sup';
   if(/토너|잉크/.test(s)||(/드럼/.test(s)&&!/세탁|건조|콤보|워시/.test(s))||/^(CLT-|MLT-|INK-)/.test(m)) return 'sup';
   if(/필터/.test(s)||/^(HAF|SBF|PC4N|CFX)/.test(m)) return 'sup';
   if(/리모컨/.test(s)||/^(AFR-|ARR-|AR-E|AW-E|RA-|FPC-|FRC-|WMN|SKK-|HA-|PC1|VCA-)/.test(m)) return 'sup'; // VCA- 청소기 부속은 이 화면에서만 소모품
-  if(/프린터|복합기|세탁|건조|콤보|원바디|에어드레서|냉장고|김치|4도어|양문형|하이브리드|TV|QLED|OLED|더 프레임|프로젝터|더 프리미어|사운드바|에어컨|공기청정기|청소기|제트|정수기|갤럭시|버즈|워치|식기세척|인덕션|전자레인지|오븐|쿡탑|큐커|전기레인지|후드|노트북|데스크탑|모니터/.test(s)) return 'big';
-  if(/^(SL-|WF|WA|WD|WH|DV|DF|WW|WV|RM|RS|RQ|RB|RF|RT|RR|RZ|RK|KMR|RW|RP|RH|KQ|KU|SP-|HW-|AR|AF|AJ|AN|AP|AX|AW|AC|AY|VS|VR|VC|RWP|SM-|EJ-|DW|CC|MO|NQ|MG|NZ|MS|MC|NK|ME|NV|NT|DM|LS|LC)/.test(m)) return 'big';
+  if(/세탁|건조|콤보|원바디|에어드레서|냉장고|김치|4도어|양문형|하이브리드|TV|QLED|OLED|더 프레임|프로젝터|더 프리미어|사운드바|에어컨|공기청정기|청소기|제트|정수기|갤럭시|버즈|워치|식기세척|인덕션|전자레인지|오븐|쿡탑|큐커|전기레인지|후드|노트북|데스크탑|모니터/.test(s)) return 'big';
+  if(/^(WF|WA|WD|WH|DV|DF|WW|WV|RM|RS|RQ|RB|RF|RT|RR|RZ|RK|KMR|RW|RP|RH|KQ|KU|SP-|HW-|AR|AF|AJ|AN|AP|AX|AW|AC|AY|VS|VR|VC|RWP|SM-|EJ-|DW|CC|MO|NQ|MG|NZ|MS|MC|NK|ME|NV|NT|DM|LS|LC)/.test(m)) return 'big';
   return 'etc'; }
-function kindOf(r){ if(r._kd) return r._kd; const f=fcat(r.nm,r.m); let k=f;
+function kindOf(r){ if(r._kd) return r._kd; if(hardSup(r.nm,r.m)) return r._kd='sup'; const f=fcat(r.nm,r.m); let k=f;
   if((r.no||0)>0) k=(r.sp*2>=r.no)?'sup':(f==='sup'?'big':f); return r._kd=k; }
 function ecOf(code){ const x=IM[String(code||'').trim().toUpperCase()]; return x?{md:x[0],nm:x[1]}:null; }
 function ecHtml(code){ if(!code) return '<span class="em none">코드 없음</span>'; const e=ecOf(code);
