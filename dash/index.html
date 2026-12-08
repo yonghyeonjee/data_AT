@@ -1015,6 +1015,7 @@ const KD_NM=['일반','구독'];
 const STORE_CH=CH.findIndex(c=>c.name==='매장(시흥)');
 const RENT_CH=CH.findIndex(c=>c.name==='렌탈');
 const isOff=i=>CH[i].group==='오프라인';
+const isStore=i=>topOf(i)==='매장';   /* v465 — [오프라인만] 버튼 = 매장만 (렌탈은 오프라인이어도 빠짐 · 렌탈은 [채널 고르기]로) */
 const noRefundBiz=i=>CH[i].norefund===true||CH[i].name==='렌탈';
 const PAL=['#1428A0','#3E5BC9','#7A8CE8','#0F7B6C','#5AAFA4','#8A5D00','#8E6FD8','#B3261E'];
 const GREY='#AEB5BF';
@@ -1077,9 +1078,9 @@ function chTree(){const t=new Map();
 function inScope(ci){return SEL.has(ci);}
 function selAll(){return SEL.size===NC;}
 function selIs(fn){return CH.every((c,i)=>SEL.has(i)===fn(i));}
-function scopeKind(){return selAll()?'all':selIs(i=>!isOff(i))?'on':selIs(i=>isOff(i))?'off':'custom';}
+function scopeKind(){return selAll()?'all':selIs(i=>!isOff(i))?'on':selIs(i=>isStore(i))?'off':'custom';}
 const scopeName=()=>{const k=scopeKind();
-  return k==='all'?'전체':k==='on'?'온라인':k==='off'?'오프라인':'채널 '+SEL.size+'개';};
+  return k==='all'?'전체':k==='on'?'온라인':k==='off'?'오프라인(매장)':'채널 '+SEL.size+'개';};
 function selSave(){try{sessionStorage.setItem('dash_sel',JSON.stringify([...SEL].map(i=>CH[i].name)));}catch(e){}}   /* 채널 이름으로 (v286 · 번호는 합치기로 밀린다) */
 function selLoad(){try{const v=JSON.parse(sessionStorage.getItem('dash_sel')||'null');
   if(Array.isArray(v)&&v.length&&v.every(x=>typeof x==='string')){const s=new Set();v.forEach(n=>{const i=CH.findIndex(c=>c.name===naverNm(n));if(i>=0)s.add(i);});if(s.size)SEL=s;}
@@ -1299,7 +1300,7 @@ $('#d1').onchange=$('#d2').onchange=function(){
 function clearFocus(){focus=null;cvCatOpen=null;wfTab='ch';dirtyC=true;render();if(view==='c')setView('o');}
 function setScope(v){
   if(v==='pick'){openChPick();return;}
-  SEL=new Set(CH.map((c,i)=>i).filter(i=>v==='all'?true:v==='off'?isOff(i):!isOff(i)));
+  SEL=new Set(CH.map((c,i)=>i).filter(i=>v==='all'?true:v==='off'?isStore(i):!isOff(i)));
   scope=v; afterSel();}
 function afterSel(){
   if(!SEL.size)SEL=new Set(CH.map((c,i)=>i));            // 전부 끄면 전체로 되돌린다
@@ -1334,7 +1335,7 @@ function openChPick(){
     if(q==='all')SEL=new Set(CH.map((c,i)=>i));
     else if(q==='none')SEL=new Set();
     else if(q==='top5')SEL=new Set(CH.map((c,i)=>({i:i,v:cur.byCh[i][key]})).sort((x,y)=>y.v-x.v).slice(0,5).map(x=>x.i));
-    else SEL=new Set(CH.map((c,i)=>i).filter(i=>q==='off'?isOff(i):!isOff(i)));
+    else SEL=new Set(CH.map((c,i)=>i).filter(i=>q==='off'?isStore(i):!isOff(i)));
     if(q==='none'){scope='custom';selSave();syncScopeBtns();drawChPick();return;}   // 모두 끄기는 되돌림 없이 그대로 보여준다
     afterSel();});
   document.addEventListener('keydown',chPickEsc);
