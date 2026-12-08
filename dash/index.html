@@ -1503,20 +1503,24 @@ function drawKpis(){
   // 5 일평균
   d=dOf(cur[key]/cur.days,prv?prv[key]/prv.days:null);
   K.push({k:'일평균',v:won(cur[key]/cur.days),cls:'',d:d[0],dc:d[1],sp:cur.byDay.map(x=>x[key]),col:'#1428A0'});
+  /* v465 — 매장 칸에 일반(DPS 실적) · 구독(구독계약 신청일 기준 · 해지 제외)을 함께: 값 = 합계, 작은 글씨 = 일반 · 구독 · 구독 비중 */
+  const stSubTile=(g,gp,note)=>{ const s1=scAgg(a,b), s0=cmp?scAgg(cmp.lo,cmp.hi):null, sv1=s1?s1.live:0, sv0=s0?s0.live:null, t1=g+sv1, t0=(gp!==null&&sv0!==null)?gp+sv0:null;
+    const dd=dOf(t1,t0);
+    return {k:'매장 (일반 · 구독)'+stbHtml(),v:won(t1)+'<span class="v2">'+wonS(g)+' · '+wonS(sv1)+kdPill(sv1,t1)+'</span>',cls:'',d:dd[0],dc:dd[1],
+      sub:kdShareTxt(sv1,t1,sv0||0,t0||0)+'일반 '+wonS(g)+(gp!==null?' (전기 '+wonS(gp)+')':'')+' · 구독 '+wonS(sv1)+(sv0!==null?' (전기 '+wonS(sv0)+')':'')+(s1?' '+s1.liven+'건':'')
+        +' · 일반 = '+note+' · 구독 = 구독계약 총구독료(신청일 기준 · 해지 제외)'}; };
   // 6 매장 = 매장(시흥) 일반 + 구독 — 둘 다 매장 매출, 일반/구독은 따로 (2026-10-08 · v286 부터 한 채널 안의 두 조각)
   if(useStaff()&&stIn){
     /* 사원 기준 (mvp_248): 매장 사원 실적 합 = DPS 사원별목표/실적의 매장 사원 줄 합. 구독 = 매장구독(시흥) 판매번호, 나머지는 일반 */
     const c1=stStore(cur.st,key), c0=prv?stStore(prv.st,key):null;
     d=dOf(c1.t,c0?c0.t:null);
-    if(LSUB) K.push({k:'매장 · 일반 (DPS 실적)',v:won(c1.t),cls:'',d:d[0],dc:d[1],
-      sub:'매장 사원 '+c1.m+'명 · DPS 사원별목표/실적(판매 속보)과 같은 금액'+(c0?' · 전기 '+wonS(c0.t):'')+' · 구독은 계약 기준 (아래 카드)'});
+    if(LSUB) K.push(stSubTile(c1.t,c0?c0.t:null,'매장 사원 '+c1.m+'명 · DPS 사원별목표/실적(판매 속보)과 같은 금액'));
     else K.push({k:'매장 (일반 · 구독)'+stbHtml(),v:won(c1.t)+'<span class="v2">'+wonS(c1.a0)+' · '+wonS(c1.a1)+kdPill(c1.a1,c1.t)+'</span>',cls:'',d:d[0],dc:d[1],
       sub:kdShareTxt(c1.a1,c1.t,c0?c0.a1:0,c0?c0.t:0)+'매장 사원 '+c1.m+'명 기준 · 일반 '+wonS(c1.a0)+(c0?' (전기 '+wonS(c0.a0)+')':'')+' · 구독 '+wonS(c1.a1)+(c0?' (전기 '+wonS(c0.a1)+')':'')
         +(c1.a2?' · 일반 중 다른 채널 판매번호 '+(c1.a2<0?'−'+wonS(-c1.a2):wonS(c1.a2)):'')});
   }else if(stv+sv>0){
     d=dOf(stv+sv,prv?stp+svp:null);
-    if(SSUB) K.push({k:'매장 · 일반 (DPS 실적)',v:won(stv+sv),cls:'',d:d[0],dc:d[1],   /* v417 — 두 기준 같은 정의 */
-      sub:'매장 사원 실적 · DPS 사원별목표/실적(판매 속보)과 같은 금액'+(prv?' · 전기 '+wonS(stp+svp):'')+' · 구독은 계약 기준 (아래 카드)'+((!LSUB&&sv>0)?' · 이 중 구독 전표 판매번호 '+wonS(sv):'')});
+    if(SSUB) K.push(stSubTile(stv+sv,prv?stp+svp:null,'DPS 사원별목표/실적(판매 속보)과 같은 금액'+((!LSUB&&sv>0)?' · 일반 중 구독 전표 판매번호 '+wonS(sv):'')));   /* v417 — 두 기준 같은 정의 */
     else K.push({k:'매장 (일반 · 구독)'+stbHtml(),v:won(stv+sv)+'<span class="v2">'+wonS(stv)+' · '+wonS(sv)+(KD>=0?kdPill(sv,stv+sv):'')+'</span>',cls:'',d:d[0],dc:d[1],
       sub:(KD>=0?kdShareTxt(sv,stv+sv,svp,stp+svp):'')+'일반 '+wonS(stv)+(prv?' (전기 '+wonS(stp)+')':'')+' · 구독 '+wonS(sv)+(prv?' (전기 '+wonS(svp)+')':'')+(ST?' · 판매번호의 DPS 채널 기준':'')});
   }
