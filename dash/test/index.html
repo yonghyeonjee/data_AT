@@ -1518,7 +1518,7 @@ function drawKpis(){
     else K.push({k:'매장 (일반 · 구독)'+stbHtml(),v:won(c1.t)+'<span class="v2">'+wonS(c1.a0)+' · '+wonS(c1.a1)+kdPill(c1.a1,c1.t)+'</span>',cls:'',d:d[0],dc:d[1],
       sub:kdShareTxt(c1.a1,c1.t,c0?c0.a1:0,c0?c0.t:0)+'매장 사원 '+c1.m+'명 기준 · 일반 '+wonS(c1.a0)+(c0?' (전기 '+wonS(c0.a0)+')':'')+' · 구독 '+wonS(c1.a1)+(c0?' (전기 '+wonS(c0.a1)+')':'')
         +(c1.a2?' · 일반 중 다른 채널 판매번호 '+(c1.a2<0?'−'+wonS(-c1.a2):wonS(c1.a2)):'')});
-  }else if(stv+sv>0){
+  }else if(stv+sv>0||(SSUB&&(scAgg(a,b)||{live:0}).live>0)){   /* v473 — 일반(DPS 실적)이 아직 없어도 구독 계약이 있으면 칸을 보인다 */
     d=dOf(stv+sv,prv?stp+svp:null);
     if(SSUB) K.push(stSubTile(stv+sv,prv?stp+svp:null,'DPS 사원별목표/실적(판매 속보)과 같은 금액'+((!LSUB&&sv>0)?' · 일반 중 구독 전표 판매번호 '+wonS(sv):'')));   /* v417 — 두 기준 같은 정의 */
     else K.push({k:'매장 (일반 · 구독)'+stbHtml(),v:won(stv+sv)+'<span class="v2">'+wonS(stv)+' · '+wonS(sv)+(KD>=0?kdPill(sv,stv+sv):'')+'</span>',cls:'',d:d[0],dc:d[1],
@@ -1623,11 +1623,11 @@ function drawKind(){
   const ci=kdCh(), nm=ci>=0?CH[ci].name:'매장(시흥)';
   if(tt)tt.textContent=nm+' 일반 · 구독'; const sec=$('#kd-sec'); if(sec)sec.dataset.title=nm+' 일반 · 구독';
   if(ci<0||!inScope(ci)){ KD_LAST=null; el.innerHTML='<div class="empty">범위에 '+esc(nm)+' 이(가) 없습니다</div>'; tr.innerHTML=''; nt.textContent=''; tn.textContent=''; return; }
-  if(SSUB&&ci===STORE_CH){ const c1=kdNow(cur), c0=prv?kdNow(prv):null; if(!c1||c1.t<=0){ el.innerHTML='<div class="empty">이 기간에 매장 매출이 없습니다</div>'; tr.innerHTML=''; nt.textContent=''; tn.textContent=''; return; } el.innerHTML=subcHtml(c1,c0);
+  if(SSUB&&ci===STORE_CH){ const c1=kdNow(cur)||{a0:0,a1:0,t:0}, c0=prv?kdNow(prv):null, scl=scAgg(a,b); if(c1.t<=0&&!(scl&&scl.live>0)){ el.innerHTML='<div class="empty">이 기간에 매장 매출이 없습니다</div>'; tr.innerHTML=''; nt.textContent=''; tn.textContent=''; return; } el.innerHTML=subcHtml(c1,c0);
     nt.textContent='일반 = 매장 사원 DPS 실적 (사원별목표/실적 · 판매 속보와 같은 금액) · 구독 = 구독계약조회(올인원) 신청일 기준'
       +((!LSUB&&c1.a1>0)?' · 일반 '+wonS(c1.t)+' 중 구독 전표가 붙은 판매번호 '+wonS(c1.a1)+' (임시 전표 · 함께 산 일시불 품목)':'');
     const sc=scAgg(a,b), ov=(!LSUB&&c1.a1>0)?c1.a1:0;
-    kdTrendPaint(STORE_CH,{g:c1.t,s:sc?sc.live:0,o:ov,gl:'일반 (DPS 실적)',sl:'구독 (계약 · 해지 제외)',ol:'구독 전표가 붙은 실적',tl:'일반 (DPS 실적)',tsl:'구독 (계약 · 해지 제외)'});
+    kdTrendPaint(STORE_CH,{g:Math.max(0,c1.t),s:sc?sc.live:0,o:ov,gl:'일반 (DPS 실적)',sl:'구독 (계약 · 해지 제외)',ol:'구독 전표가 붙은 실적',tl:'일반 (DPS 실적)',tsl:'구독 (계약 · 해지 제외)'});
     return; }
   if(!kdChHas(ci)){ el.innerHTML='<div class="empty">'+(ci===STORE_CH?'구독을 가를 자료가 없습니다':esc(nm)+' 은(는) 이 기준에 구독 구분 자료가 없습니다 · [DPS] 기준에서 보입니다')+'</div>'; tr.innerHTML=''; nt.textContent=''; tn.textContent=''; return; }
   const c1=kdNow(cur,ci), c0=prv?kdNow(prv,ci):null, t=c1?c1.t:0;
