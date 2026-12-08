@@ -148,7 +148,9 @@ async function save(i){ const r=D.rows[i], el=$('c'+i); if(!r||!el) return; cons
   DONE[r.k]=code; toast(`${r.m} → ${code} 저장`); render(); }
 
 async function setMany(rows,dry){ const out={rows:[],ok_n:0,err_n:0,added:0,removed:0};
-  for(let s=0;s<rows.length;s+=1000){ const j=await rpc('fn_store_code_match_set',{p_code:null,p_rows:rows.slice(s,s+1000),p_dry:dry});
+  // 상담센터 로그인 DB 응답 한도 3초 → 50줄씩(약 0.9초) 나눠 보냄
+  for(let s=0;s<rows.length;s+=50){ if(rows.length>50) toast(`${dry?'확인':'저장'} 중 ${n(Math.min(s+50,rows.length))} / ${n(rows.length)}`);
+    const j=await rpc('fn_store_code_match_set',{p_code:null,p_rows:rows.slice(s,s+50),p_dry:dry});
     (j.rows||[]).forEach(x=>out.rows.push(x)); out.ok_n+=j.ok_n||0; out.err_n+=j.err_n||0; out.added+=j.added||0; out.removed+=j.removed||0; }
   return out; }
 async function bulk(){ const rows=base().filter(r=>viewOf(r)==='chk'&&!DONE[r.k]).map(r=>({model:r.m,code:(($('c'+r._i)||{}).value||pick(r)).trim().toUpperCase()})).filter(x=>x.code);
