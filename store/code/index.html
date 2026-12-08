@@ -94,11 +94,11 @@ function ask(title,html,ok){ return new Promise(res=>{ const d=$('dlg'); $('dlgT
 
 const ST={view:'chk',page:0,q:'',sp:false,d90:false,qt:null};
 let D=null, G={}, DONE={};
-const VIEWS={chk:['확인만','추천 · 추측 코드가 채워진 줄'],alt:['후보 여럿','추측 코드가 있지만 비슷한 품목이 여럿'],man:['직접 입력','이카운트 후보를 못 찾은 줄 · 대부분 이카운트에 품목 없음'],ok:['맞음','이미 맞춰진 줄'],all:['전체','모든 줄']};
+const VIEWS={chk:['확인만','추천 · 추측 코드가 채워진 줄'],alt:['후보 여럿','추측 코드가 있지만 비슷한 품목이 여럿'],man:['직접 입력','주문이 있는데 이카운트 후보를 못 찾은 줄 · 대부분 이카운트에 품목 없음'],idle:['주문 없음','샵링커 등록만 있고 주문 없는 모델 · 주문서 · 재고에 영향 없음'],ok:['맞음','이미 맞춰진 줄'],all:['전체','모든 줄']};
 const SRC={alias:'별칭',alias_tnd:'별칭 · TND',item:'품목',item_tnd:'품목 · TND',name:'상품명'};
 function guessOf(r){ return (!r.want&&r.st!=='ok')?G[r.k]:null; }
 function pick(r){ if(r.st==='ok') return ''; if(r.want) return r.want; const g=G[r.k]; return g?g.c:''; }
-function viewOf(r){ if(r.st==='ok'||DONE[r.k]) return 'ok'; if(r.want) return 'chk'; const g=G[r.k]; if(g) return (r.st==='many'||g.alt===1)?'chk':'alt'; return 'man'; }
+function viewOf(r){ if(r.st==='ok'||DONE[r.k]) return 'ok'; if(r.want) return 'chk'; const g=G[r.k]; if(g) return (r.st==='many'||g.alt===1)?'chk':'alt'; return (r.no||0)>0?'man':'idle'; }
 
 async function load(){ const app=$('app');
   try{ const j=await rpc('fn_store_code_match',{p_code:null}); D=j.d||{rows:[]}; G=j.g||{}; DONE={}; $('me').textContent=`${j.me} 님`; D.rows.forEach((r,i)=>r._i=i); render(); }
@@ -110,12 +110,12 @@ function base(){ const q=ST.q.toUpperCase().replace(/\s+/g,'');
     const g=G[r.k]; const hay=[r.m,r.k,r.nm,...(r.pcs||[]),...(r.c||[]).map(x=>x.c+' '+(x.n||'')),g?g.c+' '+(g.n||''):''].join(' ').toUpperCase().replace(/\s+/g,'');
     return hay.includes(q); }); }
 
-function render(){ if(!D) return; const B=base(), cnt={chk:[0,0],alt:[0,0],man:[0,0],ok:[0,0],all:[0,0]};
+function render(){ if(!D) return; const B=base(), cnt={chk:[0,0],alt:[0,0],man:[0,0],idle:[0,0],ok:[0,0],all:[0,0]};
   B.forEach(r=>{ const v=viewOf(r); cnt[v][0]++; cnt[v][1]+=r.no||0; cnt.all[0]++; cnt.all[1]+=r.no||0; });
   const rows=ST.view==='all'?B:B.filter(r=>viewOf(r)===ST.view);
   const per=40, last=Math.max(0,Math.ceil(rows.length/per)-1); ST.page=Math.min(ST.page,last); const P=rows.slice(ST.page*per,ST.page*per+per);
   const bulkN=ST.view==='chk'?rows.filter(r=>!DONE[r.k]).length:0;
-  $('app').innerHTML=`<div class="sum">${['chk','alt','man','ok','all'].map(k=>`<button type="button" aria-pressed="${ST.view===k}" onclick="setView('${k}')" title="${esc(VIEWS[k][1])}"><small>${VIEWS[k][0]}</small><b>${n(cnt[k][0])}<i>개</i></b><div class="sub">주문 ${n(cnt[k][1])}줄</div></button>`).join('')}</div>`
+  $('app').innerHTML=`<div class="sum">${['chk','alt','man','idle','ok','all'].map(k=>`<button type="button" aria-pressed="${ST.view===k}" onclick="setView('${k}')" title="${esc(VIEWS[k][1])}"><small>${VIEWS[k][0]}</small><b>${n(cnt[k][0])}<i>개</i></b><div class="sub">주문 ${n(cnt[k][1])}줄</div></button>`).join('')}</div>`
     + `<div class="bar"><input class="in" id="q" placeholder="모델번호 · 상품명 · 품목코드" value="${esc(ST.q)}" style="flex:1;min-width:200px" oninput="clearTimeout(ST.qt);ST.qt=setTimeout(()=>{ST.q=this.value;ST.page=0;render();$('q').focus();const v=$('q');v.setSelectionRange(v.value.length,v.value.length);},250)">`
     + `<label class="chk"><input type="checkbox" ${ST.sp?'checked':''} onchange="ST.sp=this.checked;ST.page=0;render()"> 소모품만</label><label class="chk"><input type="checkbox" ${ST.d90?'checked':''} onchange="ST.d90=this.checked;ST.page=0;render()"> 최근 90일 주문만</label>`
     + (ST.view==='chk'?`<button class="btn pri" ${bulkN?'':'disabled'} onclick="bulk()">이 목록 ${n(bulkN)}개 모두 확인</button>`:'')+`</div>`
