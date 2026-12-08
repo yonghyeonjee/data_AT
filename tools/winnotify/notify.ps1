@@ -88,6 +88,10 @@ while ($true) {
       Show-Toast $title $msg "$SITE/store"
       if (-not (Test-OwnName)) { Show-Toast $title $msg "$SITE/store" }
     }
+    if ($r.test) {
+      $who = if ($r.scope -eq 'all') { '매장 전체 문의' } else { "$($r.staff) 프로님 문의" }
+      Show-Toast '데이터센터 알림 시험' "알림이 잘 옵니다 · $who 가 들어오면 이렇게 뜹니다." "$SITE/store"
+    }
     foreach ($it in @($r.items)) {
       if ($null -eq $it) { continue }
       $name = if ($it.name) { "$($it.name) 고객" } else { '이름 없는 고객' }

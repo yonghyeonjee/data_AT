@@ -586,7 +586,10 @@ const SB_URL='https://wdahskrcpjooqhwwxjiu.supabase.co', SB_KEY='sb_publishable_
 let CAT=BUILTIN_CAT||null, CAT_IMG='';   /* {MODEL:[goods_no,name,image,price,kind,...]} */
 async function rpc(fn,args){ let ses='',code='',dev=''; try{ ses=localStorage.getItem('dc_session')||''; code=localStorage.getItem('staff_code')||''; dev=localStorage.getItem('dc_device')||''; }catch(e){}
   const h={apikey:SB_KEY,Authorization:'Bearer '+SB_KEY,'Content-Type':'application/json'}; if(ses) h['x-dc-session']=ses; if(dev) h['x-dc-device']=dev;
-  const body=Object.assign({},args||{}); if('p_code' in body && !body.p_code) body.p_code=code||null;
+  const body=Object.assign({},args||{});
+  /* 상담센터는 아이디·비밀번호 로그인(세션)이라 staff_code 에는 이름이 남는다. 세션이 끝난 뒤 그 이름을 코드로 보내면 서버가 '코드 틀림'으로 세어
+     창을 누를 때마다 쌓여 5번이면 이 기기(상담센터 로그인까지)가 15분 잠겼다 (v468 · 2026-12-08) → 세션이 없으면 숫자 코드만 보내고, 아니면 서버에 묻지 않는다 */
+  if('p_code' in body && !body.p_code){ if(ses) body.p_code=null; else if(/^\d{3,8}$/.test(code)) body.p_code=code; else { const e=new Error('상담센터 로그인이 끝났습니다 — 상담센터에서 다시 로그인한 뒤 눌러 주세요'); e.status=401; e.code='nologin'; throw e; } }
   const r=await fetch(SB_URL+'/rest/v1/rpc/'+fn,{method:'POST',headers:h,body:JSON.stringify(body)}); const t=await r.text(); let j=null; try{ j=t?JSON.parse(t):null; }catch(e){}
   if(!r.ok){ const m=(j&&(j.message||j.hint))||t||('HTTP '+r.status); const e=new Error(String(m).replace(/^\[RELOGIN\]\s*/,'')); e.status=r.status; e.code=j&&j.code; throw e; } return j; }
 async function loadCat(){
