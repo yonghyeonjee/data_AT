@@ -18,6 +18,10 @@ h1 small{font-size:12px;font-weight:600;color:var(--mute);margin-left:6px}
 #me{margin-left:auto;font-size:12.5px;color:var(--mute)}
 main{max-width:1440px;margin:0 auto;padding:14px 16px 60px}
 .note{color:var(--mute);font-size:12.5px;line-height:1.55}
+.modes{display:flex;gap:4px;background:#eef1f6;border-radius:10px;padding:3px;margin-left:8px}
+.modes button{border:0;background:transparent;border-radius:8px;padding:6px 12px;font-weight:800;cursor:pointer;color:#4a556e}
+.modes button[aria-pressed=true]{background:#fff;color:var(--ui);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.guide{background:#fff;border:1px solid var(--line);border-left:4px solid var(--ec);border-radius:10px;padding:10px 12px;font-size:12.5px;line-height:1.6;color:#3a4560;margin-bottom:12px}
 .kind{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
 .kind button{border:1px solid var(--line);background:#fff;border-radius:999px;padding:8px 16px;font-weight:800;cursor:pointer;font-size:14.5px}
 .kind button i{font-style:normal;font-weight:600;font-size:12px;color:var(--mute);margin-left:6px}
@@ -95,9 +99,9 @@ dialog td,dialog th{border-bottom:1px solid #edf0f5;padding:4px 6px;text-align:l
 </style>
 </head>
 <body>
-<header><div class="hrow"><h1>코드 확인<small>샵링커 제품 · 모델명 → 이카운트 품목코드 · 모델명</small></h1><span id="me"></span><button class="btn" onclick="load()">새로고침</button></div></header>
+<header><div class="hrow"><h1>코드 확인<small>샵링커 제품 · 모델명 → 이카운트 품목코드 · 모델명</small></h1><div class="modes" id="modes" role="group" aria-label="화면"><button type="button" data-m="match" aria-pressed="true" onclick="setMode('match')">코드 맞추기</button><button type="button" data-m="push" aria-pressed="false" onclick="setMode('push')">이카운트로 보낼 목록</button></div><span id="me"></span><button class="btn" onclick="load()">새로고침</button></div></header>
 <main>
-  <p class="note" style="margin-bottom:10px">왼쪽 샵링커 모델명 · 제품명과 오른쪽 이카운트 모델명이 같은 물건인지 보고 [확인] · 다르면 이카운트 품목코드를 고쳐 넣거나 다른 후보 선택 · 맞춘 코드는 주문서 변환 · 재고 차감에 바로 반영 · <b>추천</b> = 후보가 하나로 정해진 코드 · <b>추측</b> = 품목명 · 모델 앞부분 · 입출고 기록으로 고른 코드</p>
+  <p class="note" id="matchNote" style="margin-bottom:10px">왼쪽 샵링커 모델명 · 제품명과 오른쪽 이카운트 모델명이 같은 물건인지 보고 [확인] · 다르면 이카운트 품목코드를 고쳐 넣거나 다른 후보 선택 · 맞춘 코드는 주문서 변환 · 재고 차감에 바로 반영 · <b>추천</b> = 후보가 하나로 정해진 코드 · <b>추측</b> = 품목명 · 모델 앞부분 · 입출고 기록으로 고른 코드</p>
   <div id="app"><p class="note" style="margin-top:20px">불러오는 중…</p></div>
 </main>
 <div id="toast"></div>
@@ -117,7 +121,7 @@ function ask(title,html,ok){ return new Promise(res=>{ const d=$('dlg'); $('dlgT
   const done=v=>{ d.close(); $('dlgOk').onclick=$('dlgNo').onclick=null; d.onclose=null; res(v); };
   $('dlgOk').onclick=()=>done(true); $('dlgNo').onclick=()=>done(false); d.onclose=()=>res(false); d.showModal(); }); }
 
-const ST={view:'chk',kind:'all',page:0,q:'',d90:false,qt:null};
+const ST={mode:'match',view:'chk',kind:'all',page:0,q:'',d90:false,qt:null};
 let D=null, G={}, IM={}, DONE={};
 const VIEWS={
   chk:['확인만','추천 · 추측 코드가 이미 채워진 줄. 이카운트 코드 · 모델명이 맞으면 [확인]만 누르기'],
@@ -159,7 +163,7 @@ function baseQ(){ const q=ST.q.toUpperCase().replace(/\s+/g,'');
     return hay.includes(q); }); }
 function base(){ return baseQ().filter(r=>ST.kind==='all'||kindOf(r)===ST.kind); }
 
-function render(){ if(!D) return; const Q=baseQ(), kc={all:[0,0],big:[0,0],sup:[0,0],etc:[0,0]};
+function render(){ if(ST.mode==='push') return renderPush(); if(!D) return; const Q=baseQ(), kc={all:[0,0],big:[0,0],sup:[0,0],etc:[0,0]};
   Q.forEach(r=>{ if(viewOf(r)==='ok') return; const k=kindOf(r); kc[k][0]++; kc.all[0]++; kc[k][1]+=r.no||0; kc.all[1]+=r.no||0; });
   const B=base(), cnt={chk:[0,0],alt:[0,0],man:[0,0],idle:[0,0],ok:[0,0],all:[0,0]};
   B.forEach(r=>{ const v=viewOf(r); cnt[v][0]++; cnt[v][1]+=r.no||0; cnt.all[0]++; cnt.all[1]+=r.no||0; });
@@ -204,6 +208,52 @@ function rowHtml(r){ const i=r._i, g=guessOf(r), done=DONE[r.k], isok=r.st==='ok
     + `<td class="ecc">${isok?'':`<button class="btn pri" onclick="save(${i})">확인</button>`}</td></tr>`; }
 function fill(i,c){ const el=$('c'+i); if(el){ el.value=c; $('em'+i).innerHTML=ecHtml(c); el.focus(); } }
 
+/* 이카운트로 보낼 목록 — 이카운트 OAPI 는 기존 품목 수정 불가 → 웹자료올리기 › 품목 등록자료 변경하기 표에 붙여 넣을 내용 (읽기 전용) */
+const PU={d:null,st:'fill',page:0,q:'',qt:null,busy:false};
+const PU_ST={fill:['규격 비어 있음','ok','이카운트 규격 칸이 비어 있어 샵링커 모델명을 채울 품목. [규격 칸 복사]에 들어감'],
+  diff:['규격에 다른 내용','y','이카운트 규격에 설명 등 다른 글이 있어 규격 칸 복사에서 빠짐. 검색창내용 칸에는 들어감'],
+  same:['이미 같음','n','이카운트 규격 = 샵링커 모델명. 할 일 없음'],
+  multi:['모델 여럿','bad','한 품목코드에 샵링커 모델이 여럿. 어느 칸에도 보내지 않음']};
+function setMode(m){ ST.mode=m; ST.page=0; $('matchNote').style.display=m==='push'?'none':''; document.querySelectorAll('#modes button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.m===m)));
+  if(m==='push'&&!PU.d) return pushLoad(); render(); }
+async function pushLoad(){ if(PU.busy) return; PU.busy=true; $('app').innerHTML='<p class="note" style="margin-top:20px">이카운트로 보낼 목록 불러오는 중…</p>';
+  try{ PU.d=await rpc('fn_store_code_push_ec',{p_code:null}); }catch(e){ PU.d=null; $('app').innerHTML=`<div class="login"><p><b>불러오지 못함</b></p><p class="note">${esc(e.message||'')}</p></div>`; PU.busy=false; return; }
+  PU.busy=false; render(); }
+function pkind(r){ if(r._kd) return r._kd; return r._kd=fcat(r.n,r.m||((r.ms||[])[0])); }
+function pushRows(withQ){ const q=withQ?PU.q.toUpperCase().replace(/\s+/g,''):'';
+  return ((PU.d&&PU.d.rows)||[]).filter(r=>(ST.kind==='all'||pkind(r)===ST.kind)&&(!q||[r.c,r.n,r.spec,...(r.ms||[])].join(' ').toUpperCase().replace(/\s+/g,'').includes(q))); }
+function pushLines(kind){ const R=pushRows(false);
+  return kind==='spec'?R.filter(r=>r.st==='fill').map(r=>[r.c,'1',r.m].join('\t')):R.filter(r=>r.st!=='multi'&&r.m).map(r=>[r.c,r.m].join('\t')); }
+function renderPush(){ const d=PU.d; if(!d) return pushLoad();
+  const all=(d.rows||[]), kc={all:0,big:0,sup:0,etc:0}; all.forEach(r=>{ if(r.st==='same') return; kc[pkind(r)]++; kc.all++; });
+  const B=pushRows(true), cnt={all:B.length}; Object.keys(PU_ST).forEach(k=>cnt[k]=B.filter(r=>r.st===k).length);
+  const rows=PU.st==='all'?B:B.filter(r=>r.st===PU.st);
+  const per=50, last=Math.max(0,Math.ceil(rows.length/per)-1); PU.page=Math.min(PU.page,last); const P=rows.slice(PU.page*per,PU.page*per+per);
+  const nSpec=pushLines('spec').length, nWin=pushLines('win').length, kl=ST.kind==='all'?'':` (${KINDS[ST.kind]})`;
+  $('app').innerHTML=`<div class="kind" role="group" aria-label="대물 · 소모품 구분">${Object.keys(KINDS).map(k=>`<button type="button" aria-pressed="${ST.kind===k}" onclick="setKind('${k}')">${KINDS[k]}<i>보낼 품목 ${n(kc[k])}개</i></button>`).join('')}</div>`
+    + `<div class="guide"><b>이카운트에 넣는 법</b> · 이카운트 품목등록 › 웹자료올리기 › <b>품목 등록자료 변경하기</b> › 변경항목선택에서 칸 선택(규격 또는 검색창내용) → 아래 복사 내용을 표에 붙여넣기 → 저장(F8) · 처음에는 첫 줄만 붙여 저장 후 이카운트 품목 화면에서 값 확인 · 코드 맞추기에서 확인한 내용이 이 목록에 바로 반영 · 샵링커는 모델명이 원본이라 보낼 파일 없음</div>`
+    + `<div class="sum">${['fill','diff','same','multi','all'].map(k=>`<button type="button" aria-pressed="${PU.st===k}" onclick="PU.st='${k}';PU.page=0;render()"><small>${k==='all'?'전체':PU_ST[k][0]}</small><b>${n(cnt[k])}<i>개</i></b><span class="desc">${esc(k==='all'?'위 칸 모두':PU_ST[k][2])}</span></button>`).join('')}</div>`
+    + `<div class="bar"><input class="in" id="pq" placeholder="품목코드 · 품목명 · 모델명 검색" value="${esc(PU.q)}" style="flex:1;min-width:200px" oninput="clearTimeout(PU.qt);PU.qt=setTimeout(()=>{PU.q=this.value;PU.page=0;render();const v=$('pq');v.focus();v.setSelectionRange(v.value.length,v.value.length);},250)">`
+    + `<button class="btn pri" ${nSpec?'':'disabled'} onclick="pushCopy('spec')">규격 칸 복사 ${n(nSpec)}줄${kl}</button><button class="btn" ${nWin?'':'disabled'} onclick="pushCopy('win')">검색창내용 칸 복사 ${n(nWin)}줄${kl}</button><button class="btn" onclick="PU.d=null;pushLoad()">새로고침</button></div>`
+    + `<div class="tw"><table class="g"><thead><tr><th class="ec" style="width:13%"><small>이카운트</small>품목코드</th><th class="ec" style="width:26%"><small>이카운트</small>품목명</th><th class="ec" style="width:17%"><small>이카운트</small>지금 규격</th><th></th><th class="sl" style="width:20%"><small>샵링커 → 이카운트로 보낼 값</small>모델명</th><th class="sl" style="width:8%"><small>샵링커</small>주문</th><th style="width:12%">상태</th></tr></thead>`
+    + `<tbody>${P.length?P.map(r=>{ const st=PU_ST[r.st]||['-',''], kd=pkind(r);
+        const ms=(r.ms||[]).length>1?(r.ms||[]).map(m=>`<div class="em">${esc(m)}</div>`).join(''):`<div class="em">${esc(r.m||'')}</div>`;
+        return `<tr><td class="ecc"><span class="fixed mono" style="font-weight:900">${esc(r.c)}</span><div style="margin-top:4px"><span class="tag ${kd==='big'?'k1':kd==='sup'?'k2':'k3'}">${KINDS[kd]}</span></div></td><td class="ecc nm">${esc(r.n||'')}</td><td class="ecc">${r.spec?`<span class="mono">${esc(r.spec)}</span>`:'<span class="note">비어 있음</span>'}</td><td class="ar">←</td><td class="slc">${ms}</td><td class="slc num"><b>${n(r.no)}</b>줄</td><td><span class="tag ${st[1]==='n'?'':st[1]}">${st[0]}</span></td></tr>`; }).join('')
+      :'<tr><td colspan="7" class="note" style="padding:24px;text-align:center">맞는 줄 없음</td></tr>'}</tbody></table></div>`
+    + (last>0?`<div class="pager">${Array.from({length:last+1},(_,i)=>i).filter(i=>i<2||i>last-2||Math.abs(i-PU.page)<3).map((i,ix,a)=>(ix&&i-a[ix-1]>1?'<span class="note">…</span>':'')+`<button class="btn" aria-current="${i===PU.page}" onclick="PU.page=${i};render();scrollTo(0,0)">${i+1}</button>`).join('')}</div>`:'')
+    + `<p class="note" style="margin-top:10px">기준 ${esc(String(d.at||'').slice(0,16).replace('T',' '))} · 코드 맞추기에서 맞음 · TND 만인 모델을 이카운트 품목코드로 묶은 목록</p>`;
+  hh(); }
+async function pushCopy(kind){ const L=pushLines(kind); if(!L.length){ toast('복사할 줄 없음',true); return; }
+  const kl=ST.kind==='all'?'전체':KINDS[ST.kind];
+  const go=await ask(kind==='spec'?'규격 칸 복사':'검색창내용 칸 복사',
+    `<div>범위: <b>${kl}</b> · ${n(L.length)}줄</div><div>변경항목선택: <b>${kind==='spec'?'규격':'검색창내용'}</b> · 표 칸 순서: <b class="mono">${kind==='spec'?'품목코드 · 규격구분 · 규격':'품목코드 · 검색창내용'}</b></div>`
+    + (kind==='spec'?'<div class="note" style="margin-top:6px">규격이 비어 있는 품목만 · 규격구분 1 = 규격명 · 이미 다른 내용이 있는 규격은 빠짐</div>':'<div class="note" style="margin-top:6px">모델이 하나로 정해진 품목 전부 · 이카운트 검색창내용에 있던 값은 덮어씀</div>')
+    + `<div class="note" style="margin-top:6px">처음에는 첫 줄만 붙여 저장 → 이카운트 품목 화면에서 값 확인 → 나머지</div><pre class="mono" style="margin-top:8px;max-height:30vh;overflow:auto;background:#f6f7f9;padding:8px;border-radius:6px;font-size:12px">${esc(L.slice(0,8).join('\n'))}${L.length>8?'\n…':''}</pre>`,
+    `${n(L.length)}줄 복사`);
+  if(!go) return; const tsv=L.join('\n');
+  try{ await navigator.clipboard.writeText(tsv); }catch(e){ const ta=document.createElement('textarea'); ta.value=tsv; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); }
+  toast(`${n(L.length)}줄 복사 완료`); }
+
 function rmHtml(rm){ return (rm||[]).length?`<div style="margin-top:6px">빠지는 기존 연결 ${rm.length}개: `+rm.map(x=>`<span class="tag bad">${esc(x.code)} · ${esc(x.alias)}</span>`).join(' ')+'</div>':''; }
 async function save(i){ const r=D.rows[i], el=$('c'+i); if(!r||!el) return; const code=(el.value||'').trim().toUpperCase();
   if(!code){ toast('품목코드 입력 필요',true); el.focus(); return; }
@@ -212,7 +262,7 @@ async function save(i){ const r=D.rows[i], el=$('c'+i); if(!r||!el) return; cons
   if(!x.add&&!(x.rm||[]).length){ DONE[r.k]=code; toast(`이미 ${code} 로 맞춰져 있음`); render(); return; }
   if((x.rm||[]).length){ const go=await ask('코드 확인',`<div><b class="mono">${esc(r.m)}</b> → <b class="mono">${esc(x.code)}</b> ${esc(x.name||'')}</div>${rmHtml(x.rm)}<div class="note" style="margin-top:8px">빠지는 연결은 다른 코드를 가리키던 것 · 주문 변환은 앞으로 ${esc(x.code)} 선택</div>`,'저장'); if(!go) return; }
   try{ await rpc('fn_store_code_match_set',{p_code:null,p_rows:[{model:r.m,code}],p_dry:false}); }catch(e){ toast(e.message||'저장 실패',true); return; }
-  DONE[r.k]=code; toast(`${r.m} → ${code} 저장`); render(); }
+  DONE[r.k]=code; PU.d=null; toast(`${r.m} → ${code} 저장`); render(); }
 
 async function setMany(rows,dry){ const out={rows:[],ok_n:0,err_n:0,added:0,removed:0};
   // 상담센터 로그인 DB 응답 한도 3초 → 50줄씩(약 0.9초) 나눠 보냄
@@ -231,7 +281,7 @@ async function bulk(){ const rows=base().filter(r=>viewOf(r)==='chk'&&!DONE[r.k]
   if(!go||!ch.length) return;
   try{ const res=await setMany(ch.map(x=>({model:x.model,code:x.code})),false); toast(`저장 ${n(res.ok_n)}줄 · 연결 추가 ${n(res.added)} · 뺌 ${n(res.removed)}`); }
   catch(e){ toast(e.message||'저장 실패',true); return; }
-  await load(); }
+  PU.d=null; await load(); }
 load();
 </script>
 </body>
