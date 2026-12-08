@@ -16,6 +16,34 @@ function needXLSX(){ if(window.XLSX) return Promise.resolve();
   if(!XLSX_P){ XLSX_P=new Promise((res,rej)=>{ const s=document.createElement('script'); s.src='https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';
     s.onload=res; s.onerror=()=>{ XLSX_P=null; rej(new Error('엑셀 모듈을 불러오지 못했습니다 — 네트워크를 확인하고 다시 눌러 주세요')); }; document.head.appendChild(s); }); }
   return XLSX_P; }
+/* 엑셀 비밀번호 (mvp_345) — 고객 정보가 든 파일은 받을 때마다 비밀번호를 정해 잠근다.
+   엑셀 표준 암호화(AES-256) · 무료 xlsx-populate(MIT). 비밀번호는 어디에도 저장하지 않는다 */
+let XP_P=null;
+function needXP(){ if(window.XlsxPopulate) return Promise.resolve();
+  if(!XP_P){ XP_P=new Promise((res,rej)=>{ const s=document.createElement('script'); s.src='https://cdn.jsdelivr.net/npm/xlsx-populate@1.21.0/browser/xlsx-populate.min.js';
+    s.onload=res; s.onerror=()=>{ XP_P=null; rej(new Error('엑셀 잠금 모듈을 불러오지 못했습니다 — 네트워크를 확인하고 다시 눌러 주세요')); }; document.head.appendChild(s); }); }
+  return XP_P; }
+function askFilePw(what){ return new Promise(res=>{
+  const ov=document.createElement('div'); ov.className='overlay'; ov.setAttribute('role','dialog'); ov.setAttribute('aria-modal','true'); ov.setAttribute('aria-labelledby','xpwT');
+  ov.innerHTML='<div class="modal" style="max-width:420px"><h3 id="xpwT">엑셀 파일 비밀번호</h3>'
+    +'<p class="note" style="margin-bottom:12px">'+String(what).replace(/[<>&]/g,'')+' 파일을 <b>비밀번호로 잠가</b> 내려받습니다. 파일을 열 때 이 비밀번호를 넣어야 합니다. 잊으면 파일을 다시 받으면 됩니다 (4자 이상 · 어디에도 저장하지 않음).</p>'
+    +'<label class="lb" for="xpw1">비밀번호</label><input class="in" id="xpw1" type="password" autocomplete="new-password" style="width:100%;margin:4px 0 10px">'
+    +'<label class="lb" for="xpw2">한 번 더</label><input class="in" id="xpw2" type="password" autocomplete="new-password" style="width:100%;margin-top:4px">'
+    +'<div id="xpwMsg" role="alert" style="color:var(--bad);min-height:18px;margin-top:6px;font-size:calc(12.5px * var(--font-scale))"></div>'
+    +'<div class="foot"><button class="btn ghost" type="button" data-x="0">취소</button><button class="btn" type="button" data-x="1">잠가서 내려받기</button></div></div>';
+  document.body.appendChild(ov);
+  const p1=ov.querySelector('#xpw1'), p2=ov.querySelector('#xpw2'), msg=ov.querySelector('#xpwMsg');
+  const done=v=>{ ov.remove(); res(v); };
+  const ok=()=>{ if(p1.value.length<4){ msg.textContent='4자 이상 입력하세요'; p1.focus(); return; }
+    if(p1.value!==p2.value){ msg.textContent='두 번 입력한 비밀번호가 다릅니다'; p2.value=''; p2.focus(); return; } done(p1.value); };
+  ov.querySelector('[data-x="0"]').onclick=()=>done(null); ov.querySelector('[data-x="1"]').onclick=ok;
+  ov.addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); ok(); } if(e.key==='Escape') done(null); });
+  setTimeout(()=>p1.focus(),30); }); }
+async function saveLockedXlsx(wb, fname, pw){ await needXP();
+  const buf=XLSX.write(wb,{bookType:'xlsx',type:'array',bookSST:true});
+  const w=await XlsxPopulate.fromDataAsync(buf); const out=await w.outputAsync({password:pw});
+  const url=URL.createObjectURL(out instanceof Blob?out:new Blob([out],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
+  const a=document.createElement('a'); a.href=url; a.download=fname; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(url),5000); }
 </script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <style>
@@ -2703,6 +2731,15 @@ button[role=radio][aria-checked=true]::before,button[role=radio].on::before{bord
       </div>
 
       <div class="view hidden" id="v-settings">
+        <div class="card" id="piiCard">
+          <h3>암호 키 관리 <span>고객 전화·주소·이메일·생일은 <b>AES-256</b> 으로 암호화해 둡니다(mvp_345). 이 키를 잃으면 암호화된 고객 정보를 영영 못 읽으니 <b>사본을 DB 밖(USB·비밀번호 관리자)에 보관</b>하세요. 키를 꺼내는 일은 <b>휴대폰 문자 인증</b> 뒤 10분 동안만 됩니다</span>
+            <span style="margin-left:auto"><button class="btn sm ghost" onclick="loadPii()">새로고침</button></span></h3>
+          <div id="piiState" class="note">불러오는 중…</div>
+          <div id="piiAuth" style="margin-top:12px"></div>
+          <div id="piiActs" style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap"></div>
+          <input type="file" id="piiFileCheck" accept=".json,application/json" hidden onchange="piiFile(this,'check')">
+          <input type="file" id="piiFileRestore" accept=".json,application/json" hidden onchange="piiFile(this,'restore')">
+        </div>
         <div class="card" id="poolCard">
           <h3>문의 자동 배정 <span>구독 폼·홈페이지 문의가 들어오면 <b>아래 순서대로 한 명씩</b> 배정됩니다. <b>휴무인 사람은 건너뛰고</b>(오후 반차는 오후 2시부터), 담당자를 손으로 바꾸면 <b>받은 사람 다음 순번</b>부터 이어집니다. 같은 고객이 연달아 문의하면 앞 문의 담당자에게 가고 순번은 그대로입니다. 품목·접수 종류별 규칙은 지금 꺼져 있습니다</span>
             <span style="margin-left:auto"><button class="btn sm ghost" onclick="loadPool()">새로고침</button></span></h3>
@@ -3672,6 +3709,56 @@ async function openMoveModal(code){
 
 /* ═══════════════ 문의 자동 배정 풀 ═══════════════ */
 let POOL=null;
+/* ═══ 암호 키 관리 (mvp_345) — 키 상태 · 문자 인증(10분) · 사본 받기/확인/되살리기. 키 값은 화면에 그리지 않는다 ═══ */
+let PII=null, PII_T=null;
+async function loadPii(){ const el=$('piiState'); if(!el) return;
+  try{ PII=await rpcRaw('fn_pii_key_status'); }catch(e){ el.textContent=e.message; $('piiAuth').innerHTML=''; $('piiActs').innerHTML=''; return; }
+  renderPii(); }
+function renderPii(){ const s=PII||{}; clearInterval(PII_T);
+  $('piiState').innerHTML=`<b>${s.has_key?'✓ 키 있음':'⚠ 키 없음'}</b> · 키 지문 <code>${esc(s.fp||'-')}</code> · ${esc(s.algo||'')} · 암호화된 칸 ${n(s.fields||0)}개`
+    +(s.errors?` · <b style="color:var(--bad)">암호화 오류 ${n(s.errors)}건</b>`:'')
+    +`<br>최근 사본 받기: ${s.last_export?esc(String(s.last_export.at).slice(0,16).replace('T',' '))+' · '+esc(String(s.last_export.by||'').replace(ID_DOMAIN,'')):'<b>아직 없음</b> — 아래에서 문자 인증 뒤 [키 사본 받기]'}`;
+  const on=(s.otp_left||0)>0;
+  if(!s.phone_last4){
+    $('piiAuth').innerHTML=`<div class="filters"><label class="lb" for="piiPhone">인증 받을 휴대폰</label><input class="in" id="piiPhone" inputmode="tel" autocomplete="tel" placeholder="010-0000-0000" style="min-width:170px" onkeydown="if(event.key==='Enter')piiPhoneSet()"><button class="btn sm" onclick="piiPhoneSet()">등록</button></div><p class="note">계정마다 처음 한 번 등록합니다 — 등록할 때 관리자 비밀번호를 한 번 더 묻습니다. 번호는 암호화해 저장합니다.</p>`;
+  } else if(on){
+    $('piiAuth').innerHTML=`<span class="note">✓ 문자 인증됨 (휴대폰 뒤 ${esc(s.phone_last4)}) · <b id="piiLeft"></b> 남음</span>`;
+    let left=s.otp_left; const tick=()=>{ const el=$('piiLeft'); if(!el){ clearInterval(PII_T); return; } if(left<=0){ clearInterval(PII_T); loadPii(); return; } el.textContent=`${Math.floor(left/60)}분 ${String(left%60).padStart(2,'0')}초`; left--; };
+    tick(); PII_T=setInterval(tick,1000);
+  } else {
+    $('piiAuth').innerHTML=`<div class="filters"><button class="btn sm" onclick="piiOtpSend()">휴대폰(뒤 ${esc(s.phone_last4)})으로 인증번호 받기</button><input class="in" id="piiCode" inputmode="numeric" autocomplete="one-time-code" maxlength="7" placeholder="인증번호 6자리" aria-label="인증번호 6자리" style="width:150px" onkeydown="if(event.key==='Enter')piiOtpVerify()"><button class="btn sm ghost" onclick="piiOtpVerify()">확인</button></div>`;
+  }
+  const b=(lbl,fn,en,cls)=>`<button class="btn sm ${cls||''}" onclick="${fn}" ${en?'':'disabled title="문자 인증 뒤에 쓸 수 있습니다"'}>${lbl}</button>`;
+  $('piiActs').innerHTML=b('키 사본 받기','piiExport()',on&&s.has_key,'')
+    +b('사본 맞는지 확인',"$('piiFileCheck').click()",!!s.has_key,'ghost')
+    +b('사본으로 되살리기',"$('piiFileRestore').click()",on,'ghost')
+    +(s.phone_last4?b('인증 휴대폰 바꾸기','piiPhoneChange()',on,'ghost'):''); }
+function askOnePw(title,desc){ return new Promise(res=>{
+  const ov=document.createElement('div'); ov.className='overlay'; ov.setAttribute('role','dialog'); ov.setAttribute('aria-modal','true'); ov.setAttribute('aria-labelledby','opwT');
+  ov.innerHTML='<div class="modal" style="max-width:400px"><h3 id="opwT">'+esc(title)+'</h3><p class="note" style="margin-bottom:12px">'+esc(desc)+'</p>'
+    +'<label class="lb" for="opw1">비밀번호</label><input class="in" id="opw1" type="password" autocomplete="current-password" style="width:100%;margin-top:4px">'
+    +'<div class="foot"><button class="btn ghost" type="button" data-x="0">취소</button><button class="btn" type="button" data-x="1">확인</button></div></div>';
+  document.body.appendChild(ov); const p1=ov.querySelector('#opw1'); const done=v=>{ ov.remove(); res(v); };
+  ov.querySelector('[data-x="0"]').onclick=()=>done(null); ov.querySelector('[data-x="1"]').onclick=()=>done(p1.value||null);
+  ov.addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); done(p1.value||null); } if(e.key==='Escape') done(null); });
+  setTimeout(()=>p1.focus(),30); }); }
+async function piiPhoneSet(){ const v=($('piiPhone')||{}).value||''; if(!/^01[016789]-?\d{3,4}-?\d{4}$/.test(v.trim())) return toast('휴대폰 번호를 확인하세요 (010-0000-0000)','bad');
+  const pw=await askOnePw('비밀번호 확인','인증 받을 휴대폰을 등록하려면 관리자 비밀번호를 한 번 더 입력하세요.'); if(!pw) return;
+  const {error}=await sb.auth.signInWithPassword({email:ME.email,password:pw}); if(error) return toast('비밀번호가 맞지 않습니다','bad');
+  try{ const r=await rpcRaw('fn_pii_phone_set',{p_phone:v.trim()}); toast(`휴대폰(뒤 ${r.last4})을 등록했습니다 · 이제 인증번호를 받아 보세요`,'ok'); loadPii(); }catch(e){ toast(e.message,'bad'); } }
+async function piiPhoneChange(){ const v=prompt('새로 인증 받을 휴대폰 번호 (010-0000-0000)'); if(!v) return;
+  try{ const r=await rpcRaw('fn_pii_phone_set',{p_phone:v.trim()}); toast(`인증 휴대폰을 바꿨습니다 (뒤 ${r.last4})`,'ok'); loadPii(); }catch(e){ toast(e.message,'bad'); } }
+async function piiOtpSend(){ try{ const r=await rpcRaw('fn_pii_otp_send'); toast(`휴대폰(뒤 ${r.last4})으로 인증번호를 보냈습니다 · 5분 안에 넣어 주세요`,'ok'); setTimeout(()=>{ const c=$('piiCode'); if(c) c.focus(); },60); }catch(e){ toast(e.message,'bad'); } }
+async function piiOtpVerify(){ const c=(($('piiCode')||{}).value||'').replace(/\D/g,''); if(c.length!==6) return toast('인증번호 6자리를 넣으세요','bad');
+  try{ const r=await rpcRaw('fn_pii_otp_verify',{p_code:c}); if(!r.ok) return toast(`인증번호가 다릅니다 · ${r.left}번 남음`,'bad'); toast('인증됐습니다 · 10분 동안 키 관리를 할 수 있습니다','ok'); loadPii(); }catch(e){ toast(e.message,'bad'); } }
+async function piiExport(){ if(!confirm('암호 키 사본 파일을 내려받습니다.\n\n이 파일이 있으면 암호화된 고객 정보를 풀 수 있습니다.\nUSB·비밀번호 관리자처럼 DB 밖 안전한 곳에 두고, 카톡·메일·공유 폴더에는 두지 마세요.')) return;
+  try{ const k=await rpcRaw('fn_pii_key_export'); const url=URL.createObjectURL(new Blob([JSON.stringify(k,null,2)],{type:'application/json'}));
+    const a=document.createElement('a'); a.href=url; a.download=`datacenter-pii-key-${iso(new Date())}.json`; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(url),5000);
+    toast('키 사본을 내려받았습니다 · 받은 파일을 안전한 곳으로 옮기세요','ok'); loadPii(); }catch(e){ toast(e.message,'bad'); } }
+async function piiFile(inp,kind){ const f=inp.files&&inp.files[0]; inp.value=''; if(!f) return; let j; try{ j=JSON.parse(await f.text()); }catch(e){ return toast('키 사본 파일이 아닙니다','bad'); }
+  try{ if(kind==='check'){ const r=await rpcRaw('fn_pii_key_check',{p_file:j}); toast(r.ok?'✓ 지금 키와 같은 사본입니다':'✗ 지금 키와 다른 사본입니다', r.ok?'ok':'bad'); }
+    else { if(!confirm('이 사본으로 키를 되살립니다.\n지금 키가 있으면 같은지만 확인하고 덮어쓰지 않습니다.')) return; const r=await rpcRaw('fn_pii_key_restore',{p_file:j}); toast('✓ 키 확인 · 되살리기 완료 (지문 '+r.fp+')','ok'); loadPii(); } }
+  catch(e){ toast(e.message,'bad'); } }
 async function loadPool(){
   try{ POOL=await rpc('fn_assign_pool',{}); }catch(e){ return toast(e.message,'bad'); }
   const sel=$('poolScope'), cur=sel.value;
@@ -5767,7 +5854,7 @@ const NAV_SUB={sms:[
   items:[{k:'items',label:'품목',ids:['nsc-items-2']},{k:'set',label:'세트 구성',ids:['setCard']},{k:'sub',label:'구독 상품 · 요금',ids:['subCard']},{k:'pop',label:'가격표(POP)',ids:['popCard']},{k:'code',label:'코드 맞추기',ids:['codeCard']}],
   oq:[{k:'queue',label:'주문서 · 전송',ids:['nsc-oq-1']},{k:'req',label:'판매 요청',ids:['oqReqCard']}],
   upload:[{k:'src',label:'데이터 소스 · 가져오기',ids:['nsc-upload-0','nsc-upload-1','nsc-upload-3']},{k:'hist',label:'업로드 이력',ids:['nsc-upload-2']}],
-  settings:[{k:'pool',label:'문의 자동 배정',ids:['poolCard']},{k:'staff',label:'담당자 · 입력 코드',ids:['nsc-settings-1']},{k:'acct',label:'계정 · 권한',ids:['nsc-settings-2']}],
+  settings:[{k:'pool',label:'문의 자동 배정',ids:['poolCard']},{k:'staff',label:'담당자 · 입력 코드',ids:['nsc-settings-1']},{k:'acct',label:'계정 · 권한',ids:['nsc-settings-2']},{k:'pii',label:'암호 키 관리',ids:['piiCard']}],
   option:[{k:'perm',label:'담당자 권한',ids:['nsc-option-0']},{k:'lock',label:'코드 오입력 · 잠금',ids:['nsc-option-1']},{k:'fav',label:'자주 가는 곳',ids:['nsc-option-2']},
     {k:'gift',label:'사은품 링크',ids:['nsc-option-3']},{k:'ec',label:'이카운트 연동',ids:['nsc-option-4']},{k:'code',label:'주문서 코드표',ids:['ecCodeCard']}],
   notify:[{k:'chan',label:'보내는 곳',ids:['nsc-notify-0']},{k:'rule',label:'보낼 일',ids:['nsc-notify-1']},{k:'log',label:'최근 발송',ids:['nsc-notify-2']}]};
@@ -5775,7 +5862,7 @@ const NAV_SUB={sms:[
    화면·카드는 그대로 두고 헤더 아래 '설정 탭'(묶음 줄 + 항목 줄)으로 묶는다. 항목을 누르면 그 화면·하위 메뉴로 간다(show·navSubGo 그대로 · 불러오기 함수도 그대로).
    계정에서 숨긴 화면(menu_access)의 항목은 빠진다. 문자 발송·캠페인 탭 줄의 설정 항목도 누르면 이 설정 탭으로 바뀐다. */
 const SET_HUB=[
-  {g:'acct',label:'담당자·계정',items:[{v:'settings',k:'staff',label:'담당자 · 로그인'},{v:'settings',k:'acct',label:'관리자 계정 · 권한'},{v:'option',k:'perm',label:'담당자 권한'},{v:'option',k:'lock',label:'코드 오입력 · 잠금'}]},
+  {g:'acct',label:'담당자·계정',items:[{v:'settings',k:'staff',label:'담당자 · 로그인'},{v:'settings',k:'acct',label:'관리자 계정 · 권한'},{v:'settings',k:'pii',label:'암호 키 관리'},{v:'option',k:'perm',label:'담당자 권한'},{v:'option',k:'lock',label:'코드 오입력 · 잠금'}]},
   {g:'pool',label:'문의 자동 배정',items:[{v:'settings',k:'pool',label:'문의 자동 배정'}]},
   {g:'jandi',label:'잔디 알림',items:[{v:'notify',k:'chan',label:'보내는 곳'},{v:'notify',k:'rule',label:'보낼 일'},{v:'notify',k:'log',label:'최근 알림'}]},
   {g:'link',label:'외부 연동',items:[{v:'option',k:'ec',label:'이카운트 연동'},{v:'option',k:'code',label:'주문서 코드표'},{v:'sms',k:'acct',label:'센드온 계정 · 잔액'},{v:'sms',k:'conf',label:'문자 설정'},{v:'utm',k:'base',label:'단축 링크 주소'}]},
@@ -6278,7 +6365,7 @@ async function cmBulkOpen(){ let rows=null;
 function cmLogPaint(){ const tb=$('tbCmLog'), L=(CM.d&&CM.d.log)||[]; if(!tb) return;
   tb.innerHTML=L.length?L.map(x=>`<tr><td>${esc(x.at)}</td><td>${esc(x.by||'')}</td><td>${x.act==='add'?'<span class="tag ok">추가</span>':'<span class="tag bad">뺌</span>'}</td><td class="mono">${esc(x.code)}</td><td class="mono">${esc(x.alias)}</td><td>${esc(x.note||'')}</td></tr>`).join('')
     :'<tr><td colspan="6" class="note">아직 바꾼 기록 없음</td></tr>'; }
-const LOADERS={pnlset:()=>loadPnlSet(true),pprice:()=>loadProdPrice(0),home:loadHome,exec:loadExec,stock:loadStock,moves:()=>loadMoves(0),items:()=>{loadItems(0);loadSubPlans();loadSubPolicy();loadPopAdmin();cmLoad();},oq:()=>loadOq(0),wiz:loadWiz,dash:loadDash,flow:loadFlow,orders:()=>loadOrders(0),online:loadOnline,daily:loadDaily,inbox:()=>{loadInquiry(0);loadInbox();},consults:()=>loadConsults(0),customers:()=>{ if(!IF.d) loadIflow(); return loadCustomers(0); },crm:()=>{setBasis(TG_BASIS);loadCrmFunnel();utmCampsEnsure().then(utmFillList); if(PENDING_TG){ tgApplyPending(); } else if(PENDING_PROD){ const o=PENDING_PROD; PENDING_PROD=null; setBasisQuiet('product'); prodSet(o.toks); $('crmFrom').value=''; $('crmTo').value=o.to||''; if(o.reason && !$('crmReason').value.trim()) $('crmReason').value=o.reason; loadTargets(0); } },upload:loadUploads,log:()=>loadLog(0),settings:()=>{loadSettings();loadPool();},option:loadOption,notify:loadNotify,utm:loadUtm,cdash:loadCdash,followup:loadFollowup,sms:loadSms,lucky:()=>loadLucky()};
+const LOADERS={pnlset:()=>loadPnlSet(true),pprice:()=>loadProdPrice(0),home:loadHome,exec:loadExec,stock:loadStock,moves:()=>loadMoves(0),items:()=>{loadItems(0);loadSubPlans();loadSubPolicy();loadPopAdmin();cmLoad();},oq:()=>loadOq(0),wiz:loadWiz,dash:loadDash,flow:loadFlow,orders:()=>loadOrders(0),online:loadOnline,daily:loadDaily,inbox:()=>{loadInquiry(0);loadInbox();},consults:()=>loadConsults(0),customers:()=>{ if(!IF.d) loadIflow(); return loadCustomers(0); },crm:()=>{setBasis(TG_BASIS);loadCrmFunnel();utmCampsEnsure().then(utmFillList); if(PENDING_TG){ tgApplyPending(); } else if(PENDING_PROD){ const o=PENDING_PROD; PENDING_PROD=null; setBasisQuiet('product'); prodSet(o.toks); $('crmFrom').value=''; $('crmTo').value=o.to||''; if(o.reason && !$('crmReason').value.trim()) $('crmReason').value=o.reason; loadTargets(0); } },upload:loadUploads,log:()=>loadLog(0),settings:()=>{loadSettings();loadPool();loadPii();},option:loadOption,notify:loadNotify,utm:loadUtm,cdash:loadCdash,followup:loadFollowup,sms:loadSms,lucky:()=>loadLucky()};
 /* ═══ 행운 이벤트 (mvp_290) — 현황 · 참여 고객 · 1회 확인 추첨 · 회차 설정 ═══ */
 let LKA=null, LKA_EV=null, LKA_MODE='draw';
 const lkaNo=n=>'No.'+String(n).padStart(4,'0');
@@ -7261,8 +7348,9 @@ async function exportOrders(){
   try{ await needXLSX(); }catch(e){ return toast(e.message,'bad'); }
   const unmask=$('oUnmask').classList.contains('on');
   if(!confirm(`${P.from} ~ ${P.to} 원장을 엑셀로 내보냅니다.${unmask?'\n실번호 포함 — 감사로그에 기록됩니다.':''}`)) return;
+  const pw=await askFilePw('통합원장'); if(!pw) return;
   try{ const rows=await rpc('fn_order_export',{p_from:P.from,p_to:P.to,p_unmask:unmask});
-    const ws=XLSX.utils.json_to_sheet(rows); const wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,ws,'원장'); XLSX.writeFile(wb,`통합원장_${P.from}_${P.to}.xlsx`); toast(`${n(rows.length)}행 내보냄`,'ok');
+    const ws=XLSX.utils.json_to_sheet(rows); const wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,ws,'원장'); await saveLockedXlsx(wb,`통합원장_${P.from}_${P.to}.xlsx`,pw); toast(`${n(rows.length)}행 · 비밀번호로 잠가 내보냄`,'ok');
   }catch(e){ toast(e.message,'bad'); }
 }
 
@@ -7468,17 +7556,17 @@ function renderConsultChips(total){
     : `<span style="color:var(--faint)">기간 ${P.from} ~ ${P.to} 전체 ${n(total)}건 — 위에서 결과·상담사·유입경로로 좁힐 수 있습니다</span>`;
 }
 function resetConsults(){ ['cRes','cHd','cRoute','cQ'].forEach(id=>$(id).value=''); loadConsults(0); }
-function exportConsults(){
+async function exportConsults(){   /* mvp_345 — CSV 는 잠글 수 없어 비밀번호 걸린 엑셀로 */
   if(!CONSULT_ROWS.length) return toast('내보낼 행이 없습니다','bad');
+  try{ await needXLSX(); }catch(e){ return toast(e.message,'bad'); }
+  const pw=await askFilePw('상담 목록'); if(!pw) return;
   const cols=['상담일','번호','고객','연락처','관심','모델','유입경로','상담사','예상금액','예정일','결과','내용'];
-  const line=a=>a.map(v=>{ const s=String(v??''); return /[",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s; }).join(',');
-  const csv=[line(cols)].concat(CONSULT_ROWS.map(c=>line([dfmt(c.consult_at),c.source_ref,c.customer_name,c.phone,
+  const rows=CONSULT_ROWS.map(c=>[dfmt(c.consult_at),c.source_ref,c.customer_name,c.phone,
     c.interest_category,c.interest_model_code,c.inflow_route,c.handler,c.expected_amount,
-    dfmt(c.expected_purchase_date),c.result,(c.content||'').replace(/\n/g,' ')]))).join('\n');
-  const url=URL.createObjectURL(new Blob(['\uFEFF'+csv],{type:'text/csv;charset=utf-8'}));
-  const a=document.createElement('a'); a.href=url; a.download=`상담_${P.from}_${P.to}.csv`; a.click();
-  URL.revokeObjectURL(url);
-  toast(`이 페이지 ${CONSULT_ROWS.length}건을 내려받았습니다`,'ok');
+    dfmt(c.expected_purchase_date),c.result,(c.content||'').replace(/\n/g,' ')]);
+  const ws=XLSX.utils.aoa_to_sheet([cols,...rows]); const wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,ws,'상담');
+  try{ await saveLockedXlsx(wb,`상담_${P.from}_${P.to}.xlsx`,pw); toast(`이 페이지 ${CONSULT_ROWS.length}건을 비밀번호로 잠가 내려받았습니다`,'ok'); }
+  catch(e){ toast(e.message,'bad'); }
 }
 async function setResult(id,v){ try{ await rpc('fn_consult_save',{p_id:id,p_data:{result:v}}); toast('결과 변경됨','ok'); }catch(e){ toast(e.message,'bad'); } }
 
@@ -8345,6 +8433,7 @@ async function exportUnpaid(kind){
   if(kind!=='csv'){ try{ await needXLSX(); }catch(e){ return toast(e.message,'bad'); } }
   const p=upParams();
   if(p.p_reason.length<3) return toast('캠페인명을 먼저 적어주세요','bad');
+  let pw=null; if(kind==='xlsx'){ pw=await askFilePw('미입금 주문'); if(!pw) return; }
   let d; try{ d=await rpc('fn_unpaid_list',{...p,p_limit:100000,p_offset:0,p_export:true}); }catch(e){ return toast(e.message,'bad'); }
   const cols=['주문일시','경과일','주문자','연락처','몰','주문상품','수량','주문금액','결제방법','주문상태','주문번호','최근발송'];
   const rows=d.rows.map(r=>[r.at,r.days,r.name,r.phone,r.mall,r.product,r.qty,r.amount,r.pay,r.status,r.order_no,r.last_sent]);
@@ -8353,13 +8442,13 @@ async function exportUnpaid(kind){
     const ws=XLSX.utils.aoa_to_sheet([cols,...rows]); ws['!cols']=cols.map((c,i)=>({wch:[17,7,10,14,8,34,6,12,10,10,20,11][i]}));
     const wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,ws,'미입금주문');
     XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([['캠페인',p.p_reason],['추출시각',new Date().toLocaleString('ko-KR')],['대상수',d.total],['조건',JSON.stringify(p)]]),'추출정보');
-    XLSX.writeFile(wb,fname+'.xlsx');
+    await saveLockedXlsx(wb,fname+'.xlsx',pw);
   } else {
     const line=a=>a.map(v=>{const s=String(v??'');return /[",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s;}).join(',');
     const csv=[line(cols),...rows.map(line)].join('\n');
     try{ await navigator.clipboard.writeText(csv); }catch(e){ $('unpaidCsv').value=csv; $('unpaidCsv').classList.remove('hidden'); $('unpaidCsv').select(); }
   }
-  toast(`${n(d.total)}명 ${kind==='xlsx'?'엑셀로 내려받았습니다':'CSV 로 복사했습니다'} · 감사로그 기록됨`,'ok');
+  toast(`${n(d.total)}명 ${kind==='xlsx'?'비밀번호로 잠가 엑셀로 내려받았습니다':'CSV 로 복사했습니다'} · 감사로그 기록됨`,'ok');
 }
 
 /* ═══ 렌탈 고객 — 임대 계약 명부 (mvp_260) : 계약 줄 그대로 보기 · 같은 조건으로 문자 보내기(휴대폰 하나 = 한 사람) ═══ */
@@ -8405,14 +8494,15 @@ async function loadRental(page){
 async function exportRental(){
   try{ await needXLSX(); }catch(e){ return toast(e.message,'bad'); }
   const p=rtParams(); if(!rtReasonOk(p)) return;
+  const pw=await askFilePw('렌탈 고객'); if(!pw) return;
   let d; try{ d=await rpc('fn_rental_targets',{...p,p_send:false,p_limit:100000,p_offset:0,p_export:true},{fresh:true}); }catch(e){ return toast(e.message,'bad'); }
   const cols=['상태','업체코드','업체','임대기기','월임대료','계약시작','계약종료','남은날','지역','연락처','휴대폰','수신거부','광고가능','최근청구','최근발송','비고'];
   const rows=d.rows.map(r=>[(RT_ST[r.st]||[r.st])[0],r.code,r.company,r.device,r.fee,r.start,r.end,r.days,r.region,r.phone,r.mob?'Y':'',r.optout?'Y':'',r.ad_ok?'Y':'',r.billed_at,r.last_sent,r.note]);
   const ws=XLSX.utils.aoa_to_sheet([cols,...rows]); ws['!cols']=cols.map((c,i)=>({wch:[9,10,22,24,10,11,11,7,12,14,6,7,7,11,11,30][i]}));
   const wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,ws,'렌탈고객');
   XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([['캠페인',p.p_reason],['추출시각',new Date().toLocaleString('ko-KR')],['줄수',d.total],['조건',JSON.stringify(p)]]),'추출정보');
-  XLSX.writeFile(wb,`렌탈고객_${p.p_reason.replace(/[\\/:*?"<>|]/g,'_')}_${iso(new Date())}.xlsx`);
-  toast(`${n(d.total)}줄 엑셀로 내려받았습니다 · 감사로그 기록됨`,'ok');
+  try{ await saveLockedXlsx(wb,`렌탈고객_${p.p_reason.replace(/[\\/:*?"<>|]/g,'_')}_${iso(new Date())}.xlsx`,pw); }catch(e){ return toast(e.message,'bad'); }
+  toast(`${n(d.total)}줄 비밀번호로 잠가 엑셀로 내려받았습니다 · 감사로그 기록됨`,'ok');
 }
 /* 문자 보내기로 — 같은 조건 · 휴대폰만 · 수신거부 뺌 · 번호 하나 = 한 사람 · 변수 {상호} {임대기기} {월임대료} {계약종료일} */
 async function rtFetchSend(p){ const d=await rpc('fn_rental_targets',{...p,p_send:true,p_limit:100000,p_offset:0},{fresh:true});
@@ -8436,6 +8526,7 @@ async function exportTargets(kind){
   const p=tgParams();
   if(p.p_reason.length<3) return toast('캠페인명을 먼저 적어주세요','bad');
   if(TG_BASIS==='product' && !p.p_product) return toast('어떤 제품인지 먼저 적어주세요 (예: HAF-)','bad');
+  let pw=null; if(kind==='xlsx'){ pw=await askFilePw('발송 대상'); if(!pw) return; }
   let d; try{ d=await rpc('fn_crm_targets_v2',{...p,p_limit:100000,p_offset:0,p_export:true}); }catch(e){ return toast(e.message,'bad'); }
   const cols=['고객','연락처','지역','채널','구매횟수','누적구매액','최근구매일','최근상품','카테고리','관심상품','담당','최근발송','고객키'];
   const rows=d.rows.map(r=>[r.name,r.phone,r.region,(r.chans||[]).join('/'),r.cnt,r.net,r.last_at,r.last_product,r.category,r.next_product,r.handler,r.last_sent,r.key]);
@@ -8444,13 +8535,13 @@ async function exportTargets(kind){
     const ws=XLSX.utils.aoa_to_sheet([cols,...rows]); ws['!cols']=cols.map((c,i)=>({wch:[10,14,8,18,8,12,11,34,12,20,8,11,18][i]}));
     const wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,ws,'발송대상');
     XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([['캠페인',p.p_reason],['추출시각',new Date().toLocaleString('ko-KR')],['대상수',d.total],['조건',JSON.stringify(p)]]),'추출정보');
-    XLSX.writeFile(wb,fname+'.xlsx');
+    await saveLockedXlsx(wb,fname+'.xlsx',pw);
   } else {
     const line=a=>a.map(v=>{const s=String(v??'');return /[",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s;}).join(',');
     const csv=[line(cols),...rows.map(line)].join('\n');
     try{ await navigator.clipboard.writeText(csv); }catch(e){ $('targetsCsv').value=csv; $('targetsCsv').classList.remove('hidden'); $('targetsCsv').select(); }
   }
-  toast(`${n(d.total)}명 ${kind==='xlsx'?'엑셀로 내려받았습니다':'CSV 로 복사했습니다'} · 감사로그 기록됨`,'ok');
+  toast(`${n(d.total)}명 ${kind==='xlsx'?'비밀번호로 잠가 엑셀로 내려받았습니다':'CSV 로 복사했습니다'} · 감사로그 기록됨`,'ok');
 }
 
 /* ═══ 메시지 발송 관리 — 센드온 문자 (mvp_201)
