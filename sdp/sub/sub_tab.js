@@ -621,6 +621,10 @@ function main() {
     if (r.mpoints) parts.push('멤버십 ' + fmt(r.mpoints) + 'P');
     return '<div class="subtab-ptmode-total"><span>받는 포인트 총액</span><b>' + fmt(r.pointsAll) + 'P</b><small>' + esc(parts.join(' + ')) + ' · 유지기간 ' + r.ptValid + '개월</small></div>';
   }
+  // 맨 위 요약 상자에도 받는 포인트 총액 (2026-12-08 · 아래 결제 예상 내역까지 내려가야 보인다는 의견)
+  function ptSumChip(r) {
+    return r.pointsAll ? '<span class="subtab-sum-pt">받는 포인트 <b>' + fmt(r.pointsAll) + 'P</b></span>' : '';
+  }
   // 큰 글씨 한 줄 (하단 바·요약 박스)
   function ptMain(r) {
     if (!r.pointsAll || r.ptMode === 'cash') return '월 ' + fmt(r.finalMonthly) + '원';
@@ -824,14 +828,14 @@ function main() {
       // 일시불보다 저렴하면 얼마나 저렴한지
       // 일시불가와 구독 총액을 크게 나란히 — 얼마나 저렴한지가 한눈에
       '<div class="subtab-savebox" role="note"><span class="subtab-savebox-label">선택한 혜택 적용 시 일시불 구매보다</span>' +
-        '<strong>' + fmt(r.saving) + '원 저렴해요</strong>' +
+        '<strong>' + fmt(r.saving) + '원 저렴해요</strong>' + ptSumChip(r) +
         '<div class="subtab-cmp"><div><em>일시불 구매가</em><b>' + fmt(lump) + '원</b></div><i aria-hidden="true"></i>' +
         '<div class="is-sub"><em>' + r.years + (r.pointsAll && !cash ? '년 실제 구독료<small>포인트 구독료로 사용</small>' : r.pointsAll ? '년 결제 총액<small>포인트 ' + fmt(r.pointsAll) + 'P 별도</small>' : '년 구독 총액') + '</em><b>' + fmt(r.netTotal) + '원</b></div></div>' +
         (r.pointsAll ? '<span class="subtab-savebox-sub is-pt">' + esc(ptPlan(r)) + '</span>' : '') +
         '<span class="subtab-savebox-sub">' + esc(cond) + '</span>' + '<button type="button" class="subtab-detail-go" data-detail>' + (state.open ? '최종 구독가 계산 내역 아래에 펼쳐져 있어요 ▾' : '최종 구독가 계산 내역 보기 ▾') + '</button>' + '</div>' :
       // 아니면 월 구독료 + 총액
       '<div class="subtab-monthbox" role="note"><span class="subtab-monthbox-label">선택한 혜택 적용 시 월 구독료</span>' +
-        '<strong>' + esc(ptMain(r)) + '</strong>' + (r.pointsAll ? '<span class="subtab-savebox-sub is-pt">' + esc(ptPlan(r)) + '</span>' : '') +
+        '<strong>' + esc(ptMain(r)) + '</strong>' + ptSumChip(r) + (r.pointsAll ? '<span class="subtab-savebox-sub is-pt">' + esc(ptPlan(r)) + '</span>' : '') +
         '<span class="subtab-savebox-sub">' + r.years + (r.pointsAll && !cash ? '년 실제 구독료 ' : r.pointsAll ? '년 결제 총액 ' : '년 구독 총액 ') + fmt(r.netTotal) + '원 · ' + esc(cond) + '</span>' + '<button type="button" class="subtab-detail-go" data-detail>' + (state.open ? '최종 구독가 계산 내역 아래에 펼쳐져 있어요 ▾' : '최종 구독가 계산 내역 보기 ▾') + '</button>' + '</div>';
     if (POL.texts.notice) h += '<p class="subtab-note">' + esc(POL.texts.notice) + '</p>';   // 안내 작은 글씨는 [조건별 구독가 확인하기] 안에만 (2026-11-03)
     h = top + sum +

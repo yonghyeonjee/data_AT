@@ -408,6 +408,7 @@ class Site:
   @media (max-width:640px) { .rt-hero h1 { font-size:23px; } .rt-hero .desc { font-size:13.5px; } .rt-grid { grid-template-columns:repeat(2,1fr); gap:10px; } .rt-card .tx { padding:10px 11px 12px; } .rt-card .nm { font-size:13.5px; } .rt-card .cd { font-size:12px; } .rt-sec h2 { font-size:18px; } }
 '''
         view = 'https://samsungat.com/goods/goods_view.php?goodsNo='
+        utm = '&utm_source=gudok&utm_medium=rental&utm_campaign=b2b_rental'   # 사업자몰로 나가는 링크 꼬리표 (구조화 데이터 주소에는 안 붙인다)
         groups = []
         for it in items:
             if it['group'] not in groups: groups.append(it['group'])
@@ -418,7 +419,7 @@ class Site:
 
         def card(it):
             nm, cond = split(it['name'])
-            href = view + it['no']
+            href = view + it['no'] + utm + '&utm_content=' + it['no']
             return ('<li class="rt-card"><a class="ph" href="%(h)s" target="_blank" rel="noopener" data-cta="rental_img"><img src="%(img)s" alt="%(alt)s" loading="lazy" width="280" height="280"></a>'
                     '<div class="tx"><a class="nm" href="%(h)s" target="_blank" rel="noopener" data-cta="rental_name">%(nm)s</a>%(cd)s'
                     '<a class="go" href="%(h)s" target="_blank" rel="noopener" data-cta="rental_view">상세 보기 →</a></div></li>') % dict(
@@ -429,7 +430,7 @@ class Site:
             its = [it for it in items if it['group'] == g]
             secs.append('<section class="rt-sec" id="rt%d"><h2>%s<small>%d개</small></h2>\n<ul class="rt-grid">\n%s\n</ul></section>' % (n + 1, e(g), len(its), '\n'.join(card(it) for it in its)))
         jump = ''.join('<li><a href="#rt%d">%s<small>%d</small></a></li>' % (n + 1, e(g), sum(1 for it in items if it['group'] == g)) for n, g in enumerate(groups))
-        b2b_consult = CONSULT + '&evt=b2b'
+        b2b_consult = SHOP + '/main/html.php?htmid=service/b2b_form.html&utm_source=gudok&utm_medium=rental&utm_campaign=b2b_rental&utm_content=consult_btn'   # 사업자 문의 양식 (2026-12-08 · 구독 상담 양식이 아니라 B2B 양식으로)
         title = '삼성 B2B 렌탈 · 복합기·프린터·공기청정기 사업자 렌탈 | 삼성 온라인 구독센터 시흥'
         desc = '사무실·매장용 삼성 복합기·레이저 프린터·공기청정기 렌탈 상품 %d개. 월 렌탈료와 약정 조건을 확인하고 사업자 렌탈 상담을 신청하세요. 삼성스토어 시흥 구독 상담 %s.' % (len(items), B.TEL)
         ld = {'@context': 'https://schema.org', '@type': 'ItemList', 'name': '삼성 B2B 렌탈 상품', 'numberOfItems': len(items),
@@ -449,7 +450,7 @@ class Site:
     <div class="btns"><a href="%(consult)s" data-cta="rental_consult">렌탈 상담 신청</a><a class="sub" href="tel:%(tel)s" data-cta="rental_tel">전화 상담 %(tel)s</a><a class="sub" href="%(src)s" target="_blank" rel="noopener" data-cta="rental_mall">사업자몰 렌탈 전체 보기</a></div>
 </section>
 <p class="rt-note">상품명·조건은 사업자몰(samsungat.com) 렌탈 상품 기준이며, 실제 렌탈료와 조건은 상담 때 안내해 드립니다.</p>
-''' % dict(jump=jump, secs='\n'.join(secs), consult=e(b2b_consult), tel=B.TEL, src=e(D['source']))
+''' % dict(jump=jump, secs='\n'.join(secs), consult=e(b2b_consult), tel=B.TEL, src=e(D['source'] + utm + '&utm_content=all_btn'))
         return (self.head(title, desc, '삼성 복합기 렌탈, 삼성 프린터 렌탈, 사무실 복합기 렌탈, 공기청정기 렌탈, 삼성 B2B 렌탈, 사업자 렌탈, 삼성스토어 시흥',
                           self.url + 'rental.html', css, og_image=items[0]['img'], extra_head=MP.ld_tag([ld, crumb])) +
                 '<div id="subShopRoot">\n    <div data-ss="nav"></div>\n' + body + '</div>\n' +

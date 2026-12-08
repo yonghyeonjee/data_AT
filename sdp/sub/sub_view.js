@@ -125,6 +125,49 @@ window.SUB_VIEW_READY = true;   // sub_view.html 이 데이터센터에서 이 �
   }
 
   /* ---------- 머리 ---------- */
+  // 기본(선납 없음)·선납 비율별 월 구독료 (2026-12-08) — 계산 화면의 선납금 선택과 같은 식(SUB_CALC), 가장 저렴한 값을 크게
+  var ladder = null;
+  function loadLadder() {
+    var C = window.SUB_CALC;
+    if (!C || !C.ready) return;
+    C.ready(function () {
+      C.getInfo(model, function (info) {
+        try {
+          if (!info || !info.p || !info.p.length) return;
+          var yMax = 0;
+          info.p.forEach(function (p) { if (p[0] > yMax) yMax = p[0]; });
+          // 최장 약정 · 무상수리(없으면 가장 저렴한 케어) — 계산 화면 첫 선택과 같다
+          var inY = C.plansOf(info, yMax).slice().sort(function (a, b) { return a[3] - b[3]; });
+          var free = inY.filter(function (p) { return C.splitCare(p[1])[0] === '무상수리'; });
+          var plan = (free.length ? free : inY)[0];
+          var maxR = C.prepayMax(info), steps = [0].concat(((C.policy().prepay || {}).steps || []).filter(function (x) { return x <= maxR + 1e-9; }));
+          var pt = 0;
+          var rows = steps.map(function (st) {
+            var r = C.calc(info, plan, { prepay: st, cardOn: false });
+            if (!st) pt = r.pointsAll || 0;
+            return { s: st, m: Math.round(r.monthlyPre), pre: Math.round(r.prepayAmt || 0), rate: r.prepayRate || 0 };
+          }).filter(function (x) { return x.m > 0; });
+          if (rows.length < 2) return;
+          ladder = { years: yMax, care: C.splitCare(plan[1])[0], rows: rows, pt: pt };
+          renderHead();
+        } catch (e) {}
+      });
+    });
+  }
+  function priceHtml() {
+    if (!ladder) return '<p class="sv-price"><small>구독 월</small> ' + fmt(entry[1]) + '<small>원~</small></p>';
+    var best = ladder.rows[0];
+    ladder.rows.forEach(function (x) { if (x.m < best.m) best = x; });
+    return '<p class="sv-price"><small>구독 월</small> ' + fmt(best.m) + '<small>원~</small>' +
+      (best.s ? '<span class="sv-price-tag">선납 ' + Math.round(best.s * 100) + '% 기준 최저</span>' : '') + '</p>' +
+      '<div class="sv-ladder"><p class="sv-ladder-h">선납 비율별 월 구독료 <small>' + ladder.years + '년 약정 · ' + esc(ladder.care) + ' · 카드 할인 전</small></p><ul>' +
+      ladder.rows.map(function (x) {
+        return '<li' + (x === best ? ' class="is-best"' : '') + '><span class="k">' + (x.s ? '선납 ' + Math.round(x.s * 100) + '%' : '기본') +
+          '<small>' + (x.s ? '선납금 ' + fmt(x.pre) + '원' + (x.rate ? ' · 할인 ' + Math.round(x.rate * 100) + '%' : '') : '선납 없음') + '</small></span>' +
+          '<b>월 ' + fmt(x.m) + '원</b></li>';
+      }).join('') + '</ul>' +
+      (ladder.pt ? '<p class="sv-ladder-pt">받는 포인트 <b>' + fmt(ladder.pt) + 'P</b><small>구독료와 따로 적립</small></p>' : '') + '</div>';
+  }
   function headHtml() {
     var title = productName(), cp = centerPage();
     return '<nav class="sv-crumb"><a href="' + esc(homeUrl()) + '">구독센터</a> › ' +
@@ -136,7 +179,7 @@ window.SUB_VIEW_READY = true;   // sub_view.html 이 데이터센터에서 이 �
       '<p class="sv-cat">' + esc(catName) + (seg ? ' · ' + esc(segLabel(seg)) : '') + '</p>' +
       '<h1 class="sv-title">' + esc(title) + '</h1>' +
       '<p class="sv-model">모델명 <b>' + esc(model) + '</b></p>' +
-      '<p class="sv-price"><small>구독 월</small> ' + fmt(entry[1]) + '<small>원~</small></p>' +
+      priceHtml() +
       '<p class="sv-badge">삼성 구독센터 · 무상수리 포함</p>' +
       (subOnly ? '<p class="sv-subonly">구독 전용 모델 · 일시불 판매 없이 구독으로만 이용할 수 있는 색상·모델입니다</p>' :
         goods ? '<a class="sv-goods" data-cta="goods" href="' + esc(lumpHref()) + '">시흥몰 가격 확인하기' + (goods[3] > 0 ? ' · 일시불 ' + fmt(goods[3]) + '원' : '') + '</a>' : '') +
@@ -438,6 +481,7 @@ window.SUB_VIEW_READY = true;   // sub_view.html 이 데이터센터에서 이 �
       track('sub_view_calc_fail', { sv_cat: cat });
     }
     loadScript(base + 'sub_tab.js' + vq, function () {
+      loadLadder();
       // 계산 화면이 실제로 그려졌는지 확인 — 요금제 이름을 못 읽는 품목 등으로 비어 있으면 상담 안내로 대신한다
       setTimeout(function () {
         if (root.querySelector('#subTabRoot .subtab-bar')) {
