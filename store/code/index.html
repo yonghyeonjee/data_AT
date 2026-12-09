@@ -146,7 +146,7 @@ async function rpc(fn,args){ let ses='',code='',dev=''; try{ ses=localStorage.ge
 let TT=null; function toast(msg,bad){ const t=$('toast'); t.textContent=msg; t.className='on'+(bad?' bad':''); clearTimeout(TT); TT=setTimeout(()=>t.className='',2600); }
 function ask(title,html,ok){ return new Promise(res=>{ const d=$('dlg'); $('dlgT').textContent=title; $('dlgB').innerHTML=html; $('dlgOk').textContent=ok||'확인';
   const done=v=>{ d.close(); $('dlgOk').onclick=$('dlgNo').onclick=null; d.onclose=null; res(v); };
-  $('dlgOk').onclick=()=>done(true); $('dlgNo').onclick=()=>done(false); d.onclose=()=>res(false); d.showModal(); }); }
+  $('dlgOk').onclick=()=>done(true); $('dlgNo').onclick=()=>done(false); d.onclose=()=>{ if(!d.open) res(false); }; d.showModal(); }); }   // 창 두 개를 잇따라 열 때 앞 창의 늦은 close 가 뒤 창을 '취소'로 끝내지 않게
 
 const ST={mode:'match',view:'chk',kind:'all',page:0,q:'',d90:false,qt:null};
 let D=null, G={}, IM={}, DONE={}, NX={}, NW={mp:{},cp:{}}, NEWC={};
@@ -181,7 +181,7 @@ function pick(r){ if(r.st==='ok') return ''; if(r.want) return r.want; const g=G
 function viewOf(r){ if(DONE[r.k]) return 'ok'; if(NX[r.k]) return 'nx'; if(r.st==='ok') return 'ok'; if(r.want) return 'chk'; const g=G[r.k]; if(g) return (r.st==='many'||g.alt===1)?'chk':'alt'; return (r.no||0)>0?'man':'idle'; }
 
 async function load(){ const app=$('app');
-  try{ const j=await rpc('fn_store_code_match',{p_code:null}); D=j.d||{rows:[]}; G=j.g||{}; IM=j.im||{}; NX=j.nx||{}; NW=j.nw||{mp:{},cp:{}}; DONE={}; $('me').textContent=`${j.me} 님`; D.rows.forEach((r,i)=>r._i=i); newCodes(); render(); }
+  try{ const j=await rpc('fn_store_code_match',{p_code:null}); D=j.d||{rows:[]}; G=j.g||{}; IM=j.im||{}; NX=j.nx||{}; NW=j.nw||{mp:{},cp:{}}; DONE={}; $('me').textContent=`${j.me} 님`; D.rows.forEach((r,i)=>r._i=i); newCodes(); dupIndex(); render(); }
   catch(e){ D=null; $('me').textContent='';
     app.innerHTML=`<div class="login"><p><b>상담센터 로그인 필요</b></p><p class="note">${esc(e.message||'')}</p><p><a class="btn pri" href="/store" target="_blank" style="text-decoration:none;display:inline-block">상담센터 열기 ↗</a></p><p class="note">로그인 후 이 화면 새로고침</p></div>`; } }
 
@@ -226,6 +226,8 @@ function rowHtml(r){ const i=r._i, g=guessOf(r), done=DONE[r.k], isok=r.st==='ok
     + (nc?`<div class="newc">새 코드 추천 <b>${esc(nc)}</b><button type="button" class="btn sm" onclick="copyTxt('${esc(nc)}\t${esc(r.m)}','${esc(nc)} · ${esc(r.m)} 복사')">복사</button></div><div class="why">기존 코드와 겹치지 않는 다음 번호 · 이카운트에 이 코드 · 모델명으로 품목 등록 → 품목 동기화(하루 2번) 뒤 [확인]</div>`:''); }
   if(NX[r.k]&&!done) why=`<span class="tag nx">발행 안함</span><div class="why">${esc(NX[r.k][0]||'')} · ${esc(NX[r.k][1]||'')} 표시 · 코드 맞추기 · 주문서 만들기에서 뺌</div>`;
   const others=(r.c||[]).filter(x=>x.c!==cur);
+  const dk=[cur,...others.map(x=>x.c)].find(c=>c&&DUPS.has(String(c).toUpperCase())), dg=dk?DUPM[String(dk).toUpperCase()]:null;
+  const dupt=dg?`<div class="res"><span class="tag bad">중복 코드</span> <span class="note">이카운트에 같은 물건이 ${dg.map(esc).join(' · ')} 로 나뉘어 있음</span> <button type="button" class="btn sm red" onclick="openMerge(${esc(JSON.stringify(dg))})">하나로 모으기</button></div>`:'';
   const cands=others.length&&!isok?`<div class="cands">${others.map(x=>{ const e=ecOf(x.c); return `<button type="button" onclick="fill(${i},'${esc(x.c)}')" title="${esc((x.s||[]).map(s=>SRC[s]||s).join(' · '))} · ${esc(x.n||'')}"><b class="mono">${esc(x.c)}</b> ${esc(((e&&(e.md||e.nm))||x.n||'').slice(0,24))}${x.off?' · 쓰지 않는 품목':''}</button>`; }).join('')}</div>`:'';
   return `<tr class="${done?'done':''}" id="r${i}">`
     + `<td class="slc"><div class="m">${esc(r.m)}</div><div style="margin-top:4px">${kt}</div></td>`
@@ -234,7 +236,7 @@ function rowHtml(r){ const i=r._i, g=guessOf(r), done=DONE[r.k], isok=r.st==='ok
     + `<td class="ar">→</td>`
     + `<td class="ecc code">${isok?`<span class="fixed">${esc(cur)}</span>`:`<input class="in" id="c${i}" value="${esc(cur)}" placeholder="품목코드" aria-label="${esc(r.m)} 이카운트 품목코드" oninput="$('em${i}').innerHTML=ecHtml(this.value)" onkeydown="if(event.key==='Enter')save(${i})">`}</td>`
     + `<td class="ecc" id="em${i}">${ecHtml(cur)}</td>`
-    + `<td class="ecc">${why}${cands}<div class="res" id="res${i}"></div></td>`
+    + `<td class="ecc">${why}${cands}${dupt}<div class="res" id="res${i}"></div></td>`
     + `<td class="ecc">${NX[r.k]&&!done?`<button class="btn sm" onclick="noOrder(${i},false)">되돌리기</button>`:isok?'':`<button class="btn pri" onclick="save(${i})">확인</button><button class="btn sm red" style="margin-top:6px;white-space:nowrap" onclick="noOrder(${i},true)" title="주문서를 만들지 않는 제품 · 코드 맞추기 · 주문서 만들기에서 뺌">발행 안함</button>`}</td></tr>`; }
 function fill(i,c){ const el=$('c'+i); if(el){ el.value=c; $('em'+i).innerHTML=ecHtml(c); el.focus(); } }
 
@@ -245,6 +247,7 @@ const PU_ST={fill:['규격 비어 있음','ok','이카운트 규격 칸이 비�
   same:['이미 같음','n','이카운트 규격 = 샵링커 모델명. 할 일 없음'],
   multi:['모델 여럿','bad','한 품목코드에 샵링커 모델이 여럿. 어느 칸에도 보내지 않음']};
 function setMode(m){ ST.mode=m; ST.page=0; $('matchNote').style.display=m==='match'?'':'none'; document.querySelectorAll('#modes button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.m===m)));
+  if(m==='match'&&ST.stale){ ST.stale=false; return load(); }
   if(m==='push'&&!PU.d) return pushLoad(); if(m==='dup'&&!DU.d) return dupLoad(); if(m==='sl'&&!SL.d) return slLoad(); render(); }
 async function pushLoad(){ if(PU.busy) return; PU.busy=true; $('app').innerHTML='<p class="note" style="margin-top:20px">이카운트로 보낼 목록 불러오는 중…</p>';
   try{ PU.d=await rpc('fn_store_code_push_ec',{p_code:null}); }catch(e){ PU.d=null; $('app').innerHTML=`<div class="login"><p><b>불러오지 못함</b></p><p class="note">${esc(e.message||'')}</p></div>`; PU.busy=false; return; }
@@ -379,6 +382,11 @@ async function slCopy(){ const L=slLines(); if(!L.length){ toast('복사할 줄 
 const DU={d:null,q:'',qt:null,busy:false};
 const mk=s=>String(s||'').trim().replace(/\/TND$/i,'').toUpperCase().replace(/[^A-Z0-9가-힣]/g,'');
 const nk=s=>String(s||'').replace(/\s+/g,'').toLowerCase();
+/* 코드 맞추기 줄에 보일 중복 코드: 모델(없으면 품목명) 키 + 품목명이 같은 쓰는 이카운트 품목 → 같은 모델 코드 전부 */
+let DUPM={}, DUPS=new Set();
+function dupIndex(){ DUPM={}; DUPS=new Set(); const byK={}, byKN={};
+  Object.entries(IM).forEach(([c,v])=>{ const k=mk(v[0]||v[1]); if(k.length<4) return; (byK[k]=byK[k]||[]).push(c); const kn=k+'|'+nk(v[1]); (byKN[kn]=byKN[kn]||[]).push(c); });
+  Object.entries(byKN).forEach(([kn,cs])=>{ if(cs.length<2) return; const all=(byK[kn.split('|')[0]]||cs).slice().sort(); cs.forEach(c=>{ DUPS.add(c.toUpperCase()); DUPM[c.toUpperCase()]=all; }); }); }
 function keepOf(items){ const sc=x=>[/^[A-Z]+-\d{5}$/.test(x.c)?1:0, x.al||0, x.oq||0]; return [...items].sort((a,b)=>{ const A=sc(a),B=sc(b); for(let i=0;i<3;i++) if(A[i]!==B[i]) return B[i]-A[i]; return a.c.localeCompare(b.c); })[0].c; }
 async function dupLoad(){ if(DU.busy) return; DU.busy=true; $('app').innerHTML='<p class="note" style="margin-top:20px">중복 코드 불러오는 중…</p>';
   try{ DU.d=await rpc('fn_store_code_dups',{p_code:null}); }catch(e){ DU.d=null; $('app').innerHTML=`<div class="login"><p><b>불러오지 못함</b></p><p class="note">${esc(e.message||'')}</p><button class="btn pri" onclick="DU.busy=false;dupLoad()">다시</button></div>`; DU.busy=false; return; }
@@ -411,18 +419,18 @@ async function runMerge(keep,drop){
   const go=await ask('하나로 모으기',`<div><b class="mono">${esc(drop.join(', '))}</b> → <b class="mono">${esc(keep)}</b></div><div class="note" style="margin-top:8px">${esc(drop.join(', '))} 는 데이터센터에서 쓰지 않는 품목으로 빠지고, 걸린 샵링커 모델 연결 · 세트 구성은 ${esc(keep)} 로 옮김 · 이카운트 품목 · 재고는 그대로(이카운트에서 정리) · '중복 코드' 화면의 모은 기록에서 되돌리기 가능</div>`,'하나로 모으기');
   if(!go) return false;
   let j; try{ j=await rpc('fn_store_code_merge',{p_code:null,p_keep:keep,p_drop:drop}); }catch(e){ toast(e.message||'모으기 실패',true); return false; }
-  drop.forEach(c=>delete IM[c]); DU.d=null; PU.d=null;
-  toast(`${drop.join(', ')} → ${keep} 모음 · 샵링커 연결 ${n(j&&j.aliases)}개 옮김 · 코드 맞추기는 [새로고침] 뒤 반영`); return true; }
+  drop.forEach(c=>delete IM[c]); dupIndex(); DU.d=null; PU.d=null; ST.stale=true;
+  toast(`${drop.join(', ')} → ${keep} 모음 · 샵링커 연결 ${n(j&&j.aliases)}개 옮김 · 코드 맞추기에 ${keep} 만 남음`); return true; }
 async function doMerge(gid){ const {keep,drop}=mergePick(gid); if(await runMerge(keep,drop)) dupLoad(); }
 async function undoMerge(c){ const go=await ask('되돌리기',`<div><b class="mono">${esc(c)}</b> 를 다시 쓰는 품목으로 · 옮겼던 샵링커 연결 · 세트 구성도 다시 ${esc(c)} 로</div>`,'되돌리기'); if(!go) return;
   try{ await rpc('fn_store_code_merge',{p_code:null,p_keep:null,p_drop:[c],p_undo:true}); }catch(e){ toast(e.message||'되돌리기 실패',true); return; }
-  DU.d=null; PU.d=null; toast(`${c} 되돌림 · 코드 맞추기는 [새로고침] 뒤 반영`); dupLoad(); }
+  DU.d=null; PU.d=null; SL.d=null; ST.stale=true; toast(`${c} 되돌림`); dupLoad(); }
 async function openMerge(codes){ $('lkr').hidden=true; let it;
   try{ it=(await rpc('fn_store_code_dups',{p_code:null,p_codes:codes})).items||[]; }catch(e){ toast(e.message||'불러오지 못함',true); return; }
   it=it.filter(x=>x.on&&!x.x); if(it.length<2){ toast('모을 코드가 두 개 이상 필요',true); return; }
   const cnt={}; it.forEach(x=>{ cnt[nk(x.n)]=(cnt[nk(x.n)]||0)+1; }); const kn=Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a])[0], keep=keepOf(it.filter(x=>nk(x.n)===kn));
   const go=await ask('하나로 모으기 — 코드 고르기',`<div class="note">남김 = 쓸 코드 하나 · 모음 = 그 코드로 합칠 코드(같은 물건만) · 품목명이 다르면(색상 · 재생 · 세트 등) 다른 물건일 수 있어 기본으로 빼 둠</div><div class="dg" style="margin-top:8px"><table>${ITH}${itemRows(it,'mg',keep,x=>x.c!==keep&&nk(x.n)===kn)}</table></div>`,'다음');
-  if(!go) return; const {keep:k2,drop}=mergePick('mg'); if(await runMerge(k2,drop)){ SL.d=null; if(ST.mode==='dup') dupLoad(); else if(ST.mode==='sl') slLoad(); else lkShow(); } }
+  if(!go) return; const {keep:k2,drop}=mergePick('mg'); if(await runMerge(k2,drop)){ SL.d=null; if(ST.mode==='dup') dupLoad(); else if(ST.mode==='sl') slLoad(); else { ST.stale=false; $('lkr').hidden=true; load(); } } }
 
 function rmHtml(rm){ return (rm||[]).length?`<div style="margin-top:6px">빠지는 기존 연결 ${rm.length}개: `+rm.map(x=>`<span class="tag bad">${esc(x.code)} · ${esc(x.alias)}</span>`).join(' ')+'</div>':''; }
 async function save(i){ const r=D.rows[i], el=$('c'+i); if(!r||!el) return; const code=(el.value||'').trim().toUpperCase();
