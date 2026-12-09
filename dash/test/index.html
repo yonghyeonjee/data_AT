@@ -222,6 +222,13 @@ button:focus-visible,input:focus-visible,[tabindex]:focus-visible{outline:3px so
 .kdbar{display:flex;height:28px;border-radius:7px;overflow:hidden;background:var(--rule-soft);margin:2px 0 14px}
 .kdbar i{display:flex;align-items:center;justify-content:center;font-family:var(--mono);font-size:12px;font-weight:700;color:#fff;background:var(--navy);white-space:nowrap;overflow:hidden;transition:width .3s}
 .kdbar i.sub{background:#8A98E0}
+/* v474 — 구독 비중 [사원별] · 기간 묶음 선택 */
+.kdg{display:flex;gap:6px;margin:0 0 10px}.kdg button{font:inherit;font-size:12px;padding:4px 10px;border:1px solid var(--rule);border-radius:999px;background:#fff;color:var(--ink-2);cursor:pointer}.kdg button[aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--ink)}
+.kdst-r{display:grid;grid-template-columns:72px 1fr auto 42px;gap:10px;align-items:center;padding:6px 0;font-size:13px;border-bottom:1px solid var(--rule-soft)}
+.kdst-r .bar{display:flex;height:14px;background:var(--rule-soft);border-radius:4px;overflow:hidden}.kdst-r .bar i{display:block;height:100%;background:var(--navy)}.kdst-r .bar i.sub{background:#8A98E0}
+.kdst-r .amt,.kdst-r .shr{font-family:var(--mono);font-size:12px;text-align:right;white-space:nowrap}.kdst-r .nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.kdst-h{color:var(--muted);font-size:11px;font-family:var(--mono)}
+.sttbl td{text-align:right;font-variant-numeric:tabular-nums}.sttbl td.l{text-align:left}
+@media(min-width:1321px){.kpis{grid-template-columns:repeat(var(--kn,6),1fr)}}
 .kdvenn{display:block;width:100%;max-width:560px;height:auto;margin:0 auto}
 .kdvenn text{font-family:var(--mono)}
 .kdv-leg{display:flex;flex-wrap:wrap;gap:6px 18px;justify-content:center;font-size:13px;color:var(--ink-2);margin-top:6px}
@@ -772,9 +779,10 @@ body{background:
       </div>
       <div class="card sp7">
         <div class="card-h"><h2>구독 비중</h2><span class="note" id="kdt-note"></span>
-          <div class="tabs" id="kd-view" title="기간별 추이 = 일·주·월 막대 · 벤다이어그램 = 일반·구독 크기 비교">
+          <div class="tabs" id="kd-view" title="기간별 추이 = 일·주·월 막대 · 벤다이어그램 = 일반·구독 크기 비교 · 사원별 = 매장 사원마다 일반·구독">
             <button data-k="trend" aria-pressed="true">기간별 추이</button>
             <button data-k="venn" aria-pressed="false">벤다이어그램</button>
+            <button data-k="staff" aria-pressed="false">사원별</button>
           </div></div>
         <div class="card-b" id="kd-trend"></div>
       </div>
@@ -1134,7 +1142,18 @@ function kdNow(A,ci){ if(!A)return null; const key=mkey(); if(ci===undefined)ci=
   const k=kdVals(A,key,ci); return {a0:k[0],a1:k[1],t:k[0]+k[1]}; }
 const kdHas=()=>STORE_CH>=0&&(KD>=0||useStaff());   /* 매장(시흥)을 가를 자료가 있나 */
 /* 기간 묶음(일·주·월)마다 매장 합 v 와 그중 구독 v1 — 비중 추이용 */
-function kdBuckets(ci){ if(ci===undefined)ci=STORE_CH; const bk=buckets(),key=mkey(),rows=bk.keys.map(k=>({k:k,l:bk.map.get(k).l,v:0,v1:0,g:0,r:0}));
+/* v474 — 구독 비중 기간 묶음: c = 고른 기간(일·주·월 자동) · w = 끝 주 포함 최근 4주(3주 전부터) · m = 끝 달 포함 최근 4개월(3개월 전부터) */
+let KD_GRAN=(()=>{ try{ const v=sessionStorage.getItem('dash_kdg'); return v==='w'||v==='m'?v:'c'; }catch(e){ return 'c'; } })();
+function kdBk(){ if(KD_GRAN==='c')return buckets();
+  const hi=cur.hi, end=DAYS[hi]; let st;
+  if(KD_GRAN==='w'){ const d=new Date(weekStart(end)+'T00:00:00'); d.setDate(d.getDate()-21); st=ymd(d); }
+  else st=ymd(new Date(+end.slice(0,4),+end.slice(5,7)-4,1));
+  let lo=DAYS.indexOf(st); if(lo<0)lo=st<DAYS[0]?0:hi;
+  const map=new Map();
+  for(let i=lo;i<=hi;i++){ let k,l; if(KD_GRAN==='w'){k=weekStart(DAYS[i]);l=k.slice(5).replace('-','/')+'~';}else{k=DAYS[i].slice(0,7);l=parseInt(k.slice(5),10)+'월';}
+    if(!map.has(k))map.set(k,{l:l,idx:[]}); map.get(k).idx.push(i); }
+  return {mode:KD_GRAN,keys:[...map.keys()].sort(),map:map}; }
+function kdBuckets(ci){ if(ci===undefined)ci=STORE_CH; const bk=kdBk(),key=mkey(),rows=bk.keys.map(k=>({k:k,l:bk.map.get(k).l,v:0,v1:0,g:0,r:0}));
   const pos={}; bk.keys.forEach((k,i)=>bk.map.get(k).idx.forEach(d=>pos[d]=i));
   if(useStaff()&&ci===STORE_CH){ for(const c of ST.rows){ const i=pos[c[0]]; if(i===undefined||!ST.store[c[1]])continue; const v=key==='g'?c[3]:key==='r'?c[4]:c[3]-c[4]; rows[i].v+=v; if(c[2]===1)rows[i].v1+=v; } }
   else{ for(const c of CELLS){ if(c[1]!==ci)continue; const i=pos[c[0]]; if(i===undefined)continue; rows[i].v+=val(c);
@@ -1505,10 +1524,10 @@ function drawKpis(){
   K.push({k:'일평균',v:won(cur[key]/cur.days),cls:'',d:d[0],dc:d[1],sp:cur.byDay.map(x=>x[key]),col:'#1428A0'});
   /* v465 — 매장 칸에 일반(DPS 실적) · 구독(구독계약 신청일 기준 · 해지 제외)을 함께: 값 = 합계, 작은 글씨 = 일반 · 구독 · 구독 비중 */
   const stSubTile=(g,gp,note)=>{ const s1=scAgg(a,b), s0=cmp?scAgg(cmp.lo,cmp.hi):null, sv1=s1?s1.live:0, sv0=s0?s0.live:null, t1=g+sv1, t0=(gp!==null&&sv0!==null)?gp+sv0:null;
-    const dd=dOf(t1,t0);
-    return {k:'매장 (일반 · 구독)'+stbHtml(),v:won(t1)+'<span class="v2">'+wonS(g)+' · '+wonS(sv1)+kdPill(sv1,t1)+'</span>',cls:'',d:dd[0],dc:dd[1],
-      sub:kdShareTxt(sv1,t1,sv0||0,t0||0)+'일반 '+wonS(g)+(gp!==null?' (전기 '+wonS(gp)+')':'')+' · 구독 '+wonS(sv1)+(sv0!==null?' (전기 '+wonS(sv0)+')':'')+(s1?' '+s1.liven+'건':'')
-        +' · 일반 = '+note+' · 구독 = 구독계약 총구독료(신청일 기준 · 해지 제외)'}; };
+    const dd=dOf(t1,t0), sg=v=>v<0?'−'+wonS(-v):wonS(v), sh1=Math.max(0,g)+sv1, sh0=t0!==null?Math.max(0,gp)+sv0:0;   /* v474 — 짧게: 자세한 설명은 마우스를 올리면 */
+    return {k:'매장 (일반 · 구독)'+stbHtml(),v:won(t1),cls:'',d:dd[0],dc:dd[1],
+      sub:'일반 '+sg(g)+' · 구독 '+wonS(sv1)+(s1&&s1.liven?' '+s1.liven+'건':'')+(sh1>0&&sv1>0?'<br>구독 비중 '+pct(sv1,sh1).toFixed(1)+'%'+(sh0>0?' (전기 '+pct(sv0,sh0).toFixed(1)+'%)':''):''),
+      title:'일반 = '+note+(gp!==null?' · 전기 일반 '+sg(gp):'')+' · 구독 = 구독계약 총구독료(신청일 기준 · 해지 제외)'+(sv0!==null?' · 전기 구독 '+wonS(sv0):'')}; };
   // 6 매장 = 매장(시흥) 일반 + 구독 — 둘 다 매장 매출, 일반/구독은 따로 (2026-10-08 · v286 부터 한 채널 안의 두 조각)
   if(useStaff()&&stIn){
     /* 사원 기준 (mvp_248): 매장 사원 실적 합 = DPS 사원별목표/실적의 매장 사원 줄 합. 구독 = 매장구독(시흥) 판매번호, 나머지는 일반 */
@@ -1534,9 +1553,10 @@ function drawKpis(){
       cls:'',d:'',dc:'flat',
       sub:ex.map(x=>x[0]+' '+wonS(x[1])).join(' · ')});
   }
+  $('#kpis').style.setProperty('--kn',Math.min(Math.max(K.length,6),8));   /* v474 — 넓은 화면에선 칸 수만큼 한 줄 */
   $('#kpis').innerHTML=K.slice(0,12).map(x=>{
     const sp=x.sp&&x.sp.some(v=>v!==0)?'<span class="sp">'+spark(downsample(x.sp,48),x.col)+'</span>':'';
-    return '<div class="kpi"><span class="k">'+x.k+'</span><span class="v '+(x.cls||'')+'">'+x.v+'</span>'
+    return '<div class="kpi"'+(x.title?' title="'+esc(x.title)+'"':'')+'><span class="k">'+x.k+'</span><span class="v '+(x.cls||'')+'">'+x.v+'</span>'
       +'<span class="d '+(x.dc||'flat')+'">'+(x.d||(cmp===null?'비교 기간 없음':''))+'</span>'
       +(x.sub?'<span class="sub2">'+x.sub+'</span>':'')+sp+'</div>';}).join('');
   $('#kpis').querySelectorAll('[data-stb]').forEach(el=>el.onclick=()=>setStBasis(el.dataset.stb));
@@ -1552,7 +1572,7 @@ function drawStaff(){
   const td=(v,cls)=>'<td'+(v<0?' class="neg'+(cls?' '+cls:'')+'"':(cls?' class="'+cls+'"':''))+'>'+sg(v)+'</td>';
   const dlt=(v,p)=>{if(!P||!p)return '<td>–</td>';const x=(v-p)/Math.abs(p)*100;return '<td class="'+(x>=0?'':'neg')+'">'+(x>=0?'▲ +':'▼ ')+x.toFixed(1)+'%</td>';};
   const row=(nm,s,p,cls)=>'<tr'+(cls?' class="'+cls+'"':'')+'><td class="l">'+nm+'</td>'+td(s[key])+td(s.k[0][key])+td(s.k[1][key])+td(s.k[2][key])
-    +'<td class="hide-s">'+(tot?pct(s[key],tot).toFixed(1)+'%':'–')+'</td>'+(P?td(p?p[key]:0,'hide-s'):'<td class="hide-s">–</td>')+dlt(s[key],p?p[key]:0)+'</tr>';
+    +'<td class="hide-s">'+(tot>0?pct(s[key],tot).toFixed(1)+'%':'–')+'</td>'+(P?td(p?p[key]:0,'hide-s'):'<td class="hide-s">–</td>')+dlt(s[key],p?p[key]:0)+'</tr>';
   const zero=()=>({g:0,r:0,n:0,k:[0,1,2].map(()=>({g:0,r:0,n:0}))});
   const add=(t,s)=>{['g','r','n'].forEach(m=>{t[m]+=s[m];for(let j=0;j<3;j++)t.k[j][m]+=s.k[j][m];});};
   let h='';const all=zero(),allP=zero();
@@ -1648,18 +1668,36 @@ function drawKind(){
   kdTrendPaint(ci,{g:c1.a0,s:c1.a1,o:0,gl:'일반',sl:'구독',tl:'일반',tsl:'구독'});
 }
 /* v465 — 구독 비중: 기본은 기간별 추이(일·주·월 막대) · [벤다이어그램] 을 고르면 원 넓이 = 금액 (선택은 이 탭에서만 기억) · v458 은 벤다이어그램이 기본이었음 */
-let KD_VIEW=(()=>{ try{ return sessionStorage.getItem('dash_kdv')==='venn'?'venn':'trend'; }catch(e){ return 'trend'; } })();
+let KD_VIEW=(()=>{ try{ const v=sessionStorage.getItem('dash_kdv'); return v==='venn'||v==='staff'?v:'trend'; }catch(e){ return 'trend'; } })();
 let KD_LAST=null;
 function kdTrendPaint(ci,V){ KD_LAST={ci:ci,V:V};
   const tr=$('#kd-trend'), tn=$('#kdt-note'); if(!tr)return;
   document.querySelectorAll('#kd-view button').forEach(bt=>bt.setAttribute('aria-pressed',bt.dataset.k===KD_VIEW));
   if(KD_VIEW==='venn'){ tr.innerHTML=kdVennSvg(V); tn.textContent='원 넓이 = 금액 · '+mname(); return; }
+  if(KD_VIEW==='staff'){ tr.innerHTML=kdStaffHtml(ci); tn.innerHTML='<i class="kdl"></i>일반 (DPS 실적) <i class="kdl sub"></i>구독 (계약 · 해지 제외) · 오른쪽 % = 사원마다 구독 비중 · '+mname(); return; }
   const kb=kdBuckets(ci), n=kb.rows.length;
-  tr.innerHTML=n?barChart(kb.rows,'#1428A0',true,{label:r=>r.v>0?Math.round(pct(r.v1,r.v))+'%':''}):'<div class="empty">자료 없음</div>';
-  tn.innerHTML=({d:'일별',w:'주별',m:'월별'})[kb.mode]+' · '+n+'구간 · <i class="kdl"></i>'+V.tl+' <i class="kdl sub"></i>'+V.tsl+' · 막대 위 숫자 = 그 기간의 구독 비중';
+  const gb=[['c','고른 기간'],['w','최근 4주'],['m','최근 4개월']].map(x=>'<button data-g="'+x[0]+'" aria-pressed="'+(KD_GRAN===x[0])+'">'+x[1]+'</button>').join('');
+  tr.innerHTML='<div class="kdg">'+gb+'</div>'+(n?barChart(kb.rows,'#1428A0',true,{label:r=>r.v>0?Math.round(pct(r.v1,r.v))+'%':''}):'<div class="empty">자료 없음</div>');
+  tr.querySelectorAll('.kdg button').forEach(x=>x.onclick=()=>{ KD_GRAN=x.dataset.g; try{ sessionStorage.setItem('dash_kdg',KD_GRAN); }catch(e){} kdTrendPaint(ci,V); });
+  tn.innerHTML=({d:'일별',w:'주별',m:'월별'})[kb.mode]+' · '+n+'구간'+(KD_GRAN==='w'?' (3주 전부터 · 마지막 주는 고른 끝날까지)':KD_GRAN==='m'?' (3개월 전부터 · 마지막 달은 고른 끝날까지)':'')+' · <i class="kdl"></i>'+V.tl+' <i class="kdl sub"></i>'+V.tsl+' · 막대 위 숫자 = 그 기간의 구독 비중';
 }
 document.querySelectorAll('#kd-view button').forEach(bt=>bt.addEventListener('click',()=>{ KD_VIEW=bt.dataset.k; try{ sessionStorage.setItem('dash_kdv',KD_VIEW); }catch(e){} if(KD_LAST) kdTrendPaint(KD_LAST.ci,KD_LAST.V); }));
 /* 두 원의 넓이 = 일반·구독 금액, 겹친 넓이 = 둘 다에 잡힌 금액(있을 때만) — 겹침 넓이에 맞는 중심 거리를 이분법으로 찾는다 */
+/* v474 — 구독 비중 [사원별]: 매장 사원마다 일반(DPS 실적) · 구독(구독계약 신청일 기준 · 해지 제외, 사원코드 → 실적 이름) */
+function kdStaffHtml(ci){
+  if(!(SSUB&&ci===STORE_CH)) return '<div class="empty">사원별은 매장(시흥)에서 봅니다</div>';
+  const key=mkey(), M=new Map(), get=nm=>{ if(!M.has(nm))M.set(nm,{g:0,s:0,n:0}); return M.get(nm); };
+  if(ST&&cur.st) ST.names.forEach((nm,i)=>{ if(!ST.store[i]||!cur.st[i])return; const v=cur.st[i][key]; if(v)get(nm).g+=v; });
+  for(const r of (SUBC.staff||[])){ if(r[0]<a||r[0]>b)continue; const o=get(r[1]); o.s+=r[3]; o.n+=r[2]; }
+  const L=[...M.entries()].filter(([,o])=>o.g||o.s).sort((x,y)=>(y[1].s+Math.max(0,y[1].g))-(x[1].s+Math.max(0,x[1].g)));
+  if(!L.length) return '<div class="empty">이 기간엔 자료가 없습니다</div>';
+  if(!SUBC.staff) return '<div class="empty">사원별 구독 자료가 아직 없습니다 · 잠시 뒤 새로고침</div>';
+  const mx=Math.max(...L.map(([,o])=>Math.max(0,o.g)+o.s),1), sg=v=>v<0?'−'+wonS(-v):wonS(v);
+  let h='<div class="kdst"><div class="kdst-r kdst-h"><span>사원</span><span></span><span class="amt">일반 · 구독</span><span class="shr">구독</span></div>';
+  L.forEach(([nm,o])=>{ const g=Math.max(0,o.g), t=g+o.s;
+    h+='<div class="kdst-r"><span class="nm">'+esc(nm)+'</span><span class="bar"><i style="width:'+(g/mx*100)+'%" title="일반 '+sg(o.g)+'"></i><i class="sub" style="width:'+(o.s/mx*100)+'%" title="구독 '+wonS(o.s)+' · '+o.n+'건"></i></span>'
+      +'<span class="amt">'+sg(o.g)+' · '+wonS(o.s)+(o.n?' <small>'+o.n+'건</small>':'')+'</span><span class="shr">'+(t>0&&o.s>0?pct(o.s,t).toFixed(0)+'%':'–')+'</span></div>'; });
+  return h+'</div>'; }
 function kdVennSvg(V){
   const g=Math.max(0,+V.g||0), sb=Math.max(0,+V.s||0), t=g+sb; if(!(t>0)) return '<div class="empty">이 기간엔 금액이 없습니다</div>';
   const ov=Math.min(Math.max(0,+V.o||0),g,sb), r1=Math.sqrt(g/Math.PI), r2=Math.sqrt(sb/Math.PI);
