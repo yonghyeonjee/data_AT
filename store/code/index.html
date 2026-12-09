@@ -33,7 +33,8 @@ h1 small{font-size:12px;font-weight:600;color:var(--mute);margin-left:6px}
 .btn.red{background:var(--bad);border-color:var(--bad);color:#fff}
 .btn.red:hover{background:#951e17;border-color:#951e17}
 .lkr .dupb{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 12px;background:var(--badbg);border-bottom:1px solid #f3d3d0;font-size:12px;font-weight:800;color:var(--bad)}
-.lkr .dupb .btn{border-color:var(--bad);color:var(--bad)}
+.lkr .dupb .btn{display:inline-block;width:auto;flex:none;border:1px solid var(--bad);border-radius:7px;background:#fff;color:var(--bad);padding:3px 10px;font-size:12px;white-space:nowrap}
+.lkr .dupb .btn:hover{background:var(--bad);color:#fff}
 .dg{background:#fff;border:1px solid var(--line);border-radius:12px;margin-bottom:10px;overflow:hidden}
 .dg .dh{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:9px 12px;background:#fafbfd;border-bottom:1px solid var(--line)}
 .dg .dh .m{font-size:15px}
@@ -201,7 +202,7 @@ function render(){ if(ST.mode==='push') return renderPush(); if(ST.mode==='dup')
     + `<div class="sum">${['chk','alt','man','idle','nx','ok','all'].map(k=>`<button type="button" aria-pressed="${ST.view===k}" onclick="setView('${k}')"><small>${VIEWS[k][0]}</small><b>${n(cnt[k][0])}<i>개</i></b><span class="sub">주문 ${n(cnt[k][1])}줄</span><span class="desc">${esc(VIEWS[k][1])}</span></button>`).join('')}</div>`
     + `<div class="bar"><input class="in" id="q" placeholder="모델번호 · 제품명 · 품목코드 검색" value="${esc(ST.q)}" style="flex:1;min-width:200px" oninput="clearTimeout(ST.qt);ST.qt=setTimeout(()=>{ST.q=this.value;ST.page=0;render();$('q').focus();const v=$('q');v.setSelectionRange(v.value.length,v.value.length);},250)">`
     + `<label class="chk"><input type="checkbox" ${ST.d90?'checked':''} onchange="ST.d90=this.checked;ST.page=0;render()"> 최근 90일 주문만</label>`
-    + (ST.view==='chk'?`<button class="btn pri" ${bulkN?'':'disabled'} onclick="bulk()">이 목록 ${n(bulkN)}개 모두 확인</button>`:'')+`</div>`
+    + (ST.view==='chk'?`<button class="btn pri" ${bulkN?'':'disabled'} onclick="bulk()">이 목록 ${n(bulkN)}개 모두 확인</button>`:'')+`<button class="btn" style="margin-left:auto" onclick="dlMatch()" title="샵링커 모델 → 이카운트 품목코드 맞춘 결과 (지금 고른 대물 · 소모품 범위)">맞춘 결과 파일 받기</button>`+`</div>`
     + `<div class="tw"><table class="g"><thead><tr>`
     + `<th class="sl" style="width:15%"><small>샵링커</small>모델명</th><th class="sl" style="width:24%"><small>샵링커</small>제품명</th><th class="sl" style="width:7%"><small>샵링커</small>주문</th><th></th>`
     + `<th class="ec" style="width:12%"><small>이카운트</small>품목코드</th><th class="ec" style="width:15%"><small>이카운트</small>모델명</th><th class="ec"><small>이카운트</small>근거 · 다른 후보</th><th class="ec" style="width:64px"></th></tr></thead>`
@@ -263,7 +264,7 @@ function renderPush(){ const d=PU.d; if(!d) return pushLoad();
     + `<div class="guide"><b>이카운트에 넣는 법</b> · 이카운트 품목등록 › 웹자료올리기 › <b>품목 등록자료 변경하기</b> › 변경항목선택에서 칸 선택(규격 또는 검색창내용) → 아래 복사 내용을 표에 붙여넣기 → 저장(F8) · 처음에는 첫 줄만 붙여 저장 후 이카운트 품목 화면에서 값 확인 · 코드 맞추기에서 확인한 내용이 이 목록에 바로 반영 · 샵링커 모델명 정리는 [샵링커로 보낼 목록]</div>`
     + `<div class="sum">${['fill','diff','same','multi','all'].map(k=>`<button type="button" aria-pressed="${PU.st===k}" onclick="PU.st='${k}';PU.page=0;render()"><small>${k==='all'?'전체':PU_ST[k][0]}</small><b>${n(cnt[k])}<i>개</i></b><span class="desc">${esc(k==='all'?'위 칸 모두':PU_ST[k][2])}</span></button>`).join('')}</div>`
     + `<div class="bar"><input class="in" id="pq" placeholder="품목코드 · 품목명 · 모델명 검색" value="${esc(PU.q)}" style="flex:1;min-width:200px" oninput="clearTimeout(PU.qt);PU.qt=setTimeout(()=>{PU.q=this.value;PU.page=0;render();const v=$('pq');v.focus();v.setSelectionRange(v.value.length,v.value.length);},250)">`
-    + `<button class="btn pri" ${nSpec?'':'disabled'} onclick="pushCopy('spec')">규격 칸 복사 ${n(nSpec)}줄${kl}</button><button class="btn" ${nWin?'':'disabled'} onclick="pushCopy('win')">검색창내용 칸 복사 ${n(nWin)}줄${kl}</button><button class="btn" onclick="PU.d=null;pushLoad()">새로고침</button></div>`
+    + `<button class="btn pri" ${nSpec?'':'disabled'} onclick="pushCopy('spec')">규격 칸 복사 ${n(nSpec)}줄${kl}</button><button class="btn" ${nWin?'':'disabled'} onclick="pushCopy('win')">검색창내용 칸 복사 ${n(nWin)}줄${kl}</button><button class="btn" ${nSpec?'':'disabled'} onclick="dlPush('spec')" title="규격 칸 붙여넣기 내용을 파일로">규격 칸 파일</button><button class="btn" ${nWin?'':'disabled'} onclick="dlPush('win')" title="검색창내용 칸 붙여넣기 내용을 파일로">검색창내용 칸 파일</button><button class="btn" onclick="PU.d=null;pushLoad()">새로고침</button></div>`
     + `<div class="tw"><table class="g"><thead><tr><th class="ec" style="width:13%"><small>이카운트</small>품목코드</th><th class="ec" style="width:26%"><small>이카운트</small>품목명</th><th class="ec" style="width:17%"><small>이카운트</small>지금 규격</th><th></th><th class="sl" style="width:20%"><small>샵링커 → 이카운트로 보낼 값</small>모델명</th><th class="sl" style="width:8%"><small>샵링커</small>주문</th><th style="width:12%">상태</th></tr></thead>`
     + `<tbody>${P.length?P.map(r=>{ const st=PU_ST[r.st]||['-',''], kd=pkind(r);
         const ms=(r.ms||[]).length>1?(r.ms||[]).map(m=>`<div class="em">${esc(m)}</div>`).join(''):`<div class="em">${esc(r.m||'')}</div>`;
@@ -272,6 +273,21 @@ function renderPush(){ const d=PU.d; if(!d) return pushLoad();
     + (last>0?`<div class="pager">${Array.from({length:last+1},(_,i)=>i).filter(i=>i<2||i>last-2||Math.abs(i-PU.page)<3).map((i,ix,a)=>(ix&&i-a[ix-1]>1?'<span class="note">…</span>':'')+`<button class="btn" aria-current="${i===PU.page}" onclick="PU.page=${i};render();scrollTo(0,0)">${i+1}</button>`).join('')}</div>`:'')
     + `<p class="note" style="margin-top:10px">기준 ${esc(String(d.at||'').slice(0,16).replace('T',' '))} · 코드 맞추기에서 맞음 · TND 만인 모델을 이카운트 품목코드로 묶은 목록</p>`;
   hh(); }
+/* 파일 받기 — 쉼표로 나눈 표 파일(.csv, 한글 깨짐 없게 BOM) · 이 화면에서 만들어 바로 저장, 서버로 보내지 않음 */
+function dlFile(name,head,rows){ const q=v=>{ const t=String(v==null?'':v); return /[",\r\n]/.test(t)?'"'+t.replace(/"/g,'""')+'"':t; };
+  const txt='﻿'+[head,...rows].map(r=>r.map(q).join(',')).join('\r\n');
+  const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([txt],{type:'text/csv;charset=utf-8'})); a.download=name; document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); },500);
+  toast(`${name} · ${n(rows.length)}줄 받음`); }
+function dlTag(){ const d=new Date(), p=x=>String(x).padStart(2,'0'); return `${KINDS[ST.kind]}_${d.getFullYear()}${p(d.getMonth()+1)}${p(d.getDate())}`; }
+function dlPush(kind){ const L=pushLines(kind).map(x=>x.split('\t')); if(!L.length){ toast('받을 줄 없음',true); return; }
+  if(kind==='spec') dlFile(`이카운트_규격칸_${dlTag()}.csv`,['품목코드','규격구분','규격'],L); else dlFile(`이카운트_검색창내용칸_${dlTag()}.csv`,['품목코드','검색창내용'],L); }
+function dlSl(){ const R=slRows(false).filter(r=>r.st!=='ec2').map(r=>[r,slVal(r)]).filter(([r,v])=>v&&v!==r.raw&&!slBad(v));
+  if(!R.length){ toast('받을 줄 없음',true); return; }
+  dlFile(`샵링커_모델명_${dlTag()}.csv`,['상품코드','바꿀 모델명','지금 모델명','상품명'],R.map(([r,v])=>[r.pc,v,r.raw,r.nm||''])); }
+function dlMatch(){ if(!D) return; const R=D.rows.filter(r=>(ST.kind==='all'||kindOf(r)===ST.kind)&&(DONE[r.k]||r.st==='ok'));
+  if(!R.length){ toast('맞춘 줄 없음',true); return; }
+  dlFile(`코드맞춘결과_${dlTag()}.csv`,['샵링커 모델명','샵링커 제품명','이카운트 품목코드','이카운트 모델명','이카운트 품목명','주문 줄','구분'],
+    R.map(r=>{ const c=DONE[r.k]||((r.flow||[])[0]||''), e=ecOf(c)||{}; return [r.m,r.nm||'',c,e.md||'',e.nm||'',r.no||0,KINDS[kindOf(r)]]; })); }
 async function pushCopy(kind){ const L=pushLines(kind); if(!L.length){ toast('복사할 줄 없음',true); return; }
   const kl=ST.kind==='all'?'전체':KINDS[ST.kind];
   const go=await ask(kind==='spec'?'규격 칸 복사':'검색창내용 칸 복사',
@@ -329,7 +345,7 @@ function slRows(withQ){ const q=withQ?SL.q.toUpperCase().replace(/\s+/g,''):'';
   return ((SL.d&&SL.d.rows)||[]).filter(r=>(ST.kind==='all'||slKind(r)===ST.kind)&&(!q||[r.pc,r.raw,r.nm,r.ec,r.em,...(r.ecs||[])].join(' ').toUpperCase().replace(/\s+/g,'').includes(q))); }
 function slLines(){ return slRows(false).filter(r=>r.st!=='ec2').map(r=>[r,slVal(r)]).filter(([r,v])=>v&&v!==r.raw&&!slBad(v)).map(([r,v])=>[r.pc,v].join('\t')); }
 function slSet(pc,v,el){ SL.v[pc]=v; const r=((SL.d&&SL.d.rows)||[]).find(x=>x.pc===pc); const b=slBad(v.trim()); const m=$('slb_'+pc); if(m) m.textContent=b; if(el) el.style.borderColor=b?'var(--bad)':'';
-  const L=slLines(), c=$('slc'); if(c){ c.textContent=`모델명 복사 ${n(L.length)}줄${ST.kind==='all'?'':` (${KINDS[ST.kind]})`}`; c.disabled=!L.length; } }
+  const L=slLines(), c=$('slc'); if(c){ c.textContent=`모델명 복사 ${n(L.length)}줄${ST.kind==='all'?'':` (${KINDS[ST.kind]})`}`; c.disabled=!L.length; } const dd=$('sld'); if(dd) dd.disabled=!L.length; }
 function renderSl(){ const d=SL.d; if(!d) return slLoad();
   const all=(d.rows||[]), kc={all:0,big:0,sup:0,etc:0}; all.forEach(r=>{ if(r.st==='ec2') return; kc[slKind(r)]++; kc.all++; });
   const B=slRows(true), cnt={all:B.length}; Object.keys(SL_ST).forEach(k=>cnt[k]=B.filter(r=>r.st===k).length);
@@ -340,7 +356,7 @@ function renderSl(){ const d=SL.d; if(!d) return slLoad();
     + `<div class="guide"><b>샵링커에 넣는 법</b> · 샵링커 상품관리 › <b>상품정보통합수정</b> › 전체 내려받기(검색 시작일을 옛 날짜로 바꾼 뒤 검색) → 받은 파일에서 아래 상품코드 줄의 <b>모델명(F칸)</b>만 바꾸기 · 바꿀 줄만 남겨도 됨 → 올릴 때 수정항목은 <b>모델명만 체크</b> · 모델명 30자까지 · 줄 안 어느 칸에든 &lt;script 글자가 있으면 그 줄은 거부되니 그 태그만 지우기 · 이미 들어온 주문은 고치지 않음(주문서 만들 때 코드 맞춘 결과로 이어짐) · 샵링커에 바꾼 뒤 데이터센터 샵링커 모델 목록도 다시 넣어야 이 목록에서 빠짐</div>`
     + `<div class="sum">${['fix','diff','none','ec2','all'].map(k=>`<button type="button" aria-pressed="${SL.st===k}" onclick="SL.st='${k}';SL.page=0;render()"><small>${k==='all'?'전체':SL_ST[k][0]}</small><b>${n(cnt[k])}<i>개</i></b><span class="desc">${esc(k==='all'?'위 칸 모두':SL_ST[k][2])}</span></button>`).join('')}</div>`
     + `<div class="bar"><input class="in" id="sq" placeholder="샵링커 상품코드 · 상품명 · 모델명 · 이카운트 코드 검색" value="${esc(SL.q)}" style="flex:1;min-width:200px" oninput="clearTimeout(SL.qt);SL.qt=setTimeout(()=>{SL.q=this.value;SL.page=0;render();const v=$('sq');v.focus();v.setSelectionRange(v.value.length,v.value.length);},250)">`
-    + `<button class="btn pri" id="slc" ${L.length?'':'disabled'} onclick="slCopy()">모델명 복사 ${n(L.length)}줄${kl}</button><button class="btn" onclick="SL.d=null;slLoad()">새로고침</button></div>`
+    + `<button class="btn pri" id="slc" ${L.length?'':'disabled'} onclick="slCopy()">모델명 복사 ${n(L.length)}줄${kl}</button><button class="btn" id="sld" ${L.length?'':'disabled'} onclick="dlSl()" title="상품코드 · 바꿀 모델명 · 지금 모델명 · 상품명">파일 받기</button><button class="btn" onclick="SL.d=null;slLoad()">새로고침</button></div>`
     + `<div class="tw"><table class="g"><thead><tr><th class="sl" style="width:12%"><small>샵링커</small>상품코드</th><th class="sl" style="width:24%"><small>샵링커</small>상품명</th><th class="sl" style="width:13%"><small>샵링커</small>지금 모델명</th><th></th><th class="sl" style="width:17%"><small>샵링커로 보낼 값</small>바꿀 모델명</th><th class="sl" style="width:7%"><small>샵링커</small>주문</th><th class="ec" style="width:15%"><small>코드 맞춘 결과</small>이카운트 코드 · 모델명</th><th>상태</th></tr></thead>`
     + `<tbody>${P.length?P.map(r=>{ const st=SL_ST[r.st]||['-',''], kd=slKind(r), v=slVal(r), b=slBad(v);
         const ec=r.st==='ec2'?`${(r.ecs||[]).map(c=>`<div class="em">${esc(c)}</div>`).join('')}<button type="button" class="btn sm" style="margin-top:4px" onclick="openMerge(${esc(JSON.stringify(r.ecs||[]))})">하나로 모으기</button>`
