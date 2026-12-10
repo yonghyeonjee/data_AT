@@ -1046,6 +1046,8 @@ const P_PER=20;   /* 상품은 한 페이지에 20개 (2026-12-03) */
 /* 상품 구분 (2026-12-03) — a 전체 · b 대물(소모품이 아닌 것) · c 소모품(카테고리 토너·잉크 / 필터·소모품 / 리모컨·액세서리) */
 const P_CONS=new Set(['토너·잉크','필터·소모품','리모컨·액세서리']), P_KIND_NM={a:'전체',b:'대물',c:'소모품'};
 let pKind='a'; try{ const v=sessionStorage.getItem('dash_pkind'); if(v==='b'||v==='c') pKind=v; }catch(e){}
+const SH_MALL=CH.findIndex(c=>c.name==='시흥몰');   /* v484 — 시흥몰은 소모품을 팔지 않는다 · 시흥몰의 필터·리모컨·토너 분류 줄은 '기타'로 (소모품 구분에서 빠짐) */
+const cellCat=(ci,cat)=>(ci===SH_MALL&&P_CONS.has(cat))?'기타':cat;
 function kindOk(cat,k){ return k==='c'?P_CONS.has(cat):k==='b'?!P_CONS.has(cat):true; }
 let pSub=false;   /* v483 — 상위 상품 카드의 [구독] 칸 (구독 계약 모델별) */
 function syncKind(){ const sb=$('#pk-sub'); document.querySelectorAll('.pkind button').forEach(b=>{ const own=sb&&b.parentNode===sb.parentNode;
@@ -1996,22 +1998,23 @@ function selMonths(lo,hi){
   return s;}
 function prodAgg(useFilters,ci,kind){   /* ci 를 주면 그 채널 안에서만 (채널 화면 카테고리 구성) */
   const q=useFilters?pQ.toLowerCase():'';
-  const mset=selMonths(),byP={},byCat={};
+  const mset=selMonths(),byP={},byCat={},byCP={};   /* byCP[분류][상품] — 같은 상품도 시흥몰 줄은 '기타'로 가므로 분류 안 상품 금액은 따로 센다 (v484) */
   for(let k=0;k<PC.length;k++){
     const c=PC[k];
     if(!mset.has(c[0])||!inScope(c[1]))continue;
     if(ci!==undefined&&ci!==null&&c[1]!==ci)continue;
     if(useFilters&&pMall>=0&&c[1]!==pMall)continue;
-    const meta=PR[c[2]];
-    if(kind&&kind!=='a'&&!kindOk(meta[2],kind))continue;
+    const meta=PR[c[2]], cat=cellCat(c[1],meta[2]);
+    if(kind&&kind!=='a'&&!kindOk(cat,kind))continue;
     if(q&&meta[0].toLowerCase().indexOf(q)<0&&meta[1].toLowerCase().indexOf(q)<0)continue;
     const n=c[4]-c[5];
-    let t=byCat[meta[2]];if(!t)t=byCat[meta[2]]={g:0,r:0,n:0,q:0,cnt:new Set()};
+    let t=byCat[cat];if(!t)t=byCat[cat]={g:0,r:0,n:0,q:0,cnt:new Set()};
     t.g+=c[4];t.r+=c[5];t.n+=n;t.q+=c[3];t.cnt.add(c[2]);
-    if(useFilters&&pCat&&meta[2]!==pCat)continue;
+    const cp=byCP[cat]||(byCP[cat]={}), z=cp[c[2]]||(cp[c[2]]={q:0,g:0,r:0,n:0}); z.q+=c[3];z.g+=c[4];z.r+=c[5];z.n+=n;
+    if(useFilters&&pCat&&cat!==pCat)continue;
     let o=byP[c[2]];if(!o)o=byP[c[2]]={q:0,g:0,r:0,n:0};
     o.q+=c[3];o.g+=c[4];o.r+=c[5];o.n+=n;}
-  return {byP:byP,byCat:byCat};}
+  return {byP:byP,byCat:byCat,byCP:byCP};}
 function drawPareto(){
   if(!NP){$('#pareto').innerHTML='<text x="310" y="140" text-anchor="middle" '+AX+'>상품 데이터 없음</text>';$('#pa-note').textContent='';return;}
   const key=mkey(),pa=prodAgg(false);
@@ -2047,7 +2050,8 @@ function drawPareto(){
 }
 const CAT_OPEN=new Set();   /* 개요 카테고리 줄에서 펼쳐 둔 카테고리 */
 function catSubHtml(pa, cat, key){
-  const items=Object.keys(pa.byP).map(id=>({id:+id,o:pa.byP[id]})).filter(x=>PR[x.id][2]===cat&&x.o[key]>0).sort((x,y)=>y.o[key]-x.o[key]);
+  const cp=(pa.byCP&&pa.byCP[cat])||{};
+  const items=Object.keys(cp).map(id=>({id:+id,o:cp[id]})).filter(x=>x.o[key]>0).sort((x,y)=>y.o[key]-x.o[key]);
   const tot=items.reduce((s,x)=>s+x.o[key],0)||1, top=items.slice(0,10);
   if(!top.length) return '<div class="rk-sub"><div class="empty">상품 없음</div></div>';
   return '<div class="rk-sub" data-cat="'+esc(cat)+'">'+hbars(top.map(x=>({l:prLbl(x.id),v:x.o[key],q:x.o.q.toLocaleString()+'개',
@@ -2730,7 +2734,7 @@ function drawCvRight(ci,pa){
     const key=mkey();
     sub.innerHTML=catSubHtml(pa,cvCatOpen,key); sub.style.display=''; wf.style.display='none';
     tt.textContent=cvCatOpen+' · 상위 상품'; back.style.display='';
-    const n=Object.keys(pa.byP).filter(id=>PR[id][2]===cvCatOpen&&pa.byP[id][key]>0).length;
+    const cp=(pa.byCP&&pa.byCP[cvCatOpen])||{}, n=Object.keys(cp).filter(id=>cp[id][key]>0).length;
     nt.textContent=n+'종 · 누르면 상품 상세';
     sub.querySelectorAll('.rk').forEach(el=>{ el.onclick=e=>{e.stopPropagation();openPr(+el.dataset.id);};
       el.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();openPr(+el.dataset.id);}}; });
