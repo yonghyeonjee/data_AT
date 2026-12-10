@@ -958,9 +958,50 @@ window.SUB_SHOP_READY = true;
     f.addEventListener('click', function () { track('ss_chat_fab'); openChat(); });
     document.body.appendChild(f);
   }
+  /* 사이드 플로팅 (2026-12-09) — 쇼핑몰(시흥몰)에 떠 있는 것과 같은 구성을 구독센터 모든 화면에도: 1:1상담·전화문의·토너/잉크 검색·온라인 문의.
+     구독 상담 도우미는 바로 아래 둥근 단추가 맡는다. PC 는 올리면 글자가 펴지고, 모바일은 [문의] 단추를 눌러 편다. CFG.sideFloat === false 면 안 띄움 */
+  function sideFloat() {
+    if (CFG.sideFloat === false || document.getElementById('ssFloat')) return;
+    var tel = CFG.tel || (POL && POL.defaults && POL.defaults.tel) || '1588-4861', q = 'utm_source=gudok&utm_medium=floating';
+    var items = [
+      ['kakao', '1:1상담', 'https://pf.kakao.com/_NcxjaC/chat', '<img src="https://cdn.imweb.me/upload/S20250707ae7fbe71fb855/18d501a1f9513.png" alt="">', 1],
+      ['tel', '전화문의', 'tel:' + tel.replace(/[^0-9]/g, ''), '<img src="https://cdn.imweb.me/upload/S20250707ae7fbe71fb855/6130b2259e2a1.png" alt="">', 0],
+      ['toner', '토너/잉크 검색', 'https://www.samsungsh.co.kr/data/toner/index.html?' + q + '&utm_content=toner', '🖨️', 0],
+      ['inquiry', '온라인 문의', 'https://www.samsungsh.co.kr/main/html.php?htmid=service/inquiry_portal.html&' + q + '&utm_content=inquiry', '📝', 0]
+    ];
+    var w = document.createElement('div'); w.id = 'ssFloat'; w.className = 'ss-float'; w.setAttribute('role', 'complementary'); w.setAttribute('aria-label', '문의 바로가기');
+    w.innerHTML = '<div class="ss-float-list">' + items.map(function (it) {
+      return '<a class="ss-float-item" href="' + esc(it[2]) + '" data-float="' + it[0] + '"' + (it[4] ? ' target="_blank" rel="noopener"' : '') + '><span class="ss-float-ic">' + it[3] + '</span><span class="ss-float-tx">' + it[1] + '</span></a>';
+    }).join('') + '</div><button type="button" class="ss-float-tg" aria-expanded="false" aria-label="문의 바로가기 펴기"><span aria-hidden="true">＋</span><em>문의</em></button>';
+    w.addEventListener('click', function (ev) {
+      var a = ev.target.closest ? ev.target.closest('[data-float], .ss-float-tg') : null;
+      if (!a) return;
+      if (a.classList.contains('ss-float-tg')) { var on = !w.classList.contains('is-open'); w.classList.toggle('is-open', on); a.setAttribute('aria-expanded', on ? 'true' : 'false'); return; }
+      track('ss_float_click', { ss_float: a.getAttribute('data-float') });
+    });
+    document.body.appendChild(w);
+  }
+  /* 송년 기획전 띠 (2026-12-09) — 모든 구독센터 화면 인증점 띠 아래 얇은 한 줄 · 따라다니지 않고 × 로 닫으면 이 브라우저 세션 동안 안 뜬다 · 12/31 지나면 안 그린다 */
+  var YEAREND = { until: '2026-12-31', href: 'https://www.samsungsh.co.kr/board/view.php?bdId=blog&sno=213&utm_source=gudok&utm_medium=banner&utm_campaign=2612_yearend&utm_content=topbar' };
+  function drawYearBar() {
+    if (CFG.yearBar === false || document.getElementById('ssYearBar')) return;
+    var d = new Date(), today = d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
+    if (today > YEAREND.until) return;
+    try { if (sessionStorage.getItem('ss_yearbar_off')) return; } catch (e) {}
+    var bar = document.createElement('div'); bar.id = 'ssYearBar'; bar.className = 'ss-yearbar';
+    bar.innerHTML = '<a href="' + esc(YEAREND.href) + '" data-cta="yearend_bar"><span class="ss-yearbar-badge">🎄 송년기획전</span>' +
+      '<span class="ss-yearbar-txt"><b>12.01 ~ 12.31</b><em> · 혼수·입주·이사 사전예약 3배 혜택</em></span><span class="ss-yearbar-more">자세히 ›</span></a>' +
+      '<button type="button" aria-label="송년 기획전 안내 닫기">×</button>';
+    bar.querySelector('a').addEventListener('click', function () { track('ss_yearbar_click'); });
+    bar.querySelector('button').addEventListener('click', function () { try { sessionStorage.setItem('ss_yearbar_off', '1'); } catch (e) {} if (bar.parentNode) bar.parentNode.removeChild(bar); });
+    var tb = document.getElementById('ssTrustBar'), top = document.querySelector('.gd-top'), at = tb || top;
+    if (at && at.parentNode) at.parentNode.insertBefore(bar, at.nextSibling);
+    else if (root && root.parentNode) root.parentNode.insertBefore(bar, root);
+  }
   function drawBubble() {
     if (CFG.bubble === false || document.getElementById('ssBubble')) return;
     chatFab();
+    sideFloat();
     try { if (sessionStorage.getItem('ss_bubble_off')) return; } catch (e) {}
     var t = bubbleTexts(), tel = CFG.tel || (POL && POL.defaults && POL.defaults.tel) || '';
     var b = document.createElement('div'); b.id = 'ssBubble'; b.className = 'ss-bubble'; b.setAttribute('role', 'complementary');
@@ -1157,6 +1198,7 @@ window.SUB_SHOP_READY = true;
   }
   function start() {
     drawTrustBar();
+    drawYearBar();
     try { document.documentElement.classList.add('ss-lux'); } catch (e) {}
     if (navOnly) {
       drawNav(root);
