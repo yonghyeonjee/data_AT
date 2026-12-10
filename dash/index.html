@@ -867,7 +867,7 @@ body{background:
             <button data-t="c" aria-pressed="false">카테고리</button>
           </div>
         </div>
-        <div class="card-b"><div class="tabs pkind" role="group" aria-label="상품 구분"><button data-k="a" aria-pressed="true">전체</button><button data-k="b" aria-pressed="false">대물</button><button data-k="c" aria-pressed="false">소모품</button></div><div id="toppr"></div><div class="pager" id="tppager"></div></div>
+        <div class="card-b"><div class="tabs pkind" role="group" aria-label="상품 구분"><button data-k="a" aria-pressed="true">전체</button><button data-k="b" aria-pressed="false">대물</button><button data-k="c" aria-pressed="false">소모품</button><button data-k="s" aria-pressed="false" id="pk-sub" style="display:none" title="DPS 구독계약(올인원) · 신청일 기준">구독</button></div><div id="toppr"></div><div class="pager" id="tppager"></div></div>
       </div>
       <div class="sp5" id="finds"></div>
     </div>
@@ -1047,7 +1047,9 @@ const P_PER=20;   /* 상품은 한 페이지에 20개 (2026-12-03) */
 const P_CONS=new Set(['토너·잉크','필터·소모품','리모컨·액세서리']), P_KIND_NM={a:'전체',b:'대물',c:'소모품'};
 let pKind='a'; try{ const v=sessionStorage.getItem('dash_pkind'); if(v==='b'||v==='c') pKind=v; }catch(e){}
 function kindOk(cat,k){ return k==='c'?P_CONS.has(cat):k==='b'?!P_CONS.has(cat):true; }
-function syncKind(){ document.querySelectorAll('.pkind button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.k===pKind?'true':'false')); }
+let pSub=false;   /* v483 — 상위 상품 카드의 [구독] 칸 (구독 계약 모델별) */
+function syncKind(){ const sb=$('#pk-sub'); document.querySelectorAll('.pkind button').forEach(b=>{ const own=sb&&b.parentNode===sb.parentNode;
+  b.setAttribute('aria-pressed',(b.dataset.k==='s'?pSub:(b.dataset.k===pKind&&!(own&&pSub)))?'true':'false'); }); }
 let pSort='n'; try{ if(sessionStorage.getItem('dash_psort')==='q') pSort='q'; }catch(e){}   /* 상품 목록 정렬: n 금액 · q 수량 */
 let dirtyDetail=true;
 
@@ -1482,7 +1484,7 @@ function hbars(list,color,opt){
   return list.map((x,i)=>'<div class="rk"'+(x.id!==undefined?' data-id="'+x.id+'" tabindex="0" role="button"':' style="cursor:default"')+'>'
     +'<span class="rk-n">'+(st+i+1)+'</span><div class="rk-b"><div class="rk-t">'
     +'<span class="rk-nm">'+esc(x.l)+(x.sub?'<em>'+esc(x.sub)+'</em>':'')+'</span>'
-    +'<span class="rk-v">'+wonS(x.v)+'</span></div>'
+    +'<span class="rk-v">'+(opt&&opt.vf?opt.vf(x.v):wonS(x.v))+'</span></div>'
     +'<div class="rk-tr"><i style="width:'+Math.max(1,x.v/mx*100)+'%;background:'+(typeof color==='function'?color(st+i):color)+'"></i></div></div>'
     +'<div class="rk-m"><span class="rk-p">'+(x.q||'')+'</span><span class="rk-s">'+(x.note||'')+'</span></div></div>').join('');}
 
@@ -2048,6 +2050,9 @@ function catSubHtml(pa, cat, key){
 function drawTopPr(keep){
   if(!keep)tpPage=0;
   $('#ptabs').querySelectorAll('button').forEach(el=>el.setAttribute('aria-pressed',el.dataset.t===pTab));
+  const subOk=!!(SUBC&&SUBC.mrows)&&STORE_CH>=0&&inScope(STORE_CH);   /* v483 — 구독은 매장에서만 판다 · 범위에 매장(시흥)이 있을 때만 */
+  const sb=$('#pk-sub'); if(sb)sb.style.display=subOk?'':'none'; if(!subOk)pSub=false;
+  if(pSub){ syncKind(); drawSubTop(); return; }
   if(!NP){$('#toppr').innerHTML='<div class="empty">상품 데이터 없음</div>';$('#tp-note').textContent='';return;}
   syncKind();
   const key=mkey(),pa=prodAgg(false,undefined,pKind), kn=pKind==='a'?'':P_KIND_NM[pKind]+' · ';
@@ -2085,8 +2090,38 @@ function drawTopPr(keep){
     el.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();openPr(+el.dataset.id);}};});
   $('#tp-note').textContent=kn+items.length.toLocaleString()+'종 · 20개씩 · 누르면 상세';
 }
+/* v483 — 구독 계약 모델별 순위 · SUBC.models [모델, 품목] · SUBC.mrows [신청일, 모델, 0 유지·1 해지완료, 건, 총구독료, 구독기간(년) 합]
+   건수 순 · 해지완료는 건수·금액에서 빼고 줄 끝에 따로 · 총구독료는 계약 기간 전체 금액이라 일시불 매출과 섞지 않는다 */
+function drawSubTop(){
+  const M=SUBC.models||[], by={}; let n=0,tot=0,x=0;
+  for(const r of SUBC.mrows){ if(r[0]<a||r[0]>b)continue; const o=by[r[1]]||(by[r[1]]={n:0,tot:0,tm:0,x:0});
+    if(r[2]===1){o.x+=r[3];x+=r[3];continue;} o.n+=r[3];o.tot+=r[4];o.tm+=r[5];n+=r[3];tot+=r[4]; }
+  const ids=Object.keys(by), nm=ids.filter(i=>by[i].n>0).length, xs=v=>v?'해지 '+v+'건':'';
+  const sum='<div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:2px 0 12px">'
+    +[['구독 계약',n.toLocaleString()+'건'],['총구독료 (참고)',wonS(tot)],['모델 수',nm+'개'],['해지 (빠짐)',x+'건']].map((t,i)=>
+      '<div style="background:var(--ground);border-radius:6px;padding:7px 10px"><div style="font-size:11.5px;color:var(--muted)">'+t[0]+'</div>'
+      +'<div style="font-size:17px;font-weight:600'+(i===3&&x?';color:#B3261E':'')+'">'+t[1]+'</div></div>').join('')+'</div>';
+  const vf=v=>v.toLocaleString()+'건', foot=' · 신청일 기준 · 해지완료는 빼고 따로 · 총구독료는 계약 기간 전체 금액';
+  if(!ids.length){ $('#pv-title').textContent='상위 구독 모델'; $('#toppr').innerHTML='<div class="empty">이 기간에 신청된 구독 계약이 없습니다</div>'; $('#tp-note').textContent=''; $('#tppager').style.display='none'; return; }
+  if(pTab==='c'){
+    const cg={}; ids.forEach(i=>{ const c=(M[i]&&M[i][1])||'(분류 없음)', o=by[i], g=cg[c]||(cg[c]={n:0,tot:0,x:0,m:0}); g.n+=o.n;g.tot+=o.tot;g.x+=o.x; if(o.n)g.m++; });
+    const L=Object.keys(cg).map(c=>({c:c,o:cg[c]})).sort((p,q)=>q.o.n-p.o.n||q.o.tot-p.o.tot);
+    $('#pv-title').textContent='구독 카테고리';
+    $('#toppr').innerHTML=sum+hbars(L.map(z=>({l:z.c,sub:z.o.m+'개 모델',v:z.o.n,q:wonS(z.o.tot),note:xs(z.o.x)})),(i)=>i<PAL.length?PAL[i]:GREY,{vf:vf,mx:L.length?Math.max(1,L[0].o.n):1});
+    $('#tp-note').textContent=L.length+'개 품목'+foot; $('#tppager').style.display='none'; return; }
+  const L=ids.map(i=>({i:+i,o:by[i]})).sort((p,q)=>q.o.n-p.o.n||q.o.tot-p.o.tot);
+  tpPage=Math.max(0,Math.min(tpPage,Math.ceil(L.length/P_PER)-1)); const tst=tpPage*P_PER;
+  $('#pv-title').textContent='상위 구독 모델';
+  $('#toppr').innerHTML=sum+hbars(L.slice(tst,tst+P_PER).map(z=>{ const m=M[z.i]||['?',null];
+      return {l:m[0],sub:(m[1]||'분류 없음')+(z.o.n?' · '+(Math.round(z.o.tm/z.o.n*10)/10)+'년':''),v:z.o.n,q:wonS(z.o.tot),note:xs(z.o.x)}; }),
+    i=>i<3?'#1428A0':'#3E5BC9',{start:tst,vf:vf,mx:L.length?Math.max(1,L[0].o.n):1});
+  $('#tppager').style.display=''; drawPager($('#tppager'),tpPage,L.length,g=>{tpPage=g;drawTopPr(true);});
+  $('#tp-note').textContent=nm+'개 모델'+(L.length>P_PER?' · 20개씩':'')+foot;
+}
 $('#ptabs').querySelectorAll('button').forEach(el=>el.onclick=()=>{pTab=el.dataset.t;drawTopPr();});
-document.querySelectorAll('.pkind button').forEach(el=>el.onclick=()=>{ pKind=el.dataset.k; try{ sessionStorage.setItem('dash_pkind',pKind); }catch(e){}
+document.querySelectorAll('.pkind button').forEach(el=>el.onclick=()=>{ if(el.dataset.k==='s'){ pSub=true; drawTopPr(); return; }
+  if(el.parentNode.contains($('#pk-sub'))&&pSub){ pSub=false; pKind=el.dataset.k; try{ sessionStorage.setItem('dash_pkind',pKind); }catch(e){} drawTopPr(); drawPList(); drawAbar(); return; }
+  pKind=el.dataset.k; try{ sessionStorage.setItem('dash_pkind',pKind); }catch(e){}
   if(pCat&&!kindOk(pCat,pKind)) pCat=null;   /* 고른 카테고리가 이 구분에 없으면 푼다 */
   pPage=0; drawTopPr(); drawPList(); drawAbar(); });
 
