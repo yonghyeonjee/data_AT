@@ -4432,6 +4432,8 @@ NAV_ICON.supply  ='<svg viewBox="0 0 24 24"><path d="M20.6 13.4 13.4 20.6a2 2 0 
 const NAV_HIDE=new Set(['sale','daily','consult','quote']);
 /* 매장 묶음 [가격표 관리] — 매장 POP·가격표 메이커(/store/tag/)를 새 창으로. 탭이 아니라 따로 있는 화면이고 로그인은 이 화면 것을 같이 쓴다 */
 const TAG_LINK='<a class="it" href="/store/tag/" target="_blank" rel="noopener" onclick="sideClose()" title="매장 POP · 가격표 만들기 (새 창)"><svg viewBox="0 0 24 24"><path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg><span>가격표 관리</span><span class="ext">새 창 ↗</span></a>';
+/* 판매 및 재고 관리 묶음 [코드 확인] — 샵링커 모델 → 이카운트 품목코드 맞추기 · 이카운트/샵링커로 보낼 목록 · 중복 코드(/store/code/)를 새 창으로 (주문서 · 재고 권한) */
+const CODE_LINK='<a class="it" href="/store/code/" target="_blank" rel="noopener" onclick="sideClose()" title="샵링커 모델 → 이카운트 품목코드 맞추기 (새 창)"><svg viewBox="0 0 24 24"><path d="M4 7h10M4 12h7M4 17h10"/><path d="m15 14 3 3 4-5"/></svg><span>코드 확인</span><span class="ext">새 창 ↗</span></a>';
 const NAV_GROUPS=[['상담',['home','inbox','consult','quote','sub','customer','alerts']],['매장',['display','lucky','daily','sale']],['판매 및 재고 관리',['stock','order','supply','fee']],['현황',['stats','leave','report','online','assign','salechk']]];   /* v440: 재고 · 주문서 · 출고가 · 수수료를 한 묶음으로 */
 const NAV_LABEL={home:'홈', inbox:'상담', salechk:'전표 미확인', consult:'상담 입력', quote:'견적서', sub:'구독 관리', customer:'내 고객', alerts:'CRM', assign:'배정', stats:'상담 현황', leave:'일정(휴가)', lucky:'행운 이벤트'};
 /* 사이드바 바로가기 — 홈페이지 견적서·계산기를 새 창으로 */
@@ -4477,8 +4479,8 @@ function tabInfo(t){ const b=document.querySelector(`.tab[data-tab="${t}"]`); if
     badge:n?n.textContent:'', alarm:!!(n&&n.classList.contains('alarm'))}; }
 function syncNav(){
   const side=$('sideNav'), bn=$('bnav'); if(!side||!bn) return;
-  side.innerHTML=NAV_GROUPS.map(([g,ts])=>{ const items=ts.filter(t=>!NAV_HIDE.has(t)).map(tabInfo).filter(x=>x&&!x.hidden), tag=g==='매장'&&(PERMS||[]).includes('shop'); if(!items.length && !tag) return '';
-    return `<div class="grp">${g}</div>`+items.map(x=>`<button class="it${x.active?' active':''}" onclick="goTab('${x.t}');sideClose()">${NAV_ICON[x.t]||''}<span>${esc(x.label)}</span>${x.badge?`<span class="n${x.alarm?'':' soft'}">${esc(x.badge)}</span>`:''}</button>`).join('')+(tag?TAG_LINK:''); }).join('');
+  side.innerHTML=NAV_GROUPS.map(([g,ts])=>{ const items=ts.filter(t=>!NAV_HIDE.has(t)).map(tabInfo).filter(x=>x&&!x.hidden), tag=g==='매장'&&(PERMS||[]).includes('shop'), cl=g==='판매 및 재고 관리'&&['order','stock'].some(x=>(PERMS||[]).includes(x)); if(!items.length && !tag && !cl) return '';
+    return `<div class="grp">${g}</div>`+items.map(x=>`<button class="it${x.active?' active':''}" onclick="goTab('${x.t}');sideClose()">${NAV_ICON[x.t]||''}<span>${esc(x.label)}</span>${x.badge?`<span class="n${x.alarm?'':' soft'}">${esc(x.badge)}</span>`:''}</button>`).join('')+(tag?TAG_LINK:'')+(cl?CODE_LINK:''); }).join('');
   /* 하단 탭바 : 앞 4개 + 더보기(서랍) */
   /* 하단 4칸은 매장에서 손이 가장 많이 가는 순서 — 판매 입력이 [더보기] 안에 숨지 않게 */
   const vis=['home','inbox','customer','alerts','consult','sale','assign','stock','order','daily','report','online','supply','fee','quote','sub','customer','alerts','stats','salechk'].filter(t=>!NAV_HIDE.has(t)).map(tabInfo).filter(x=>x&&!x.hidden);
