@@ -57,6 +57,10 @@
 --   · 에이전트 묶음 e: ec.order_request.cust_phone · raw.godo_order_hist.data(39,713행) · crm.quote summary/quote json 가림 —
 --     fn_store_requests · core.f_godo_hist_apply · core.f_dps_godo_keys_refresh · fn_quote_public/page_list/page_get/feed · core.f_quote_store 전환.
 --   · upsert 함정: 'col = coalesce(excluded.col, 옛것)' 은 새 값과 옛 값의 가린 모양이 같으면 새 평문을 놓친다 → 들어온 평문 변수를 쓸 것.
+--   · 고객 정보만 가린다(사용자 결정 2026-12-14): pii.f_scrub 의 휴대폰 찾기를 앞뒤가 숫자가 아닌 곳으로 좁힘
+--     '(?<![0-9])01[016789][- .]?[0-9]{3,4}[- .]?[0-9]{4}(?![0-9])' — 주문번호·PG 거래 번호·송장(invoice·ship_no)·외부채널주문번호·
+--     카테고리명·입금계좌 같은 긴 숫자 안의 010… 은 더 안 가린다. 이미 잘못 가린 json 은 pii.f_rescrub(src, f, lim) 으로 사본에서 다시 가림
+--     (고도몰 이력 7,100행 · 주문 원장 6,865행 · 나머지 표 0). 고객 번호·주소·이메일·생일은 그대로 가려져 있다.
 --
 -- 아래는 이번에 새로 만든 작은 것들의 정의다. 큰 함수 본문은 DB 가 원본(select pg_get_functiondef('pii.f_mask_all'::regproc)).
 --   pii.f_missing · f_unmask_chunk · f_mask_trigger_on/off · f_mask_all · f_mask_chunk · f_canon · mask_snap · f_save_snap ·
