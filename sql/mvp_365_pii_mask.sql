@@ -82,7 +82,7 @@ begin
   return o;
 end $f$;
 revoke all on function pii.f_sweep_all() from public, anon, authenticated;
--- 매일 돌리기(승인 대기 — 아직 등록 안 함): select cron.schedule('pii-sweep', '30 18 * * *', $$select pii.f_sweep_all()$$);
+-- 매일 03:30 KST 돌리기 — 2026-12-14 등록함(job 26): select cron.schedule('pii-sweep', '30 18 * * *', $$select pii.f_sweep_all()$$);
 
 create or replace function pii.f_fill_len(p_lim int) returns int language plpgsql as $f$
 /* phone_len / phone_mob 옛 자료 채우기 (0 이 될 때까지) */
