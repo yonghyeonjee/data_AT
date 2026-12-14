@@ -11,7 +11,7 @@
 --   core.orders          recv_phone:p, recv_address:t, raw_payload:j
 --   crm.customer         phone:p, phone_alt:p, email:e, address:t, birth:d
 --   crm.consult          phone:p, raw_payload:j
---   crm.quote            phone:p, summary:j, quote:j
+--   crm.quote            phone:p, summary:j, quote:j, region:t (region 은 견적서 주소가 평문으로 들어가던 칸 — 2026-12-14 추가)
 --   crm.auto_send_queue  phone:p          crm.sms_message phone:p      crm.sms_optout phone:p
 --   crm.rental_contract  phone:p, address:t, raw:j      crm.submission customer_phone:p, raw_payload:j
 --   crm.web_inquiry      phone:p, email:e
@@ -50,6 +50,13 @@
 --   · 가린 값만 담게 된 색인 정리: crm.ix_cust_d8 · crm.ix_cust_email · ec.ec_customer_mobile_idx 지움, crm.ix_cust_phone 다시 만듦,
 --     가린 표 전부 VACUUM (지운 행에 남은 옛 평문 정리). WAL·PITR 백업에는 보관 기간 동안 옛 평문이 남는다.
 --   · 샵링커 edge 함수 접근 키를 코드에서 뺐다 — Vault 'sl_fn_key' 를 service_role 전용 public.fn_sl_fn_key() 로 읽는다(값은 그대로라 GitHub 설정 그대로).
+--
+--   · crm.quote.region(견적서 주소 57건)도 가림: 읽는 곳 fn_quote_public · core.f_quote_customer_lookup · 뷰 crm.v_inquiry(→ fn_inquiry_list)는
+--     coalesce(pii.f_get('crm.quote', id, 'region'), region) · core.f_quote_store upsert 는 excluded.region 대신 평문 v_addr.
+--     앞뒤 대조(pii.t_region_snap · 문의 목록 지역 · 공개 견적서 33개 · 고객 찾기 40건) md5 같음.
+--   · 에이전트 묶음 e: ec.order_request.cust_phone · raw.godo_order_hist.data(39,713행) · crm.quote summary/quote json 가림 —
+--     fn_store_requests · core.f_godo_hist_apply · core.f_dps_godo_keys_refresh · fn_quote_public/page_list/page_get/feed · core.f_quote_store 전환.
+--   · upsert 함정: 'col = coalesce(excluded.col, 옛것)' 은 새 값과 옛 값의 가린 모양이 같으면 새 평문을 놓친다 → 들어온 평문 변수를 쓸 것.
 --
 -- 아래는 이번에 새로 만든 작은 것들의 정의다. 큰 함수 본문은 DB 가 원본(select pg_get_functiondef('pii.f_mask_all'::regproc)).
 --   pii.f_missing · f_unmask_chunk · f_mask_trigger_on/off · f_mask_all · f_mask_chunk · f_canon · mask_snap · f_save_snap ·
