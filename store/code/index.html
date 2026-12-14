@@ -116,8 +116,13 @@ td.ar{color:#9aa3b5;font-weight:900;text-align:center;padding-left:2px;padding-r
 #toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#16203a;color:#fff;padding:10px 16px;border-radius:10px;font-weight:700;font-size:13.5px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:50;max-width:92vw}
 #toast.on{opacity:1}
 #toast.bad{background:var(--bad)}
-dialog{border:0;border-radius:14px;padding:18px 20px;max-width:min(680px,94vw);width:100%;box-shadow:0 12px 40px rgba(0,0,0,.25)}
+dialog{margin:auto;border:0;border-radius:14px;padding:18px 20px;max-width:min(680px,94vw);width:100%;box-shadow:0 12px 40px rgba(0,0,0,.25)}
 dialog::backdrop{background:rgba(10,16,30,.45)}
+#lgd{max-width:min(380px,94vw)}
+#lgd label.f{display:block;font-size:12.5px;font-weight:700;color:#556;margin:10px 0 4px}
+#lgd input.in{width:100%}
+#lgd .sv{display:flex;align-items:center;gap:6px;font-size:12.5px;margin-top:10px;color:#556}
+#lgErr{color:var(--bad);font-size:12.5px;min-height:18px;margin-top:8px}
 dialog h3{font-size:16px;font-weight:900;margin-bottom:10px}
 dialog .body{max-height:60vh;overflow:auto;font-size:13.5px;line-height:1.6}
 dialog .foot{display:flex;gap:8px;justify-content:flex-end;margin-top:14px}
@@ -132,17 +137,47 @@ dialog td,dialog th{border-bottom:1px solid #edf0f5;padding:4px 6px;text-align:l
   <div id="app"><p class="note" style="margin-top:20px">불러오는 중…</p></div>
 </main>
 <div id="toast"></div>
+<dialog id="lgd"><h3>상담센터 로그인</h3><p class="note" id="lgMsg">상담센터와 같은 아이디·비밀번호 · 로그인하면 상담센터도 같이 열립니다</p><label class="f" for="lgId">아이디</label><input class="in" id="lgId" type="text" autocomplete="username" autocapitalize="off" spellcheck="false" enterkeyhint="next"><label class="f" for="lgPw">비밀번호</label><input class="in" id="lgPw" type="password" maxlength="64" autocomplete="current-password" enterkeyhint="go"><label class="sv"><input type="checkbox" id="lgSave" checked> 아이디 저장</label><div id="lgErr"></div><div class="foot"><button class="btn" id="lgNo" type="button">닫기</button><button class="btn pri" id="lgOk" type="button">로그인</button></div></dialog>
 <dialog id="dlg"><h3 id="dlgT"></h3><div class="body" id="dlgB"></div><div class="foot"><button class="btn" id="dlgNo">취소</button><button class="btn pri" id="dlgOk">확인</button></div></dialog>
 <script>
 const SB_URL='https://wdahskrcpjooqhwwxjiu.supabase.co', SB_KEY='sb_publishable_O74WxjCsacx4G7Dtemgvlw_M9_6VtlW';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const n=v=>(Number(v)||0).toLocaleString('ko-KR');
-async function rpc(fn,args){ let ses='',code='',dev=''; try{ ses=localStorage.getItem('dc_session')||''; code=localStorage.getItem('staff_code')||''; dev=localStorage.getItem('dc_device')||''; }catch(e){}
+// 상담센터와 같은 기기 표시값(dc_device)·세션(dc_session) — 같은 브라우저면 한쪽에서 로그인하면 둘 다 열린다
+function devId(){ try{ let d=localStorage.getItem('dc_device'); if(!d){ d=Array.from(crypto.getRandomValues(new Uint8Array(12)),b=>b.toString(16).padStart(2,'0')).join(''); localStorage.setItem('dc_device',d); } return d; }catch(e){ return ''; } }
+// 로그인이 끊겨도 화면(입력한 값)은 그대로 두고 로그인 창을 띄운 뒤 같은 요청을 한 번 더 보낸다
+// 로그인 정보가 아예 없으면 서버에 묻지 않는다 — 빈 코드로 부르면 서버가 '틀린 코드'로 세어 기기·전체 잠금이 걸린다
+function hasLogin(){ try{ return !!(localStorage.getItem('dc_session')||localStorage.getItem('staff_code')); }catch(e){ return false; } }
+function needLogin(e){ return !!(e && (e.relogin || e.code==='28000')); }
+async function rpc(fn,args){
+  if(fn!=='fn_store_login' && !hasLogin() && !(await loginAsk())){ const e=new Error('상담센터 로그인이 필요합니다'); e.relogin=true; throw e; }
+  try{ return await rpc0(fn,args); } catch(e){ if(needLogin(e) && fn!=='fn_store_login' && await loginAsk(e.message)) return await rpc0(fn,args); if(needLogin(e)) e.relogin=true; throw e; } }
+async function rpc0(fn,args){ let ses='',code='',dev=devId(); try{ ses=localStorage.getItem('dc_session')||''; code=localStorage.getItem('staff_code')||''; }catch(e){}
   const h={apikey:SB_KEY,Authorization:'Bearer '+SB_KEY,'Content-Type':'application/json'}; if(ses) h['x-dc-session']=ses; if(dev) h['x-dc-device']=dev;
   const body=Object.assign({},args||{}); if('p_code' in body && !body.p_code) body.p_code=code||null;
   const r=await fetch(SB_URL+'/rest/v1/rpc/'+fn,{method:'POST',headers:h,body:JSON.stringify(body)}); const t=await r.text(); let j=null; try{ j=t?JSON.parse(t):null; }catch(e){}
   if(!r.ok){ const m=(j&&(j.message||j.hint))||t||('HTTP '+r.status); const e=new Error(String(m).replace(/^\[RELOGIN\]\s*/,'')); e.status=r.status; e.code=j&&j.code; e.relogin=/^\[RELOGIN\]/.test(String(m)); throw e; } return j; }
+let LG_P=null;
+function loginAsk(msg){ if(LG_P) return LG_P; LG_P=new Promise(res=>{ const d=$('lgd'); let busy=false;
+  $('lgMsg').textContent=msg&&!/필요합니다/.test(msg)?msg:'상담센터와 같은 아이디·비밀번호로 로그인';
+  try{ const nm=localStorage.getItem('dc_login_name'); $('lgId').value=nm||localStorage.getItem('staff_code')||''; $('lgSave').checked=nm!=='' ; }catch(e){}
+  $('lgPw').value=''; $('lgErr').textContent='';
+  const end=v=>{ d.onclose=null; if(d.open) d.close(); LG_P=null; res(v); };
+  const go=async()=>{ if(busy) return; const id=$('lgId').value.trim(), pw=$('lgPw').value;
+    if(!id){ $('lgErr').textContent='아이디를 입력하세요'; $('lgId').focus(); return; }
+    if(!pw){ $('lgErr').textContent='비밀번호를 입력하세요'; $('lgPw').focus(); return; }
+    busy=true; $('lgOk').textContent='확인 중…'; $('lgOk').disabled=true; $('lgErr').textContent='';
+    try{ const a=await rpc0('fn_store_login',{p_name:id,p_pass:pw});
+      try{ localStorage.setItem('dc_session',a.token); if(a.expires_at) localStorage.setItem('dc_session_exp',String(new Date(a.expires_at).getTime())); localStorage.setItem('staff_code',a.me); localStorage.removeItem('dc_pin_until');
+        if($('lgSave').checked) localStorage.setItem('dc_login_name',a.me); else localStorage.removeItem('dc_login_name'); }catch(e){}
+      $('lgPw').value=''; toast(`${a.me} 님, 로그인했습니다`); end(true); }
+    catch(e){ $('lgErr').textContent=e.message||'로그인 실패'; $('lgPw').value=''; $('lgPw').focus(); }
+    finally{ busy=false; $('lgOk').textContent='로그인'; $('lgOk').disabled=false; } };
+  $('lgOk').onclick=go; $('lgNo').onclick=()=>end(false);
+  $('lgId').onkeydown=e=>{ if(e.key==='Enter'){ e.preventDefault(); $('lgPw').focus(); } };
+  $('lgPw').onkeydown=e=>{ if(e.key==='Enter'){ e.preventDefault(); go(); } };
+  d.onclose=()=>end(false); d.showModal(); setTimeout(()=>($('lgId').value?$('lgPw'):$('lgId')).focus(),30); }); return LG_P; }
 let TT=null; function toast(msg,bad){ const t=$('toast'); t.textContent=msg; t.className='on'+(bad?' bad':''); clearTimeout(TT); TT=setTimeout(()=>t.className='',2600); }
 function ask(title,html,ok){ return new Promise(res=>{ const d=$('dlg'); $('dlgT').textContent=title; $('dlgB').innerHTML=html; $('dlgOk').textContent=ok||'확인';
   const done=v=>{ d.close(); $('dlgOk').onclick=$('dlgNo').onclick=null; d.onclose=null; res(v); };
@@ -183,7 +218,7 @@ function viewOf(r){ if(DONE[r.k]) return 'ok'; if(NX[r.k]) return 'nx'; if(r.st=
 async function load(){ const app=$('app');
   try{ const j=await rpc('fn_store_code_match',{p_code:null}); D=j.d||{rows:[]}; G=j.g||{}; IM=j.im||{}; NX=j.nx||{}; NW=j.nw||{mp:{},cp:{}}; DONE={}; $('me').textContent=`${j.me} 님`; D.rows.forEach((r,i)=>r._i=i); newCodes(); dupIndex(); render(); }
   catch(e){ D=null; $('me').textContent='';
-    app.innerHTML=`<div class="login"><p><b>상담센터 로그인 필요</b></p><p class="note">${esc(e.message||'')}</p><p><a class="btn pri" href="/store" target="_blank" style="text-decoration:none;display:inline-block">상담센터 열기 ↗</a></p><p class="note">로그인 후 이 화면 새로고침</p></div>`; } }
+    app.innerHTML=`<div class="login"><p><b>${e.relogin?'상담센터 로그인 필요':'불러오지 못함'}</b></p><p class="note">${esc(e.message||'')}</p><p><button class="btn pri" onclick="${e.relogin?'loginAsk().then(ok=>ok&&load())':'load()'}">${e.relogin?'로그인':'다시'}</button></p></div>`; } }
 
 function baseQ(){ const q=ST.q.toUpperCase().replace(/\s+/g,'');
   return D.rows.filter(r=>{ if(ST.d90&&!(r.n90>0)) return false; if(!q) return true;
