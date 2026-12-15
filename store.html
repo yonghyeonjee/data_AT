@@ -3825,6 +3825,7 @@ function wizMount(host, cfg){
         <td><div><b>${esc(r.channel||'')}</b> · ${esc(r.buyer||'')}</div><div class="sub mono">${esc(r.order_no)} · ${esc(r.at)}</div></td>
         <td style="max-width:520px">${(r.lines||[]).map(l=>{ const cands=l.cands||[], amb=(l.n_cand||0)>1;
           const code=c=>`<span class="mono" style="color:${amb?'#C88A0E':'#0F7B6C'};font-size:calc(11px * var(--font-scale))">${esc(c.code||'')}</span> ${esc(c.name||'')}${c.spec?` <span class="sub" style="display:inline">${esc(c.spec)}</span>`:''}`;
+          if(l.split) return slSplitCell(l.split,l.qty);
           if(!l.item_code) return `<div class="ell" title="${esc(l.product)}"><span class="tg bad">없음</span> ${esc(l.product)} <span class="sub" style="display:inline">×${n(l.qty)}</span></div>`;
           /* 확인 필요 = 같은 모델로 등록된 이카운트 품목이 여럿 — ③에서 고를 수 있게 코드·품목명을 전부 보여준다 */
           if(amb) return `<div class="cand-amb"><div class="sub" style="color:#C88A0E;font-weight:700">확인 필요 · 후보 ${cands.length}개 · 주문: ${esc(l.product)}${l.option?' / '+esc(l.option):''} ×${n(l.qty)}</div>${cands.slice(0,5).map(c=>`<div class="ell">${code(c)}</div>`).join('')}</div>`;
@@ -3851,7 +3852,7 @@ function wizMount(host, cfg){
   function groups(){
     const m=new Map();
     selRows().forEach(r=>(r.lines||[]).forEach(l=>{ const k=gkey(l); let g=m.get(k);
-      if(!g){ g={key:k,product:l.product,option:l.option,model:l.model,model_eff:l.model_eff,category:l.category,kind:l.kind,cands:l.cands||[],n_cand:l.n_cand||0,auto:l.item_code,auto_name:l.item_name,lines:[],qty:0}; m.set(k,g); }
+      if(!g){ g={key:k,product:l.product,option:l.option,model:l.model,model_eff:l.model_eff,category:l.category,kind:l.kind,cands:l.cands||[],n_cand:l.n_cand||0,auto:l.item_code,auto_name:l.item_name,split:l.split||null,lines:[],qty:0}; m.set(k,g); }
       g.lines.push({order_no:r.order_no,line:l.line}); g.qty+=Number(l.qty||0); }));
     return [...m.values()].sort((a,b)=>(a.auto?1:0)-(b.auto?1:0) || (b.n_cand-a.n_cand) || b.qty-a.qty);
   }
@@ -3868,14 +3869,14 @@ function wizMount(host, cfg){
       <div class="wiz-tw"><table><thead><tr><th style="min-width:260px">샵링커 상품 · 옵션</th><th style="width:60px" class="num">줄·수량</th><th style="min-width:300px">이카운트 품목</th><th style="width:88px">상태</th><th style="width:60px" title="이 상품↔품목 연결을 저장해 다음부터 자동으로 잡히게">기억</th></tr></thead>
       <tbody>${gs.map((g,i)=>{ const code=curCode(g), picked=!!S.picks[pkey(g)];
         const cur=g.cands.find(c=>c.code===code); const name=cur?cur.name:(S['nm_'+g.key]||'');
-        const st= !code?'<span class="tg bad">코드 없음</span>' : (g.n_cand>1&&!picked)?'<span class="tg warn">확인 필요</span>' : picked?'<span class="tg ok">직접 지정</span>':'<span class="tg ok">자동</span>';
-        return `<tr data-g="${i}">
+        const st= g.split?(code?'<span class="tg" style="background:#E0E7FF;color:#3730A3">낱개 자동</span>':'<span class="tg bad">낱개 코드 없음</span>') : !code?'<span class="tg bad">코드 없음</span>' : (g.n_cand>1&&!picked)?'<span class="tg warn">확인 필요</span>' : picked?'<span class="tg ok">직접 지정</span>':'<span class="tg ok">자동</span>';
+        return `<tr data-g="${i}"${g.split?' style="background:#EEF2FF"':''}>
           <td><div style="white-space:normal;line-height:1.45">${esc(g.product||'')}</div><div class="sub">${g.category?`<span class="tg n">${esc(g.category)}</span> `:''}${g.option?`옵션 ${esc(g.option)}`:''}${optDiff(g)?` <span class="tg opt">옵션엔 ${esc(g.model_eff)}</span>`:''}</div></td>
           <td class="num" data-l="줄 · 수량">${g.lines.length}줄 <span class="sub" style="display:inline">· ×${n(g.qty)}</span></td>
-          <td>${g.cands.length?`<select class="in cand" data-i="${i}">${!code?'<option value="">— 고르세요 —</option>':''}${g.cands.map(c=>`<option value="${esc(c.code)}" ${c.code===code?'selected':''}>${esc(c.code)} · ${esc(c.name||'')}${c.opt?' (옵션 모델)':''}</option>`).join('')}${code&&!cur?`<option value="${esc(code)}" selected>${esc(code)} · ${esc(name)}</option>`:''}<option value="__search">🔍 다른 품목 검색…</option></select>`
+          <td>${g.split?slSplitCell(g.split):g.cands.length?`<select class="in cand" data-i="${i}">${!code?'<option value="">— 고르세요 —</option>':''}${g.cands.map(c=>`<option value="${esc(c.code)}" ${c.code===code?'selected':''}>${esc(c.code)} · ${esc(c.name||'')}${c.opt?' (옵션 모델)':''}</option>`).join('')}${code&&!cur?`<option value="${esc(code)}" selected>${esc(code)} · ${esc(name)}</option>`:''}<option value="__search">🔍 다른 품목 검색…</option></select>`
             :`<div class="pick"><input class="in" data-s="${i}" placeholder="품목코드 · 이름 · 모델 검색" value="${esc(code||'')}" list="wzdl${i}" autocomplete="off"><datalist id="wzdl${i}"></datalist><span class="hit" data-h="${i}">${code?esc(name):''}</span></div>`}</td>
           <td data-l="상태">${st}</td>
-          <td data-l="다음부터 자동으로 (기억)"><input type="checkbox" data-r="${i}" ${S.remember.has(g.key)?'checked':''}></td></tr>`; }).join('')||'<tr><td colspan="5" style="text-align:center;padding:30px;color:#98A1B0">해당하는 상품이 없습니다</td></tr>'}</tbody></table></div>
+          <td data-l="다음부터 자동으로 (기억)">${g.split?'':`<input type="checkbox" data-r="${i}" ${S.remember.has(g.key)?'checked':''}>`}</td></tr>`; }).join('')||'<tr><td colspan="5" style="text-align:center;padding:30px;color:#98A1B0">해당하는 상품이 없습니다</td></tr>'}</tbody></table></div>
       <p class="sub" style="margin-top:10px">같은 상품·옵션은 한 줄로 묶었습니다 — 한 번 고르면 그 상품이 든 주문 전부에 적용됩니다. <b>기억</b>을 켜면 저장할 때 상품명↔품목 연결이 저장돼 다음부터 자동으로 잡힙니다.</p>`;
     host.querySelectorAll('.wiz-flt button[data-f]').forEach(b=>b.onclick=()=>{ S.flt3=b.dataset.f; r3(); });
     host.querySelectorAll('select.cand').forEach(sel=>sel.onchange=async()=>{ const g=gs[+sel.dataset.i];
@@ -3917,9 +3918,9 @@ function wizMount(host, cfg){
         <div class="h"><b>${esc(sp.channel||'')}</b><span class="mono">${esc(sp.order_no)}</span>${sp.already?'<span class="tg bad">이미 만든 주문</span>':''}<span class="r">${esc(String(sp.io_date))}</span></div>
         <div class="meta"><div><label>거래처</label><b>${esc(sp.cust_name||'—')}</b> <span class="mono sub" style="display:inline">${esc(sp.cust_code||'코드없음')}</span></div><div><label>출하창고</label><b>${esc(d.wh_name||d.wh)}</b></div><div><label>영업담당 · 판매담당자</label><b>${esc(sp.emp_code||'—')} · ${esc(sp.handler||'—')}</b></div><div><label>주문No. (샵링커)</label><b class="mono">${esc(sp.order_ref||'—')}</b></div><div><label>특이사항</label><b>${esc(sp.remark||'')}</b></div><div><label>택배비</label><b>${sp.fee_known?(Number(sp.ship_fee)?`${n(sp.ship_fee)}원${(sp.trk_n||1)>1?` · 운송장 ${sp.trk_n}건`:''}`:'없음')+(sp.fee_type?` <span class="sub" style="display:inline">${esc(sp.fee_type)}</span>`:''):'<span style="color:#C88A0E">미수집</span>'}</b></div><div><label>합계</label><b>${n(sp.amount)}원</b></div></div>
         <div style="overflow:auto"><table><thead><tr><th>#</th><th>품목코드</th><th>품목명</th><th>샵링커 상품 · 옵션</th><th class="num">수량</th><th class="num">단가</th><th class="num">금액</th><th class="num">재고</th><th>적요</th></tr></thead><tbody>
-          ${(sp.lines||[]).map(l=>`<tr${l.short?' style="background:#FFF6F5"':l.fee?' style="background:#F7F8FB"':''}><td class="sub">${l.fee?'배송':l.line}</td>
+          ${(sp.lines||[]).map(l=>`<tr${l.short?' style="background:#FFF6F5"':l.split?' style="background:#EEF2FF"':l.fee?' style="background:#F7F8FB"':''}><td class="sub">${l.fee?'배송':l.line+(l.sub?'-'+l.sub:'')}</td>
             <td class="mono" style="color:${l.item_code?'#0F7B6C':'#B3261E'}">${esc(l.item_code||'—')}</td><td>${esc(l.item_name||'')}</td>
-            <td class="sub" style="white-space:normal;max-width:360px">${esc(l.product||'')}${l.option?`<div>옵션 ${esc(l.option)}</div>`:''}</td>
+            <td class="sub" style="white-space:normal;max-width:360px">${l.split?`<div><span class="tg" style="background:#E0E7FF;color:#3730A3">${esc(l.split)} · 주문 금액 나눔</span></div>`:''}${esc(l.product||'')}${l.option?`<div>옵션 ${esc(l.option)}</div>`:''}</td>
             <td class="num">${n(l.qty)}</td><td class="num">${n(l.unit_price)}</td><td class="num">${n(l.amount)}</td>
             <td class="num" style="${l.short?'color:#B3261E;font-weight:700':''}">${l.fee?'—':n(l.have)+(l.short?' ⚠':'')}</td>
             <td class="sub mono" style="white-space:nowrap">${esc(l.remark||'')}</td></tr>`).join('')}</tbody></table></div></div>`).join('')}
@@ -4269,6 +4270,7 @@ function renderSlList(){
       <td><b>${esc(r.channel||'')}</b> · ${esc(r.buyer||'')}<small>${esc(r.order_no)} · ${esc(r.at)}</small></td>
       <td>${(r.lines||[]).map(l=>{ const cands=l.cands||[], amb=(l.n_cand||0)>1;
           const cand=c=>`<span class="code" style="color:${amb?'#C88A0E':'#0F7B6C'}">${esc(c.code||'')}</span> ${esc(c.name||'')}${c.spec?` <small style="display:inline;color:var(--faint)">${esc(c.spec)}</small>`:''}`;
+          if(l.split) return slSplitCell(l.split,l.qty);
           if(!l.item_code) return `<div><span class="miss">코드없음</span> ${esc(l.product)}</div>`;
           /* 확인 필요 = 같은 모델로 등록된 이카운트 품목이 여럿 — 코드·품목명을 전부 보여야 담당자가 고를 수 있다 */
           if(amb) return `<div class="cand-amb"><small style="display:block;color:#C88A0E;font-weight:700">확인 필요 · 후보 ${cands.length}개 · 주문: ${esc(l.product)}${l.option?' / '+esc(l.option):''} ×${Number(l.qty)}</small>${cands.slice(0,5).map(c=>`<div>${cand(c)}</div>`).join('')}</div>`;
@@ -4328,6 +4330,10 @@ async function submitOrder(){
   }catch(e){ toast(e.message,'bad'); }
   b.disabled=false; b.textContent='등록 (재고 차감)';
 }
+/* 패키지 낱개 (mvp_367) — 이카운트에 패키지 코드가 없는 4색 패키지 등은 주문서에 낱개 코드 n줄 · 금액은 주문 금액 1/n · 다른 바탕색 */
+function slSplitCell(sp,qty){ const e=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])), ps=(sp&&sp.parts)||[];
+  return `<div style="background:#EEF2FF;border-radius:6px;padding:3px 7px;margin:1px 0;line-height:1.5"><span style="display:inline-block;padding:1px 7px;border-radius:6px;background:#E0E7FF;color:#3730A3;font-weight:700;font-size:11px">낱개 ${ps.length}줄 · 금액 1/${ps.length}</span> <span style="color:#646D7C;font-size:11.5px">${e(sp&&sp.model)}${qty!=null?' ×'+Number(qty).toLocaleString():''} · 이카운트에 패키지 코드 없음</span>`
+    + ps.map(p=>`<div style="font-size:11.5px"><span style="font-family:ui-monospace,monospace;color:${p.code?'#0F7B6C':'#B3261E'}">${e(p.code||'코드 없음')}</span> ${e(p.name||p.part||'')}</div>`).join('')+'</div>'; }
 async function loadOrRecent(){
   try{ const d = await rpc('fn_store_orders',{p_code:CODE, p_limit:12});
     const rows=d.rows||[]; OR_CAN_SEND=!!d.can_send; OR_PENDING=d.pending_ids||[];
