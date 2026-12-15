@@ -691,8 +691,8 @@ function board(i){
     sub='AI 구독클럽 특별 혜택가 안내';
     cta=ok?`구독 구매 시 ${amt} 즉시 절감`:'';
     bh=`<div class="t"><i>♛</i>AI 구독 구매 시 체감 혜택가</div>${ok?`<div class="tag">▼ ${amt} 혜택</div>`:''}`;
-    bb=`<div class="b-final"><div><div class="t">구독 최종 혜택가</div><div class="d">${ok?(f<0?'카드 할인이 결제액보다 커서 남는 금액':'일시불 대비 약 '+(diff/l*100).toFixed(1)+'% 할인 효과'):''}</div></div><div class="b-price">${E(i,'fin','0','',1)}<small>원</small></div></div>
-        <div class="b-month ${c.mon?'':'empty'}"><div><div class="t">월 구독 납부 금액</div><div class="d">${sgnWon(c.mon)<0?'카드 할인이 구독료보다 커서 매달 남는 금액':'제휴카드 청구할인 반영 기준'}</div></div><div class="b-price"><em>월</em>${E(i,'mon','0','',1)}<small>원</small></div></div>${subNote(c)?`<div class="b-subn">${esc(subNote(c))}</div>`:''}`;
+    bb=`<div class="b-final"><div><div class="t">구독 최종 혜택가</div><div class="d">${ok?(f<0?'카드 할인이 결제액보다 큰 금액':'일시불 대비 약 '+(diff/l*100).toFixed(1)+'% 할인 효과'):''}</div></div><div class="b-price">${E(i,'fin','0','',1)}<small>원</small></div></div>
+        <div class="b-month ${c.mon?'':'empty'}"><div><div class="t">월 구독 납부 금액</div><div class="d">${sgnWon(c.mon)<0?'카드 할인이 구독료보다 큰 금액 · 실제 납부 0원':'제휴카드 청구할인 반영 기준'}</div></div><div class="b-price"><em>월</em>${E(i,'mon','0','',1)}<small>원</small></div></div>${subNote(c)?`<div class="b-subn">${esc(subNote(c))}</div>`:''}`;
     cond=`<div class="b-cond ${c.cond?'':'empty'}"><span>💳 적용 조건 :</span>${condSel(i)}</div>`;
   }
   return `<div class="board" style="${st}">
@@ -734,7 +734,7 @@ function card(i){
     ben=`<div class="ben-pr">
       <div class="pr-row pr-lump ${c.lump?'':'empty'}"><div class="t">일반 일시불 구매 시<small>정상 판매 기준가</small></div><div class="v">${E(i,'lump','0','',1)}원</div></div>
       <div class="pr-row pr-fin ${c.fin?'':'empty'}"><div class="t">구독 최종 혜택가${pct(c)}</div><div class="v">${E(i,'fin','0','',1)}<small>원</small></div></div>
-      <div class="pr-row pr-mon ${c.mon?'':'empty'}"><div class="t">월 구독 납부 금액<small>${sgnWon(c.mon)<0?'카드 할인이 구독료보다 커서 매달 남는 금액':'제휴카드 청구할인 반영 기준'}</small></div><div class="v"><em>월</em>${E(i,'mon','0','',1)}<small>원</small></div></div>${subNote(c)?`<div class="pr-subn">${esc(subNote(c))}</div>`:''}</div>`;
+      <div class="pr-row pr-mon ${c.mon?'':'empty'}"><div class="t">월 구독 납부 금액<small>${sgnWon(c.mon)<0?'카드 할인이 구독료보다 큰 금액 · 실제 납부 0원':'제휴카드 청구할인 반영 기준'}</small></div><div class="v"><em>월</em>${E(i,'mon','0','',1)}<small>원</small></div></div>${subNote(c)?`<div class="pr-subn">${esc(subNote(c))}</div>`:''}</div>`;
     foot=`<div class="c-cond ${c.cond?'':'empty'}">💳 ${condSel(i)}</div>`;
   }
   return `<div class="card" style="${themeVars()}">
@@ -746,7 +746,7 @@ function card(i){
     ${foot}
   </div>`;
 }
-function pct(c){ const l=+String(c.lump||'').replace(/\D/g,''), f=sgnWon(c.fin); return l>0&&f<0?'<small>카드 할인이 결제액보다 커서 남는 금액</small>':l>0&&f>0&&l>f?`<small>일시불 대비 약 ${((l-f)/l*100).toFixed(1)}% 할인</small>`:'<small>&nbsp;</small>'; }
+function pct(c){ const l=+String(c.lump||'').replace(/\D/g,''), f=sgnWon(c.fin); return l>0&&f<0?'<small>카드 할인이 결제액보다 큰 금액</small>':l>0&&f>0&&l>f?`<small>일시불 대비 약 ${((l-f)/l*100).toFixed(1)}% 할인</small>`:'<small>&nbsp;</small>'; }
 function render(){
   document.body.classList.toggle('ev',S.ev);
   const per=S.lay, n=S.cards.length, pages=per===1?n:Math.max(1,Math.ceil((n+1)/per));
@@ -1084,7 +1084,7 @@ document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&$('cat').classList
    금액 식은 구독센터 계산기(sdp/sub/sub_tab.js 의 SUB_CALC · 요금표 = DPS 수집 sub_plans_*.js · 카드표 sub_cards.js · 정책 sub_policy.js)를 그대로 부른다 — 식을 여기에 다시 쓰지 않는다.
    · 약정: 무상수리 요금제가 있는 연수 중 6년 이하 가장 긴 것 (없으면 6년 이하 가장 긴 연수의 가장 싼 요금제)
    · 선납: 왼쪽 [선납] 단계 (품목 한도를 넘으면 한도 안 가장 큰 단계) · 선납 할인율은 정책 prepay.rates
-   · 카드: 삼성카드 30만↑ — 월 할인을 다 뺀다. 월 납부액보다 크면 남는 금액을 '+6,650' 처럼 + 로 적는다 (v493 · 구독센터 계산기는 0원에서 자름)
+   · 카드: 삼성카드 30만↑ — 월 할인이 월 납부액보다 크면 넘는 금액을 '+6,650' 처럼 + 로 적는다 (v493). 넘는 금액은 지급되지 않는다(카드사 약관) — 작은 글에 '실제 납부 0원' 을 밝히고, 구독 최종 혜택가는 실제 결제 총액 (v498 · 구독센터 계산기 r.cardOver 와 같은 표기)
    · 월 구독 납부 금액 = 선납 뒤 월 납부액 − 카드 월 할인 (finalMonthly) · 구독 최종 혜택가 = 선납금 포함 실제 결제 총액 (expected · 포인트는 빼지 않음)
    · 손으로 고친 금액(_own_mon · _own_fin)은 자동 계산이 건드리지 않는다 — [모든 카드 구독가 다시 계산]만 덮어쓴다 */
 const SUB_BASE='https://db.samsungat.co.kr/sdp/sub/', SUB_CARD='삼성카드', SUB_TIER='30만↑', SUB_YEARS=6;
@@ -1118,17 +1118,18 @@ function subCalcOne(C,info){
   const cardOk=(C.cardNames()||[]).indexOf(SUB_CARD)>=0;
   const r=C.calc(info,plan,{prepay:pp,card:cardOk?SUB_CARD:'',tier:SUB_TIER,cardOn:cardOk});
   /* 카드 할인은 월 구독료에서 자르지 않고 다 뺀다 — 넘친 만큼은 고객에게 남는 금액이라 '+금액' 으로 적는다 (v493 · 2026-12-15 "고객입장에서 추가되는 금액이니까 할인을 넘어선 금액") */
-  const md=cardOk?Math.round((r.cardInfo&&r.cardInfo.md)||0):0, ct=cardOk?C.cardTotalOf(md,r.cardInfo,r.months):0;
-  const nm=Math.round(r.monthlyPay-md), nt=Math.round(r.expected+(r.cardTotal||0)-ct), sg=v=>v<0?'+'+(-v):String(v);
+  const md=cardOk?Math.round((r.cardInfo&&r.cardInfo.md)||0):0;
+  /* v498 · "실제 받는건 아니지만 할인이 넘어가는거지" — 넘는 금액은 지급되지 않으므로 월 금액만 '+넘는 금액' 으로 적고(실제 납부 0원), 구독 최종 혜택가는 실제 결제 총액(카드 할인은 월 납부액까지)으로 둔다 */
+  const nm=Math.round(r.monthlyPay-md), sg=v=>v<0?'+'+(-v):String(v);
   return {y:plan[0],care:C.splitCare(plan[1])[0],pp:r.prepay||0,ppAmt:Math.round(r.prepayAmt||0),rate:r.prepayRate||0,cm:md,card:cardOk,
-          mon:sg(nm),fin:sg(nt),m0:Math.round(plan[3]||0),d:subDataDate()}; }
+          mon:sg(nm),fin:String(Math.max(0,Math.round(r.expected||0))),m0:Math.round(plan[3]||0),d:subDataDate()}; }
 /* 모델명 아래 조건 한 줄 (v495 · "6년 약정 · 무상수리서비스 · 선납 없음 · 삼성카드" 처럼) — 자동 계산 값 그대로일 때만 · 행사 POP 에서는 안 보임 */
 function subCond(c){ const x=c&&c.sub; if(S.ev||!x||String(x.mon)!==String(c.mon||'').replace(/[^\d+]/g,'')) return '';
   return `${x.y}년 약정 · ${x.care==='무상수리'?'무상수리서비스':x.care} · ${x.pp?'선납 '+Math.round(x.pp*100)+'%':'선납 없음'}${x.card?' · 삼성카드':''}`; }
 /* 월 구독 납부 금액 아래 작은 글 — 자동 계산 값 그대로일 때만 (손으로 고치면 예전 문구) · 약정 · 케어는 모델명 아래 조건 줄로 옮김 (v495) */
 function subNote(c){ const x=c&&c.sub; if(!x||String(x.mon)!==String(c.mon||'').replace(/[^\d+]/g,'')) return '';
   const pre=x.pp?`선납금 ${won(x.ppAmt)}원(${Math.round(x.pp*100)}%${x.rate?' · '+Math.round(x.rate*100)+'% 할인':''}) 별도 · `:'';
-  return `${pre}${x.card?`삼성카드 청구할인 월 ${won(x.cm)}원 반영`:'카드 할인 전'}${String(x.mon)[0]==='+'?' (할인이 구독료보다 많아 남는 금액은 +로 표기)':''}`; }
+  return `${pre}${x.card?`삼성카드 청구할인 월 ${won(x.cm)}원 반영`:'카드 할인 전'}${String(x.mon)[0]==='+'?` (구독료보다 ${won(String(x.mon).slice(1))}원 큰 할인 · 넘는 금액은 지급되지 않음 · 실제 납부 월 0원)`:''}`; }
 async function subFill(force,quiet){
   if(subBusy){ subAgain=Math.max(subAgain,force?2:1); return subBusy; }
   subBusy=(async()=>{

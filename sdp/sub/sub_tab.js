@@ -14,6 +14,7 @@
       - 선납금: ROUND(총구독료 × 선납비율 / 1.1 / 개월, -2) × 개월 × 1.1
       - 제휴카드: 월 혜택 × 계약 개월 (삼성카드 70만↑ 구간은 월구독료 7만원 미만이면 기본할인만)
         단, 고객 화면에서는 월 납부액을 넘는 카드 할인은 월 납부액까지만 반영한다 (카드사 약관)
+        넘는 만큼(r.cardOver)은 지급되지 않는다 — 금액 계산에는 넣지 않고, 큰 글씨 월 금액만 '월 +6,650원' 으로 적고 바로 아래에 '실제 납부 월 0원' 을 밝힌다 (2026-12-15 · "실제 받는건 아니지만 할인이 넘어가는거지")
 ===== */
 /* 부르는 방법 두 가지
    1) 데이터를 먼저 넣고 부른다 (sub_view.js · 구독센터): window.SUB_INDEX 가 있으면 바로 시작
@@ -222,6 +223,7 @@ function main() {
     r.cardInfo = (o.cardOn && o.card) ? cardMonthly(o.card, o.tier, monthly) : { md: 0 };
     r.cardMonthly = Math.min(r.cardInfo.md, Math.max(0, r.monthlyPay));
     r.cardCapped = r.cardInfo.md > r.cardMonthly;
+    r.cardOver = Math.max(0, Math.round((r.cardInfo.md || 0) - Math.max(0, r.monthlyPay)));   // 카드 할인이 월 납부액을 넘는 만큼 — 지급되지 않는다 (표기용 · 총액 · 절감액에는 넣지 않음)
     r.cardTotal = cardTotalOf(r.cardMonthly, r.cardInfo, months);
     r.finalMonthly = Math.max(0, r.monthlyPay - r.cardMonthly);
     r.expected = total - r.prepayDisc - r.autoDisc - r.cardTotal;   // 선납금 포함 실제 결제 총액
@@ -627,9 +629,14 @@ function main() {
   }
   // 큰 글씨 한 줄 (하단 바·요약 박스)
   function ptMain(r) {
+    if (r.cardOver > 0 && r.finalMonthly < 0.5) return '월 +' + fmt(r.cardOver) + '원';   // 카드 할인이 월 납부액보다 큼 — 넘는 만큼을 + 로 (실제 납부 0원은 overNote 가 바로 아래에)
     if (!r.pointsAll || r.ptMode === 'cash') return '월 ' + fmt(r.finalMonthly) + '원';
     if (r.ptMode === 'full' && r.ptFullN) return r.ptFullN + '개월 0원';
     return '월 ' + fmt(r.netMonthly) + '원';
+  }
+  // 카드 할인이 월 납부액을 넘을 때 큰 글씨 아래 설명 — + 금액은 받는 돈이 아니다
+  function overNote(r) {
+    return r.cardOver > 0 && r.finalMonthly < 0.5 ? '실제 납부 월 0원 · 카드 할인이 월 납부액보다 ' + fmt(r.cardOver) + '원 커요 (넘는 금액은 지급되지 않아요)' : '';
   }
   // 작은 글씨 설명 (개월별 납부 흐름)
   function ptPlan(r) {
@@ -771,7 +778,7 @@ function main() {
           (ci2.extra ? row('프로모션 (최대 ' + cd.m + '개월)', '월 -' + fmt(ci2.extra) + '원') : '') + '</dl>';
         if (ci2.extra && cd.m && r.months > cd.m) h += '<p class="subtab-sub">※ ' + r.months + '개월 중 ' + cd.m + '개월까지는 월 -' + fmt(r.cardMonthly) + '원, 그 뒤는 기본 할인만 반영했습니다.</p>';
         if (ci2.promoOff) h += '<p class="subtab-sub">※ 이 구간의 추가 캐시백은 월 구독료 ' + fmt(ci2.min) + '원 이상일 때 적용되어 기본 청구할인만 반영했습니다.</p>';
-        if (r.cardCapped) h += '<p class="subtab-sub">※ 할인은 월 납부액(' + fmt(r.monthlyPay) + '원)까지만 적용됩니다.</p>';
+        if (r.cardCapped) h += '<p class="subtab-sub">※ 할인은 월 납부액(' + fmt(r.monthlyPay) + '원)까지만 적용됩니다.' + (r.cardOver > 0 ? ' 카드 할인이 ' + fmt(r.cardOver) + '원 더 커서 화면에는 +' + fmt(r.cardOver) + '원으로 표기하며, 넘는 금액은 지급되지 않습니다 (실제 납부 월 ' + fmt(r.finalMonthly) + '원).' : '') + '</p>';
       }
     }
     // 카드 유의사항: 선택한 카드 전용 + 공통
@@ -832,10 +839,12 @@ function main() {
         '<div class="subtab-cmp"><div><em>일시불 구매가</em><b>' + fmt(lump) + '원</b></div><i aria-hidden="true"></i>' +
         '<div class="is-sub"><em>' + r.years + (r.pointsAll && !cash ? '년 실제 구독료<small>포인트 구독료로 사용</small>' : r.pointsAll ? '년 결제 총액<small>포인트 ' + fmt(r.pointsAll) + 'P 별도</small>' : '년 구독 총액') + '</em><b>' + fmt(r.netTotal) + '원</b></div></div>' +
         (r.pointsAll ? '<span class="subtab-savebox-sub is-pt">' + esc(ptPlan(r)) + '</span>' : '') +
+        (overNote(r) ? '<span class="subtab-savebox-sub is-over">월 +' + fmt(r.cardOver) + '원 · ' + esc(overNote(r)) + '</span>' : '') +
         '<span class="subtab-savebox-sub">' + esc(cond) + '</span>' + '<button type="button" class="subtab-detail-go" data-detail>' + (state.open ? '최종 구독가 계산 내역 아래에 펼쳐져 있어요 ▾' : '최종 구독가 계산 내역 보기 ▾') + '</button>' + '</div>' :
       // 아니면 월 구독료 + 총액
       '<div class="subtab-monthbox" role="note"><span class="subtab-monthbox-label">선택한 혜택 적용 시 월 구독료</span>' +
         '<strong>' + esc(ptMain(r)) + '</strong>' + ptSumChip(r) + (r.pointsAll ? '<span class="subtab-savebox-sub is-pt">' + esc(ptPlan(r)) + '</span>' : '') +
+        (overNote(r) ? '<span class="subtab-savebox-sub is-over">' + esc(overNote(r)) + '</span>' : '') +
         '<span class="subtab-savebox-sub">' + r.years + (r.pointsAll && !cash ? '년 실제 구독료 ' : r.pointsAll ? '년 결제 총액 ' : '년 구독 총액 ') + fmt(r.netTotal) + '원 · ' + esc(cond) + '</span>' + '<button type="button" class="subtab-detail-go" data-detail>' + (state.open ? '최종 구독가 계산 내역 아래에 펼쳐져 있어요 ▾' : '최종 구독가 계산 내역 보기 ▾') + '</button>' + '</div>';
     if (POL.texts.notice) h += '<p class="subtab-note">' + esc(POL.texts.notice) + '</p>';   // 안내 작은 글씨는 [조건별 구독가 확인하기] 안에만 (2026-11-03)
     h = top + sum +
@@ -855,7 +864,7 @@ function main() {
     var memo = '[' + srcName + '] ' + r.years + '년 · ' + careLabel(r.care) + ' · 월 ' + fmt(r.monthly) + '원' +
       (r.prepay ? ' · 선납 ' + Math.round(r.prepay * 100) + '%' : '') +
       (r.cardTotal ? ' · ' + state.card + ' ' + tierLabel(state.tier) : '') +
-      ' → 월 납부 예상 ' + fmt(r.finalMonthly) + '원' + (r.pointsAll ? ' · 포인트 ' + fmt(r.pointsAll) + 'P' + (r.mpoints ? ' (멤버십 ' + fmt(r.mpoints) + 'P 포함)' : '') + ' · ' + ptPlan(r) + ' (실제 구독료 ' + fmt(r.netTotal) + '원)' : '');
+      ' → 월 납부 예상 ' + fmt(r.finalMonthly) + '원' + (r.cardOver > 0 && r.finalMonthly < 0.5 ? ' (카드 할인 초과 +' + fmt(r.cardOver) + '원 · 지급 안 됨)' : '') + (r.pointsAll ? ' · 포인트 ' + fmt(r.pointsAll) + 'P' + (r.mpoints ? ' (멤버십 ' + fmt(r.mpoints) + 'P 포함)' : '') + ' · ' + ptPlan(r) + ' (실제 구독료 ' + fmt(r.netTotal) + '원)' : '');
     var q = 'from=' + encodeURIComponent(CFG.source || 'goods') +
       '&product=' + encodeURIComponent((IDX.m[state.model] && IDX.cats[IDX.m[state.model][0]]) || CFG.productCat || '') +
       '&purpose=' + encodeURIComponent('신규구독') +
@@ -868,6 +877,7 @@ function main() {
       '<div class="subtab-bar-row"><span>월 납부 예상금액</span><s' + (discounted ? '' : ' hidden') + '>월 ' + fmt(r.monthly) + '원</s></div>' +
       '<div class="subtab-bar-row is-main"><span>' + (r.pointsAll && !cash ? '포인트 사용가' : r.cardTotal ? '제휴카드 적용가' : '혜택 적용가') + '</span><strong>' + esc(ptMain(r)) + '</strong><button type="button" class="subtab-bar-detail" data-detail aria-label="최종 구독가 계산 내역 보기">상세</button></div>' +
       (r.pointsAll ? '<div class="subtab-bar-row is-pt"><span>' + esc(ptPlan(r)) + '</span></div>' : '') +
+      (overNote(r) ? '<div class="subtab-bar-row is-pt is-over"><span>' + esc(overNote(r)) + '</span></div>' : '') +
       ctaHtml(consultBase() + q) + '</div>';
 
     els.panel.innerHTML = h;
