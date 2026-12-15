@@ -250,6 +250,8 @@ button:focus-visible,input:focus-visible,[tabindex]:focus-visible{outline:3px so
 .bmtb tr[data-pid]{cursor:pointer}
 .bmtb td{text-align:right;font-family:var(--mono);white-space:nowrap}.bmtb td.l,.bmtb th.l{text-align:left}.bmtb th{white-space:nowrap}   /* v499 — 숫자 칸을 머리글처럼 오른쪽 정렬 */
 .ksub{display:flex;justify-content:flex-end;align-items:center;gap:8px;padding:10px 14px 0;font-size:12.5px;color:var(--muted)}
+.kdtbw{overflow:hidden;position:relative}.kdtbw.cut::after{content:'';position:absolute;left:0;right:0;bottom:0;height:40px;background:linear-gradient(rgba(255,255,255,0),#fff);pointer-events:none}
+.kd-more{display:block;margin:8px auto 0}   /* v508 — 구독 비중 표는 왼쪽 카드 높이까지만 · 더보기로 펼침 */
 .kdvh{font-size:12.5px;font-weight:700;color:var(--ink-2);margin:4px 0 2px}
 @media (max-width:720px){.bmg{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .kdvenn text{font-family:var(--mono)}
@@ -1733,10 +1735,24 @@ function kdTrendPaint(ci,V){ KD_LAST={ci:ci,V:V};
       +kb.rows.map(r=>{ const g=r.v-r.v1, sh=shr(r); G+=g; S+=r.v1; return '<tr><td class="l">'+esc(r.l)+'</td><td>'+(g?sg(g):'–')+'</td><td class="acc">'+(r.v1?wonS(r.v1):'–')+'</td><td>'+(r.v?sg(r.v):'–')+'</td><td class="acc">'+(sh===null?'–':sh.toFixed(1)+'%')+'</td></tr>'; }).join('');
     const ts=(Math.max(0,G)+S)>0?pct(S,Math.max(0,G)+S):null;
     tb+='<tr class="tot"><td class="l">합계</td><td>'+sg(G)+'</td><td class="acc">'+wonS(S)+'</td><td>'+sg(G+S)+'</td><td class="acc">'+(ts===null?'–':ts.toFixed(1)+'%')+'</td></tr></tbody></table>'; }
-  tr.innerHTML='<div class="kdg">'+gb+'</div>'+(n?barChart(kb.rows.map(r=>Object.assign({},r,{v:Math.max(0,r.v-r.v1)+r.v1})),'#1428A0',true,{W:n<=8?640:900,H:n<=8?300:280,fs:n<=8?17:13,bwMax:n<=8?80:52,subColor:'#F26B1D',labColor:'#F26B1D',label:r=>{ const sh=shr(r); return sh===null?'':Math.round(sh)+'%'; }})+tb:'<div class="empty">자료 없음</div>');   /* v475 — 크게 · 구독 = 주황 · 아래 표 */
+  tr.innerHTML='<div class="kdg">'+gb+'</div>'+(n?barChart(kb.rows.map(r=>Object.assign({},r,{v:Math.max(0,r.v-r.v1)+r.v1})),'#1428A0',true,{W:n<=8?640:900,H:n<=8?300:280,fs:n<=8?17:13,bwMax:n<=8?80:52,subColor:'#F26B1D',labColor:'#F26B1D',label:r=>{ const sh=shr(r); return sh===null?'':Math.round(sh)+'%'; }})+(tb?'<div class="kdtbw">'+tb+'</div><button class="clearbtn kd-more" type="button" style="display:none"></button>':''):'<div class="empty">자료 없음</div>');   /* v475 — 크게 · 구독 = 주황 · 아래 표 */
   tr.querySelectorAll('.kdg button').forEach(x=>x.onclick=()=>{ KD_GRAN=x.dataset.g; try{ sessionStorage.setItem('dash_kdg',KD_GRAN); }catch(e){} kdTrendPaint(ci,V); });
   tn.innerHTML=({d:'일별',w:'주별',m:'월별'})[kb.mode]+' · '+n+'구간'+(KD_GRAN==='w'?' (3주 전부터 · 마지막 주는 고른 끝날까지)':KD_GRAN==='m'?' (3개월 전부터 · 마지막 달은 고른 끝날까지)':'')+' · <i class="kdl"></i>'+V.tl+' <i class="kdl acc"></i>'+V.tsl+' · 막대 위 숫자 = 그 기간의 구독 비중';
+  kdFit();
 }
+/* v508 — 구독 비중 표: 기본은 왼쪽 카드(매장 일반 · 구독) 높이에 맞춰 자르고 [더보기]로 전부 */
+let KD_MORE=false;
+function kdFit(){ const w=$('#kd-trend .kdtbw'), bt=$('#kd-trend .kd-more'); if(!w||!bt)return;
+  w.style.maxHeight=''; w.classList.remove('cut'); bt.style.display='none';
+  const lc=$('#kd-cmp')&&$('#kd-cmp').closest('.card'), rc=$('#kd-trend').closest('.card'); if(!lc||!rc)return;
+  const nat=c=>[...c.children].reduce((s,x)=>s+x.offsetHeight,0), ln=nat(lc), rn=nat(rc); if(!ln||!rn)return;
+  const stack=Math.abs(lc.getBoundingClientRect().top-rc.getBoundingClientRect().top)>4;   /* 좁은 화면(카드가 위아래로 쌓임)은 표 6줄쯤에서 자른다 */
+  const rows=w.querySelectorAll('tbody tr').length, ex=stack?w.offsetHeight-260:rn-ln+44;   /* 44 = 더보기 버튼 자리 */
+  if(ex<=60&&!KD_MORE)return;
+  if(!KD_MORE&&ex>60){ w.style.maxHeight=Math.max(96,w.offsetHeight-ex)+'px'; w.classList.add('cut'); }
+  if(KD_MORE||ex>60){ bt.style.display=''; bt.textContent=KD_MORE?'접기 ▴':'더보기 ▾ · 표 전체 '+rows+'줄';
+    bt.onclick=()=>{ KD_MORE=!KD_MORE; kdFit(); if(!KD_MORE)rc.scrollIntoView({block:'nearest'}); }; } }
+addEventListener('resize',()=>{ clearTimeout(kdFit.t); kdFit.t=setTimeout(kdFit,150); });
 document.querySelectorAll('#kd-view button').forEach(bt=>bt.addEventListener('click',()=>{ KD_VIEW=bt.dataset.k; try{ sessionStorage.setItem('dash_kdv',KD_VIEW); }catch(e){} if(KD_LAST) kdTrendPaint(KD_LAST.ci,KD_LAST.V); }));
 /* 두 원의 넓이 = 일반·구독 금액, 겹친 넓이 = 둘 다에 잡힌 금액(있을 때만) — 겹침 넓이에 맞는 중심 거리를 이분법으로 찾는다 */
 /* v474 — 구독 비중 [사원별]: 매장 사원마다 일반(DPS 실적) · 구독(구독계약 신청일 기준 · 해지 제외, 사원코드 → 실적 이름) */
