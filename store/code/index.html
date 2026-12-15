@@ -86,6 +86,9 @@ table.g td.slc{background:var(--slbg)}
 table.g td.ecc{background:var(--ecbg)}
 table.g tbody tr:hover td{filter:brightness(.985)}
 table.g tr.done td{opacity:.55}
+table.g tr.rc{outline:2.5px solid var(--bad);outline-offset:-2px}
+.rcw{margin-bottom:6px}
+.sum button.rcb b{color:var(--bad)}
 td.ar{color:#9aa3b5;font-weight:900;text-align:center;padding-left:2px;padding-right:2px;width:18px}
 .m{font-family:ui-monospace,Consolas,monospace;font-weight:800;font-size:14px;word-break:break-all}
 .mono{font-family:ui-monospace,Consolas,monospace}
@@ -202,7 +205,7 @@ function ask(title,html,ok){ return new Promise(res=>{ const d=$('dlg'); $('dlgT
   $('dlgOk').onclick=()=>done(true); $('dlgNo').onclick=()=>done(false); d.onclose=()=>{ if(!d.open) res(false); }; d.showModal(); }); }   // 창 두 개를 잇따라 열 때 앞 창의 늦은 close 가 뒤 창을 '취소'로 끝내지 않게
 
 const ST={mode:'match',view:'chk',kind:'all',page:0,q:'',d90:false,qt:null};
-let D=null, G={}, IM={}, DONE={}, ED={}, NX={}, NW={mp:{},cp:{}}, NEWC={};
+let D=null, G={}, IM={}, DONE={}, ED={}, MK={}, NX={}, NW={mp:{},cp:{}}, NEWC={};
 const VIEWS={
   chk:['확인만','추천 · 추측 코드가 이미 채워진 줄. 이카운트 코드 · 모델명이 맞으면 [확인]만 누르기'],
   alt:['후보 여럿','추측 코드는 있지만 비슷한 이카운트 품목이 여럿. 후보 중 바른 코드 골라 확인'],
@@ -210,6 +213,7 @@ const VIEWS={
   idle:['주문 없음','샵링커에 등록만 있고 주문이 한 번도 없는 모델. 주문서 · 재고에 영향 없어 나중에'],
   nx:['발행 안함','주문서를 만들지 않는 제품으로 표시한 모델. 코드 맞추기 · 샵링커 주문서 만들기 · 자동 주문서에서 모두 뺌 · [되돌리기]로 다시 넣기'],
   ok:['맞음','샵링커 모델 → 이카운트 코드가 이미 맞는 줄. 할 일 없음'],
+  rc:['재확인','잘못 확인한 것 같아 다시 볼 모델 · 빨간 테두리 · 맞으면 [확인] · 틀리면 [수정]으로 바른 코드'],
   all:['전체','위 칸 모두']};
 const KINDS={all:'전체',big:'대물',sup:'소모품',etc:'기타'};
 const SRC={alias:'별칭',alias_tnd:'별칭 · TND',item:'품목',item_tnd:'품목 · TND',name:'상품명'};
@@ -231,10 +235,16 @@ function ecHtml(code){ if(!code) return '<span class="em none">코드 없음</sp
   return `<div class="em">${esc(e.md||e.nm)}</div>${e.md&&e.nm&&e.nm!==e.md?`<div class="meta">${esc(e.nm)}</div>`:(!e.md?'<div class="meta">모델 칸 비어 있음 · 품목명 표시</div>':'')}`; }
 function guessOf(r){ return (!r.want&&r.st!=='ok')?G[r.k]:null; }
 function pick(r){ if(r.st==='ok') return ''; if(r.want) return r.want; const g=G[r.k]; return g?g.c:''; }
-function viewOf(r){ if(DONE[r.k]) return 'ok'; if(NX[r.k]) return 'nx'; if(r.st==='ok') return 'ok'; if(r.want) return 'chk'; const g=G[r.k]; if(g) return (r.st==='many'||g.alt===1)?'chk':'alt'; return (r.no||0)>0?'man':'idle'; }
+// 확인한 줄(이 화면에서 [확인] · 저장) — 원래 칸에 '확인함'으로 남김 · MK[k] = [칸, 코드, 누가, 언제, 재확인, 메모, 재확인 누가, 재확인 완료 누가, 언제]
+function confOf(r){ const m=MK[r.k]; return (m&&m[1]&&(r.st==='ok'||DONE[r.k]))?m:null; }
+function isDone(r){ return !!(DONE[r.k]||confOf(r)); }
+function guessView(r){ const ic=(r.c||[]).filter(x=>(x.s||[]).some(s=>s==='item'||s==='item_tnd')); return !ic.length?'man':ic.length>1?'alt':'chk'; }   // 옛 확인 기록은 칸이 없어 후보로 추정
+function rcOf(r){ const m=MK[r.k]; return m&&m[4]?m:null; }
+function rcOpen(r){ const m=rcOf(r); return !!(m&&!m[8]); }
+function viewOf(r){ if(isDone(r)){ const m=MK[r.k]; return (m&&m[0])||guessView(r); } if(NX[r.k]) return 'nx'; if(r.st==='ok') return 'ok'; if(r.want) return 'chk'; const g=G[r.k]; if(g) return (r.st==='many'||g.alt===1)?'chk':'alt'; return (r.no||0)>0?'man':'idle'; }
 
 async function load(){ const app=$('app');
-  try{ const j=await rpc('fn_store_code_match',{p_code:null}); D=j.d||{rows:[]}; G=j.g||{}; IM=j.im||{}; NX=j.nx||{}; NW=j.nw||{mp:{},cp:{}}; DONE={}; ED={}; $('me').textContent=`${j.me} 님`; D.rows.forEach((r,i)=>r._i=i); newCodes(); dupIndex(); render(); }
+  try{ const j=await rpc('fn_store_code_match',{p_code:null}); D=j.d||{rows:[]}; G=j.g||{}; IM=j.im||{}; NX=j.nx||{}; NW=j.nw||{mp:{},cp:{}}; MK=j.mk||{}; DONE={}; ED={}; $('me').textContent=`${j.me} 님`; D.rows.forEach((r,i)=>r._i=i); newCodes(); dupIndex(); render(); }
   catch(e){ D=null; $('me').textContent='';
     app.innerHTML=`<div class="login"><p><b>${e.relogin?'상담센터 로그인 필요':'불러오지 못함'}</b></p><p class="note">${esc(e.message||'')}</p><p><button class="btn pri" onclick="${e.relogin?'loginAsk().then(ok=>ok&&load())':'load()'}">${e.relogin?'로그인':'다시'}</button></p></div>`; } }
 
@@ -245,14 +255,16 @@ function baseQ(){ const q=ST.q.toUpperCase().replace(/\s+/g,'');
 function base(){ return baseQ().filter(r=>ST.kind==='all'||kindOf(r)===ST.kind); }
 
 function render(){ if(ST.mode==='push') return renderPush(); if(ST.mode==='dup') return renderDup(); if(ST.mode==='sl') return renderSl(); if(!D) return; const Q=baseQ(), kc={all:[0,0],big:[0,0],sup:[0,0],etc:[0,0]};
-  Q.forEach(r=>{ const vv=viewOf(r); if(vv==='ok'||vv==='nx') return; const k=kindOf(r); kc[k][0]++; kc.all[0]++; kc[k][1]+=r.no||0; kc.all[1]+=r.no||0; });
-  const B=base(), cnt={chk:[0,0],alt:[0,0],man:[0,0],idle:[0,0],nx:[0,0],ok:[0,0],all:[0,0]};
-  B.forEach(r=>{ const v=viewOf(r); cnt[v][0]++; cnt[v][1]+=r.no||0; cnt.all[0]++; cnt.all[1]+=r.no||0; });
-  const rows=ST.view==='all'?B:B.filter(r=>viewOf(r)===ST.view);
+  Q.forEach(r=>{ const vv=viewOf(r); if(vv==='ok'||vv==='nx'||isDone(r)) return; const k=kindOf(r); kc[k][0]++; kc.all[0]++; kc[k][1]+=r.no||0; kc.all[1]+=r.no||0; });
+  const B=base(), cnt={rc:[0,0,0],chk:[0,0,0],alt:[0,0,0],man:[0,0,0],idle:[0,0,0],nx:[0,0,0],ok:[0,0,0],all:[0,0,0]};
+  B.forEach(r=>{ const v=viewOf(r), d=isDone(r)?2:0; cnt[v][d]++; cnt.all[d]++; if(!d){ cnt[v][1]+=r.no||0; cnt.all[1]+=r.no||0; }
+    if(rcOf(r)){ if(rcOpen(r)){ cnt.rc[0]++; cnt.rc[1]+=r.no||0; } else cnt.rc[2]++; } });
+  // 안 한 줄 먼저 · 확인함은 아래 (재확인 칸은 재확인 안 끝난 줄 먼저)
+  const rows=(ST.view==='all'?B:ST.view==='rc'?B.filter(r=>rcOf(r)):B.filter(r=>viewOf(r)===ST.view)).map((r,ix)=>[ST.view==='rc'?(rcOpen(r)?0:1):(isDone(r)?1:0),ix,r]).sort((a,b)=>a[0]-b[0]||a[1]-b[1]).map(x=>x[2]);
   const per=50, last=Math.max(0,Math.ceil(rows.length/per)-1); ST.page=Math.min(ST.page,last); const P=rows.slice(ST.page*per,ST.page*per+per);
-  const bulkN=ST.view==='chk'?rows.filter(r=>!DONE[r.k]).length:0;
+  const bulkN=ST.view==='chk'?rows.filter(r=>!isDone(r)).length:0;
   $('app').innerHTML=`<div class="kind" role="group" aria-label="대물 · 소모품 구분">${Object.keys(KINDS).map(k=>`<button type="button" aria-pressed="${ST.kind===k}" onclick="setKind('${k}')">${KINDS[k]}<i>남은 ${n(kc[k][0])}개 · 주문 ${n(kc[k][1])}줄</i></button>`).join('')}</div>`
-    + `<div class="sum">${['chk','alt','man','idle','nx','ok','all'].map(k=>`<button type="button" aria-pressed="${ST.view===k}" onclick="setView('${k}')"><small>${VIEWS[k][0]}</small><b>${n(cnt[k][0])}<i>개</i></b><span class="sub">주문 ${n(cnt[k][1])}줄</span><span class="desc">${esc(VIEWS[k][1])}</span></button>`).join('')}</div>`
+    + `<div class="sum">${['rc','chk','alt','man','idle','nx','ok','all'].map(k=>`<button type="button" class="${k==='rc'&&cnt.rc[0]?'rcb':''}" aria-pressed="${ST.view===k}" onclick="setView('${k}')"><small>${VIEWS[k][0]}</small><b>${n(cnt[k][0])}<i>개</i></b><span class="sub">주문 ${n(cnt[k][1])}줄${cnt[k][2]?` · ${k==='rc'?'재확인 끝':'확인함'} ${n(cnt[k][2])}`:''}</span><span class="desc">${esc(VIEWS[k][1])}</span></button>`).join('')}</div>`
     + `<div class="bar"><input class="in" id="q" placeholder="모델번호 · 제품명 · 품목코드 검색" value="${esc(ST.q)}" style="flex:1;min-width:200px" oninput="clearTimeout(ST.qt);ST.qt=setTimeout(()=>{ST.q=this.value;ST.page=0;render();$('q').focus();const v=$('q');v.setSelectionRange(v.value.length,v.value.length);},250)">`
     + `<label class="chk"><input type="checkbox" ${ST.d90?'checked':''} onchange="ST.d90=this.checked;ST.page=0;render()"> 최근 90일 주문만</label>`
     + (ST.view==='chk'?`<button class="btn pri" ${bulkN?'':'disabled'} onclick="bulk()">이 목록 ${n(bulkN)}개 모두 확인</button>`:'')+`<button class="btn" style="margin-left:auto" onclick="dlMatch()" title="샵링커 모델 → 이카운트 품목코드 맞춘 결과 (지금 고른 대물 · 소모품 범위)">맞춘 결과 파일 받기</button>`+`</div>`
@@ -267,23 +279,25 @@ function setKind(k){ ST.kind=k; ST.page=0; render(); }
 function hh(){ const h=document.querySelector('header'); if(h) document.documentElement.style.setProperty('--hh',h.offsetHeight+'px'); }
 addEventListener('resize',hh);
 
-function rowHtml(r){ const i=r._i, g=guessOf(r), done=DONE[r.k], ed=!!ED[r.k], isok=(r.st==='ok'||!!done)&&!ed, cur=done||(r.st==='ok'?((r.flow||[])[0]||''):pick(r));
+function rowHtml(r){ const i=r._i, g=guessOf(r), cf=confOf(r), done=DONE[r.k]||(cf?((r.flow||[])[0]||cf[1]):''), ed=!!ED[r.k], rcm=rcOf(r), rco=rcOpen(r), isok=(r.st==='ok'||!!done)&&!ed, cur=done||(r.st==='ok'?((r.flow||[])[0]||''):pick(r));
   const pcs=(r.pcs||[]).slice(0,2).map(esc).join(' · ')+(r.npc>2?` 외 ${r.npc-2}`:'');
   const kd=kindOf(r), kt=`<span class="tag ${kd==='big'?'k1':kd==='sup'?'k2':'k3'}">${KINDS[kd]}</span>`;
   let why;
   if(ed) why=`<span class="tag y">수정 중</span><div class="why">지금 연결 ${esc(ED[r.k])} · 바른 품목코드 넣고 [확인] · 예전 연결은 빠짐</div>`;
-  else if(done) why=`<span class="tag ok">확인함</span>`;
+  else if(done) why=`<span class="tag ok">확인함</span>${cf&&cf[2]?`<div class="why">${esc(cf[2])} · ${esc(cf[3]||'')}</div>`:''}`;
   else if(r.st==='ok') why=`<span class="tag ok">맞음</span>`;
   else if(r.want) why=`<span class="tag ok">추천</span><div class="why">후보가 하나로 정해진 코드${r.st==='tnd'?' · 이카운트 코드에 /TND 가 붙어 있어 주문 변환이 못 찾던 줄':''}</div>`;
   else if(g) why=`<span class="tag y">추측</span><div class="why">${esc(g.why||'')}${g.alt>1?` · 후보 ${n(g.alt)}개`:''}</div>`;
   else { const nc=NEWC[r.k]; why='<span class="tag bad">후보 없음</span><div class="why">이카운트에 맞는 품목 없음 · 있으면 품목코드 직접 입력</div>'
     + (nc?`<div class="newc">새 코드 추천 <b>${esc(nc)}</b><button type="button" class="btn sm" onclick="copyTxt('${esc(nc)}\t${esc(r.m)}','${esc(nc)} · ${esc(r.m)} 복사')">복사</button></div><div class="why">기존 코드와 겹치지 않는 다음 번호 · 이카운트에 이 코드 · 모델명으로 품목 등록 → 품목 동기화(하루 2번) 뒤 [확인]</div>`:''); }
   if(NX[r.k]&&!done&&!ed) why=`<span class="tag nx">발행 안함</span><div class="why">${esc(NX[r.k][0]||'')} · ${esc(NX[r.k][1]||'')} 표시 · 코드 맞추기 · 주문서 만들기에서 뺌</div>`;
+  if(rcm) why=(rco?`<div class="rcw"><span class="tag bad">재확인</span><div class="why">${esc(rcm[5]||'다시 보기')} · ${esc(rcm[6]||'')} 표시 · 맞으면 [확인] · 틀리면 [수정]</div></div>`+why
+    :`<div class="rcw"><span class="tag ok">재확인 끝</span><div class="why">${esc(rcm[7]||'')} · ${esc(rcm[8]||'')}</div></div>`+(done&&!ed?'':why));   // 재확인 끝 = 확인함 · 같은 줄 두 번 안 씀
   const others=(r.c||[]).filter(x=>x.c!==cur);
   const dk=[cur,...others.map(x=>x.c)].find(c=>c&&DUPS.has(String(c).toUpperCase())), dg=dk?DUPM[String(dk).toUpperCase()]:null;
   const dupt=dg?`<div class="res"><span class="tag bad">중복 코드</span> <span class="note">이카운트에 같은 물건이 ${dg.map(esc).join(' · ')} 로 나뉘어 있음</span> <button type="button" class="btn sm red" onclick="openMerge(${esc(JSON.stringify(dg))})">하나로 모으기</button></div>`:'';
   const cands=others.length&&!isok?`<div class="cands">${others.map(x=>{ const e=ecOf(x.c); return `<button type="button" onclick="fill(${i},'${esc(x.c)}')" title="${esc((x.s||[]).map(s=>SRC[s]||s).join(' · '))} · ${esc(x.n||'')}"><b class="mono">${esc(x.c)}</b> ${esc(((e&&(e.md||e.nm))||x.n||'').slice(0,24))}${x.off?' · 쓰지 않는 품목':''}</button>`; }).join('')}</div>`:'';
-  return `<tr class="${done?'done':''}" id="r${i}">`
+  return `<tr class="${rco?'rc':done&&!ed?'done':''}" id="r${i}">`
     + `<td class="slc"><div class="m">${esc(r.m)}</div><div style="margin-top:4px">${kt}</div></td>`
     + `<td class="slc"><div class="nm">${esc((r.nm||'').slice(0,80))||'<span class="note">주문 0건 · 샵링커 상품명 없음</span>'}</div><div class="meta">상품코드 ${pcs||'-'}</div></td>`
     + `<td class="slc num"><b>${n(r.no)}</b>줄${r.n90?`<div class="meta">90일 ${n(r.n90)}</div>`:''}${r.last?`<div class="meta">${esc(r.last)}</div>`:''}</td>`
@@ -291,7 +305,7 @@ function rowHtml(r){ const i=r._i, g=guessOf(r), done=DONE[r.k], ed=!!ED[r.k], i
     + `<td class="ecc code">${isok?`<span class="fixed">${esc(cur)}</span>`:`<input class="in" id="c${i}" value="${esc(cur)}" placeholder="품목코드" aria-label="${esc(r.m)} 이카운트 품목코드" oninput="$('em${i}').innerHTML=ecHtml(this.value)" onkeydown="if(event.key==='Enter')save(${i})">`}</td>`
     + `<td class="ecc" id="em${i}">${ecHtml(cur)}</td>`
     + `<td class="ecc">${why}${cands}${dupt}<div class="res" id="res${i}"></div></td>`
-    + `<td class="ecc">${NX[r.k]&&!done&&!ed?`<button class="btn sm" onclick="noOrder(${i},false)">되돌리기</button>`:isok?`<button class="btn sm" onclick="editRow(${i})" title="잘못 확인 · 저장한 코드를 다른 품목코드로 바꾸기">수정</button>`:`<button class="btn pri" onclick="save(${i})">확인</button>${ed?`<button class="btn sm" style="margin-top:6px" onclick="editRow(${i},true)">취소</button>`:''}<button class="btn sm red" style="margin-top:6px;white-space:nowrap" onclick="noOrder(${i},true)" title="주문서를 만들지 않는 제품 · 코드 맞추기 · 주문서 만들기에서 뺌">발행 안함</button>`}</td></tr>`; }
+    + `<td class="ecc">${NX[r.k]&&!done&&!ed?`<button class="btn sm" onclick="noOrder(${i},false)">되돌리기</button>`:isok?(rco?`<button class="btn pri" onclick="save(${i},'${esc(cur)}')" title="지금 코드가 맞음 · 재확인 끝">확인</button>`:'')+`<button class="btn sm" ${rco?'style="margin-top:6px" ':''}onclick="editRow(${i})" title="잘못 확인 · 저장한 코드를 다른 품목코드로 바꾸기">수정</button>`+(!rcm?`<button class="btn sm" style="margin-top:6px;white-space:nowrap" onclick="rcSet(${i},true)" title="다시 볼 모델로 표시 · 재확인 칸에 빨간 테두리로">재확인</button>`:ST.view==='rc'?`<button class="btn sm" style="margin-top:6px;white-space:nowrap" onclick="rcSet(${i},false)" title="재확인 목록에서 빼기">목록에서 빼기</button>`:''):`<button class="btn pri" onclick="save(${i})">확인</button>${ed?`<button class="btn sm" style="margin-top:6px" onclick="editRow(${i},true)">취소</button>`:''}<button class="btn sm red" style="margin-top:6px;white-space:nowrap" onclick="noOrder(${i},true)" title="주문서를 만들지 않는 제품 · 코드 맞추기 · 주문서 만들기에서 뺌">발행 안함</button>`}</td></tr>`; }
 function editRow(i,off){ const r=D.rows[i]; if(!r) return;
   if(off){ delete ED[r.k]; render(); return; }
   ED[r.k]=DONE[r.k]||((r.flow||[])[0]||'')||'-'; render(); const el=$('c'+i); if(el){ el.focus(); el.select(); } }
@@ -367,6 +381,16 @@ function newCodes(){ NEWC={}; const used={}, nxt={};
     const a=(/^[A-Z]{3}/.exec(m)||[''])[0], b=(/^[A-Z]{2}/.exec(m)||[''])[0]; const cp=(NW.mp||{})[a]||(NW.mp||{})[b]||'AT';
     const u=(used[cp]=used[cp]||new Set()); let x=(nxt[cp]||0)+1; while(u.has(x)) x++; u.add(x); nxt[cp]=x; NEWC[r.k]=cp+'-'+String(x).padStart(5,'0'); }); }
 async function copyTxt(t,msg){ try{ await navigator.clipboard.writeText(t); }catch(e){ const ta=document.createElement('textarea'); ta.value=t; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); } toast((msg||t)+' 복사'); }
+function nowAt(){ const t=new Date(), p=v=>String(v).padStart(2,'0'); return `${p(t.getMonth()+1)}-${p(t.getDate())} ${p(t.getHours())}:${p(t.getMinutes())}`; }
+function meName(){ return ($('me').textContent||'').replace(/ 님$/,''); }
+function markLocal(r,code,vw){ const m=MK[r.k]||[null,null,null,null,false,null,null,null,null], me=meName(), at=nowAt();
+  MK[r.k]=[m[0]||vw,code,me,at,m[4],m[5],m[6],m[4]?me:m[7],m[4]?at:m[8]]; }
+async function rcSet(i,on){ const r=D.rows[i]; if(!r) return; let note=null;
+  if(on){ const go=await ask('재확인 표시',`<div><b class="mono">${esc(r.m)}</b> ${esc((r.nm||'').slice(0,60))}</div><div class="note" style="margin-top:6px">다시 볼 모델로 표시 · 재확인 칸과 원래 칸에 빨간 테두리 · 맞으면 [확인] · 틀리면 [수정]</div><input class="in" id="rcNote" placeholder="메모 (선택) · 예: 제품명 색이 다름" style="width:100%;margin-top:8px">`,'재확인 표시');
+    if(!go) return; note=(($('rcNote')||{}).value||'').trim()||null; }
+  try{ await rpc('fn_store_code_recheck',{p_code:null,p_models:[r.m],p_on:!!on,p_note:note}); }catch(e){ toast(e.message||'저장 실패',true); return; }
+  const m=MK[r.k]||[null,null,null,null,false,null,null,null,null]; MK[r.k]=on?[m[0],m[1],m[2],m[3],true,note,meName(),null,null]:[m[0],m[1],m[2],m[3],false,m[5],m[6],m[7],m[8]];
+  toast(on?`${r.m} 재확인 표시`:`${r.m} 재확인 목록에서 뺌`); render(); }
 async function noOrder(i,on){ const r=D.rows[i]; if(!r) return;
   if(on){ const go=await ask('주문서 발행 안함',`<div><b class="mono">${esc(r.m)}</b> ${esc((r.nm||'').slice(0,60))}</div><div class="note" style="margin-top:6px">주문서를 만들지 않는 제품으로 표시 · 코드 맞추기 목록에서 빠지고 '발행 안함' 칸으로 이동 · 샵링커 주문서 만들기 · 자동 주문서에서도 이 모델 줄은 빠짐(이 모델만 든 주문은 목록에 안 나옴) · [되돌리기]로 다시 넣기 가능</div>`,'발행 안함'); if(!go) return; }
   try{ await rpc('fn_store_code_noorder',{p_code:null,p_models:[r.m],p_on:!!on}); }catch(e){ toast(e.message||'저장 실패',true); return; }
@@ -492,14 +516,15 @@ async function openMerge(codes){ $('lkr').hidden=true; let it;
   if(!go) return; const {keep:k2,drop}=mergePick('mg'); if(await runMerge(k2,drop)){ SL.d=null; if(ST.mode==='dup') dupLoad(); else if(ST.mode==='sl') slLoad(); else { ST.stale=false; $('lkr').hidden=true; load(); } } }
 
 function rmHtml(rm){ return (rm||[]).length?`<div style="margin-top:6px">빠지는 기존 연결 ${rm.length}개: `+rm.map(x=>`<span class="tag bad">${esc(x.code)} · ${esc(x.alias)}</span>`).join(' ')+'</div>':''; }
-async function save(i){ const r=D.rows[i], el=$('c'+i); if(!r||!el) return; const code=(el.value||'').trim().toUpperCase();
-  if(!code){ toast('품목코드 입력 필요',true); el.focus(); return; }
-  let pv; try{ pv=await rpc('fn_store_code_match_set',{p_code:null,p_rows:[{model:r.m,code}],p_dry:true}); }catch(e){ toast(e.message||'확인 실패',true); return; }
+async function save(i,fixed){ const r=D.rows[i], el=$('c'+i); if(!r||(!el&&!fixed)) return; const code=String(fixed||el.value||'').trim().toUpperCase(), vw=viewOf(r), row={model:r.m,code,view:vw};
+  if(!code){ toast('품목코드 입력 필요',true); el&&el.focus(); return; }
+  let pv; try{ pv=await rpc('fn_store_code_match_set',{p_code:null,p_rows:[row],p_dry:true}); }catch(e){ toast(e.message||'확인 실패',true); return; }
   const x=(pv.rows||[])[0]||{}; if(!x.ok){ toast(x.err||'저장할 수 없는 줄',true); return; }
-  if(!x.add&&!(x.rm||[]).length){ DONE[r.k]=code; delete ED[r.k]; toast(`이미 ${code} 로 맞춰져 있음`); render(); return; }
+  if(!x.add&&!(x.rm||[]).length){ try{ await rpc('fn_store_code_match_set',{p_code:null,p_rows:[row],p_dry:false}); }catch(e){ toast(e.message||'저장 실패',true); return; }   // 바뀌는 연결 없음 · 확인 기록만
+    markLocal(r,code,vw); DONE[r.k]=code; delete ED[r.k]; toast(`${r.m} → ${code} 확인함`); render(); return; }
   if((x.rm||[]).length){ const go=await ask('코드 확인',`<div><b class="mono">${esc(r.m)}</b> → <b class="mono">${esc(x.code)}</b> ${esc(x.name||'')}</div>${rmHtml(x.rm)}<div class="note" style="margin-top:8px">빠지는 연결은 다른 코드를 가리키던 것 · 주문 변환은 앞으로 ${esc(x.code)} 선택</div>`,'저장'); if(!go) return; }
-  try{ await rpc('fn_store_code_match_set',{p_code:null,p_rows:[{model:r.m,code}],p_dry:false}); }catch(e){ toast(e.message||'저장 실패',true); return; }
-  DONE[r.k]=code; delete ED[r.k]; PU.d=null; SL.d=null; toast(`${r.m} → ${code} 저장`); render(); }
+  try{ await rpc('fn_store_code_match_set',{p_code:null,p_rows:[row],p_dry:false}); }catch(e){ toast(e.message||'저장 실패',true); return; }
+  markLocal(r,code,vw); DONE[r.k]=code; delete ED[r.k]; PU.d=null; SL.d=null; toast(`${r.m} → ${code} 저장`); render(); }
 
 async function setMany(rows,dry){ const out={rows:[],ok_n:0,err_n:0,added:0,removed:0};
   // 상담센터 로그인 DB 응답 한도 3초 → 50줄씩(약 0.9초) 나눠 보냄
@@ -507,16 +532,16 @@ async function setMany(rows,dry){ const out={rows:[],ok_n:0,err_n:0,added:0,remo
     const j=await rpc('fn_store_code_match_set',{p_code:null,p_rows:rows.slice(s,s+50),p_dry:dry});
     (j.rows||[]).forEach(x=>out.rows.push(x)); out.ok_n+=j.ok_n||0; out.err_n+=j.err_n||0; out.added+=j.added||0; out.removed+=j.removed||0; }
   return out; }
-async function bulk(){ const rows=base().filter(r=>viewOf(r)==='chk'&&!DONE[r.k]).map(r=>({model:r.m,code:(($('c'+r._i)||{}).value||pick(r)).trim().toUpperCase()})).filter(x=>x.code);
+async function bulk(){ const rows=base().filter(r=>viewOf(r)==='chk'&&!isDone(r)).map(r=>({model:r.m,code:(($('c'+r._i)||{}).value||pick(r)).trim().toUpperCase(),view:'chk'})).filter(x=>x.code);
   if(!rows.length){ toast('확인할 줄 없음',true); return; }
   let pv; try{ pv=await setMany(rows,true); }catch(e){ toast(e.message||'확인 실패',true); return; }
   const ch=pv.rows.filter(x=>x.ok&&(x.add||(x.rm||[]).length)), bad=pv.rows.filter(x=>!x.ok), rmN=ch.reduce((a,x)=>a+(x.rm||[]).length,0);
   const list=[...bad,...ch.filter(x=>(x.rm||[]).length)].slice(0,150);
   const go=await ask(`${n(rows.length)}개 모두 확인`,`<div>저장 <b>${n(ch.length)}</b>줄 · 이미 맞음 ${n(pv.ok_n-ch.length)} · 넣지 못하는 줄 <b style="color:var(--bad)">${n(bad.length)}</b> · 빠지는 기존 연결 ${n(rmN)}</div>`
     + (list.length?`<table><thead><tr><th>모델번호</th><th>품목코드</th><th>내용</th></tr></thead><tbody>${list.map(x=>`<tr><td class="mono">${esc(x.model)}</td><td class="mono">${esc(x.code)}</td><td>${x.ok?(x.rm||[]).map(y=>`<span class="tag bad">뺌 ${esc(y.code)}</span>`).join(' '):`<span class="tag bad">${esc(x.err||'오류')}</span>`}</td></tr>`).join('')}</tbody></table>`:''),
-    ch.length?`${n(ch.length)}줄 저장`:'닫기');
-  if(!go||!ch.length) return;
-  try{ const res=await setMany(ch.map(x=>({model:x.model,code:x.code})),false); toast(`저장 ${n(res.ok_n)}줄 · 연결 추가 ${n(res.added)} · 뺌 ${n(res.removed)}`); }
+    pv.ok_n?`${n(pv.ok_n)}줄 확인 · 저장`:'닫기');
+  if(!go||!pv.ok_n) return;
+  try{ const res=await setMany(pv.rows.filter(x=>x.ok).map(x=>({model:x.model,code:x.code,view:'chk'})),false); toast(`저장 ${n(res.ok_n)}줄 · 연결 추가 ${n(res.added)} · 뺌 ${n(res.removed)}`); }
   catch(e){ toast(e.message||'저장 실패',true); return; }
   PU.d=null; await load(); }
 load();
