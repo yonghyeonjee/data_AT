@@ -39,6 +39,10 @@ body{display:grid;grid-template-columns:clamp(340px,24vw,440px) minmax(0,1fr);mi
 .sw input[type=color]{width:24px;height:24px;border:0;padding:0;background:none;cursor:pointer}
 .tog{display:flex;align-items:center;justify-content:center;gap:10px;cursor:pointer;font-size:15.5px;font-weight:900;user-select:none;padding:2px 0}
 .tog input{display:none}
+.subbox{display:flex;flex-direction:column;gap:10px;padding:12px;border:1px solid #c9d8f0;border-radius:12px;background:#f4f8ff}
+.subbox .hd{font-size:14.5px;font-weight:900;color:#1d3f7a}
+.subbox .hd small{display:block;font-size:12px;font-weight:600;color:#56627a;margin-top:3px;line-height:1.45}
+#subPre button{padding:8px 2px;font-size:13.5px}
 .tog b{width:46px;height:26px;border-radius:13px;background:#c3cbd8;position:relative;transition:.15s;flex:0 0 46px}
 .tog b:after{content:"";position:absolute;left:3px;top:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:.15s}
 .tog input:checked+b{background:#e5484d}
@@ -180,6 +184,8 @@ body.mg .mgbox{display:flex}
 .b-month .b-price{font-size:64px;font-weight:900}
 .b-month .b-price em{font-style:normal;font-size:30px;font-weight:800;color:color-mix(in srgb,var(--acc) 60%,#fff);margin-right:6px}
 .b-month .b-price small{font-size:30px;font-weight:800;margin-left:2px}
+.b-bb>.b-subn{flex:0 0 auto;margin-top:-6px;padding:0 6px;font-size:15px;font-weight:700;line-height:1.4;color:var(--main)}
+.pr-subn{padding:.9cqmin 3.4cqmin 0;font-size:2.15cqmin;font-weight:700;line-height:1.35;color:#4a5670}
 .b-cond{background:#fbf5dc;border-top:1px solid #efe4b4;padding:11px 22px;font-size:14.5px;font-weight:700;color:#3a3420;display:flex;align-items:center;gap:6px;white-space:nowrap}
 .b-cond>span:last-child{flex:1;min-width:0;white-space:normal}
 .condsel{font:inherit;font-weight:700;color:inherit;background:transparent;border:0;border-radius:6px;padding:3px 2px;cursor:pointer;min-width:0;max-width:100%;outline:1.5px dashed transparent;text-overflow:ellipsis}
@@ -451,6 +457,11 @@ body.mg .mgbox{display:flex}
     </div>
     <details class="sec fold s-price" id="priceSec"><summary>💰 가격 한 번에 넣기</summary>
       <div class="fbody">
+      <!-- 구독가 자동 계산 (v490 · 2026-12-15) — 구독센터 계산기와 같은 식: 6년 무상수리(없으면 6년 아래 가장 긴 약정) · 선납 할인 · 삼성카드 30만원 이상 청구할인 -->
+      <div class="subbox"><div class="hd">구독가 자동 계산<small>구독센터와 같은 식 · 6년 무상수리(6년이 없으면 그 아래 가장 긴 약정) · 삼성카드 전월 30만원 이상 청구할인 · 선납 할인 반영</small></div>
+      <div class="line"><span>선납</span><div class="seg" id="subPre" title="품목 선납 한도보다 크면 한도까지만 (예: 공기청정기 · 정수기 30%, 냉장고 40%)"><button data-v="0">없음</button><button data-v="0.2">20%</button><button data-v="0.3">30%</button><button data-v="0.4">40%</button><button data-v="0.5">50%</button></div></div>
+      <button class="btn sm" id="btnSub" title="모든 카드의 구독 최종 혜택가 · 월 구독 납부 금액을 다시 계산하고 적용 조건을 삼성카드 30만원으로 바꿉니다 (직접 고친 금액도 덮어씀)">모든 카드 구독가 다시 계산</button>
+      <span class="chip" id="subSt">카드를 넣으면 구독가가 자동으로 들어갑니다</span></div>
       <button class="btn sm" id="btnLump" title="삼성닷컴 판매가(데이터센터가 매일 새로 받음 · 삼성닷컴에 없으면 DPS 출고가)를 일반가 칸에 넣습니다 (비어 있는 카드만)">일반가 자동 채우기</button>
       <div class="line"><span>일반가 조정</span><input class="in" id="pctN" type="number" min="0" max="90" step="0.5" value="10" style="width:64px;flex:0 0 64px"><div class="seg" id="pctDir"><button data-v="-1" class="on">% 낮게</button><button data-v="1">% 높게</button></div></div>
       <button class="btn sm" id="btnPct">모든 카드에 적용</button>
@@ -676,7 +687,7 @@ function board(i){
     cta=ok?`구독 구매 시 ${amt} 즉시 절감`:'';
     bh=`<div class="t"><i>♛</i>AI 구독 구매 시 체감 혜택가</div>${ok?`<div class="tag">▼ ${amt} 혜택</div>`:''}`;
     bb=`<div class="b-final"><div><div class="t">구독 최종 혜택가</div><div class="d">${ok?'일시불 대비 약 '+(diff/l*100).toFixed(1)+'% 할인 효과':''}</div></div><div class="b-price">${E(i,'fin','0','',1)}<small>원</small></div></div>
-        <div class="b-month ${c.mon?'':'empty'}"><div><div class="t">월 구독 납부 금액</div><div class="d">제휴카드 청구할인 반영 기준</div></div><div class="b-price"><em>월</em>${E(i,'mon','0','',1)}<small>원</small></div></div>`;
+        <div class="b-month ${c.mon?'':'empty'}"><div><div class="t">월 구독 납부 금액</div><div class="d">제휴카드 청구할인 반영 기준</div></div><div class="b-price"><em>월</em>${E(i,'mon','0','',1)}<small>원</small></div></div>${subNote(c)?`<div class="b-subn">${esc(subNote(c))}</div>`:''}`;
     cond=`<div class="b-cond ${c.cond?'':'empty'}"><span>💳 적용 조건 :</span>${condSel(i)}</div>`;
   }
   return `<div class="board" style="${st}">
@@ -718,7 +729,7 @@ function card(i){
     ben=`<div class="ben-pr">
       <div class="pr-row pr-lump ${c.lump?'':'empty'}"><div class="t">일반 일시불 구매 시<small>정상 판매 기준가</small></div><div class="v">${E(i,'lump','0','',1)}원</div></div>
       <div class="pr-row pr-fin ${c.fin?'':'empty'}"><div class="t">구독 최종 혜택가${pct(c)}</div><div class="v">${E(i,'fin','0','',1)}<small>원</small></div></div>
-      <div class="pr-row pr-mon ${c.mon?'':'empty'}"><div class="t">월 구독 납부 금액<small>제휴카드 청구할인 반영 기준</small></div><div class="v"><em>월</em>${E(i,'mon','0','',1)}<small>원</small></div></div></div>`;
+      <div class="pr-row pr-mon ${c.mon?'':'empty'}"><div class="t">월 구독 납부 금액<small>제휴카드 청구할인 반영 기준</small></div><div class="v"><em>월</em>${E(i,'mon','0','',1)}<small>원</small></div></div>${subNote(c)?`<div class="pr-subn">${esc(subNote(c))}</div>`:''}</div>`;
     foot=`<div class="c-cond ${c.cond?'':'empty'}">💳 ${condSel(i)}</div>`;
   }
   return `<div class="card" style="${themeVars()}">
@@ -742,7 +753,7 @@ function render(){
       else h+=`<div class="cell"></div>`;
     } h+='</div>'; }
   if(per===1) h+=`<div class="addbar"><div class="addw"><button class="add main" data-a="addask"><span class="plus">＋</span>제품 추가<small>누르면 넣는 방법을 고릅니다</small></button><div class="addc"><button class="add c1" data-a="cat">📦 카테고리에서 찾기<small>진열 제품을 골라 한 번에</small></button><button class="add" data-a="manual">✍️ 수기로 입력하기<small>빈 카드에 직접 쓰기</small></button><button class="x" data-a="addx">취소</button></div></div></div>`;
-  $('out').innerHTML=h; fit(); scale(); save(); syncTools();
+  $('out').innerHTML=h; fit(); scale(); save(); syncTools(); subAuto();
 }
 function fit(){
   /* 숫자가 길어지면 왼쪽 이름 글자를 먼저 줄이고(자릿수 기준), 그래도 넘치면 숫자 글자를 줄인다 */
@@ -786,7 +797,7 @@ $('btnMore').onclick=()=>$('moreRow').classList.toggle('on');
 
 /* ── 카드 글자 고치기 ── */
 $('out').addEventListener('input',e=>{ const el=e.target.closest('[contenteditable]'); if(!el)return; const i=+el.dataset.i,k=el.dataset.k; let v=el.textContent;
-  if(el.dataset.money) v=v.replace(/[^\d]/g,''); S.cards[i][k]=v; if(['num','amt','memo'].includes(k)) S.cards[i]['_own_'+k]=1; if(k==='lump') delete S.cards[i].lump0;
+  if(el.dataset.money) v=v.replace(/[^\d]/g,''); S.cards[i][k]=v; if(['num','amt','memo','mon','fin'].includes(k)) S.cards[i]['_own_'+k]=1; if(k==='lump') delete S.cards[i].lump0;
   el.classList.toggle('empty',!v); const box=el.closest('.ev-amt,.pr-row,.c-desc,.c-cond,.c-model,.b-lump,.b-month,.b-cond,.desc,.model'); if(box) box.classList.toggle('empty',!v); save(); });
 $('out').addEventListener('change',e=>{ const sel=e.target.closest('select[data-cond]'); if(!sel) return; const c=S.cards[+sel.dataset.cond], v=sel.value;
   if(v==='__c'){ c.condCustom=1; if(CONDS.includes(c.cond)) c.cond=''; } else { c.condCustom=0; c.cond=v; }
@@ -923,7 +934,7 @@ function drawHits(){ const q=$('q').value; HITS=search(q); HI=Math.min(HI,Math.m
     :`<div class="pempty">${$('q').value&&pool().length?'찾는 제품이 없습니다':DPS?'모델명이나 제품명을 입력하세요':'먼저 위 <b>진열 재고 엑셀</b>(또는 행사 POP 에서 <b>본사 행사 엑셀</b>)을 올려 주세요.<br>엑셀 없이 쓰려면 아래 [빈 카드로 직접 쓰기].'}</div>`; }
 function openPick(i){ PI=i; $('q').value=''; HI=0; $('pick').classList.add('on'); drawHits(); setTimeout(()=>$('q').focus(),30); }
 function closePick(){ $('pick').classList.remove('on'); }
-function makeCard(x){ const base={model:'',cat:'',name:'',desc:'',lump:'',fin:'',mon:'',cond:S.cards.length?(S.cards[S.cards.length-1].cond||''):CONDS[0],condCustom:S.cards.length?(S.cards[S.cards.length-1].condCustom||0):0,num:'',amt:'',memo:''};
+function makeCard(x){ const base={model:'',cat:'',name:'',desc:'',lump:'',fin:'',mon:'',cond:S.cards.length?(S.cards[S.cards.length-1].cond||''):CONDS[1],condCustom:S.cards.length?(S.cards[S.cards.length-1].condCustom||0):0,num:'',amt:'',memo:''};
   let c=base; if(x){ const p=promoOf(x.model), ct=catOf(x.model), sp=specOf(x.model); c=Object.assign(base,{model:x.model,cat:x.sub||x.cat||'',name:(sp&&sp.name)||(ct&&ct.name)||((dpsOf(x.model)||{}).n)||tvName(x.model,x.cat||(p&&p.cat)||'')||(p&&p.cat)||x.cat||'',desc:(sp&&sp.desc)||'',lump:priceOf(x.model)?String(priceOf(x.model)):''}); }
   return c; }
 function choose(x){ const c=makeCard(x);
@@ -1063,9 +1074,78 @@ $('btnMgApply').onclick=async()=>{ const r=mgRate(); if(!(r<100)) return toast('
 $('btnManual').onclick=()=>{ PI=-1; choose(null); setTimeout(()=>{ const el=document.querySelector(`.cell[data-i="${S.cards.length-1}"] [data-k="name"]`); if(el){ el.scrollIntoView({block:'center'}); el.focus(); } },60); };
 document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&$('cat').classList.contains('on')) closeCat(); });
 
+/* ── 구독가 자동 계산 (v490 · 2026-12-15) ──
+   "구독가 현재 수집된 구독 · 무상수리 6년(6년이 아닌 경우 그보다 작은 연수) 조건으로 월비용 환산 · 삼성카드 월 30만 사용 조건으로 모두 변경하고 그 할인액도 반영 · 선납에 따른 할인률도 반영"
+   금액 식은 구독센터 계산기(sdp/sub/sub_tab.js 의 SUB_CALC · 요금표 = DPS 수집 sub_plans_*.js · 카드표 sub_cards.js · 정책 sub_policy.js)를 그대로 부른다 — 식을 여기에 다시 쓰지 않는다.
+   · 약정: 무상수리 요금제가 있는 연수 중 6년 이하 가장 긴 것 (없으면 6년 이하 가장 긴 연수의 가장 싼 요금제)
+   · 선납: 왼쪽 [선납] 단계 (품목 한도를 넘으면 한도 안 가장 큰 단계) · 선납 할인율은 정책 prepay.rates
+   · 카드: 삼성카드 30만↑ — 월 할인은 월 납부액까지만 (구독센터와 같음)
+   · 월 구독 납부 금액 = 선납 뒤 월 납부액 − 카드 월 할인 (finalMonthly) · 구독 최종 혜택가 = 선납금 포함 실제 결제 총액 (expected · 포인트는 빼지 않음)
+   · 손으로 고친 금액(_own_mon · _own_fin)은 자동 계산이 건드리지 않는다 — [모든 카드 구독가 다시 계산]만 덮어쓴다 */
+const SUB_BASE='https://db.samsungat.co.kr/sdp/sub/', SUB_CARD='삼성카드', SUB_TIER='30만↑', SUB_YEARS=6;
+var SUBC=null, SUBC_P=null, subBusy=null, subAgain=0, tSub;
+function subNum(v){ return +String(v||'').replace(/\D/g,''); }
+function subPreV(){ const v=S.subPre; return v===undefined||v===null||v===''?0.4:+v; }
+function subSync(){ const v=subPreV(); document.querySelectorAll('#subPre button').forEach(b=>b.classList.toggle('on',Math.abs(+b.dataset.v-v)<1e-9)); }
+function subCalcLoad(){
+  if(SUBC_P) return SUBC_P;
+  SUBC_P=new Promise(ok=>{ if(window.SUB_CALC) return ok(window.SUB_CALC);
+      window.SUB_TAB_CONFIG={apiOnly:true,dcBase:SUB_BASE,dataBase:SUB_BASE,mall:'sh',defaultCard:SUB_CARD};
+      const s=document.createElement('script'); s.charset='utf-8'; s.src=SUB_BASE+'sub_tab.js?t='+Math.floor(Date.now()/3e5); s.onerror=()=>ok(null); document.head.appendChild(s);
+      let n=0; const t=setInterval(()=>{ if(window.SUB_CALC||++n>120){ clearInterval(t); ok(window.SUB_CALC||null); } },150); })
+    .then(C=>C?new Promise(ok=>{ let done=0; C.ready(()=>{ done=1; ok(C); }); setTimeout(()=>{ if(!done) ok(C); },10000); }):null)
+    .then(C=>{ SUBC=C; if(!C) SUBC_P=null; return C; });
+  return SUBC_P; }
+function subKey(model){ const I=(window.SUB_INDEX&&window.SUB_INDEX.m)||{}, m=String(model||'').toUpperCase().replace(/\s+/g,''); if(I[m]) return m; const b=m.split('/')[0]; return I[b]?b:''; }
+function subInfo(C,model){ return new Promise(ok=>{ const k=subKey(model); if(!k) return ok(null); let d=0; C.getInfo(k,info=>{ d=1; ok(info&&info.p&&info.p.length?info:null); }); setTimeout(()=>{ if(!d) ok(null); },15000); }); }
+function subPlan(C,info){
+  const ys=[...new Set(info.p.map(p=>p[0]))].sort((a,b)=>a-b);
+  const free=y=>C.plansOf(info,y).filter(p=>C.splitCare(p[1])[0]==='무상수리').sort((a,b)=>a[3]-b[3]);
+  const fy=ys.filter(y=>y<=SUB_YEARS&&free(y).length).pop(); if(fy) return free(fy)[0];
+  const y=ys.filter(y=>y<=SUB_YEARS).pop()||ys[0]; return C.plansOf(info,y).slice().sort((a,b)=>a[3]-b[3])[0]; }
+function subCalcOne(C,info){
+  const plan=subPlan(C,info), max=C.prepayMax(info), want=subPreV();
+  const st=(((C.policy()||{}).prepay||{}).steps||[]).filter(s=>s<=max+1e-9&&s<=want+1e-9), pp=st.length?Math.max(...st):0;
+  const cardOk=(C.cardNames()||[]).indexOf(SUB_CARD)>=0;
+  const r=C.calc(info,plan,{prepay:pp,card:cardOk?SUB_CARD:'',tier:SUB_TIER,cardOn:cardOk});
+  return {y:plan[0],care:C.splitCare(plan[1])[0],pp:r.prepay||0,ppAmt:Math.round(r.prepayAmt||0),rate:r.prepayRate||0,cm:Math.round(r.cardMonthly||0),card:cardOk,
+          mon:Math.max(0,Math.round(r.finalMonthly||0)),fin:Math.max(0,Math.round(r.expected||0)),m0:Math.round(plan[3]||0)}; }
+/* 월 구독 납부 금액 아래 작은 글 — 자동 계산 값 그대로일 때만 (손으로 고치면 예전 문구) */
+function subNote(c){ const x=c&&c.sub; if(!x||String(x.mon)!==String(subNum(c.mon))) return '';
+  const pre=x.pp?`선납금 ${won(x.ppAmt)}원(${Math.round(x.pp*100)}%${x.rate?' · '+Math.round(x.rate*100)+'% 할인':''}) 별도`:'선납 없음';
+  return `${x.y}년 ${x.care} · ${pre} · ${x.card?`삼성카드 청구할인 월 ${won(x.cm)}원 반영`:'카드 할인 전'}`; }
+async function subFill(force,quiet){
+  if(subBusy){ subAgain=Math.max(subAgain,force?2:1); return subBusy; }
+  subBusy=(async()=>{
+    const L=(S.cards||[]).filter(c=>c.model);
+    if(!L.length){ if(!quiet) $('subSt').textContent='카드에 모델번호가 없습니다'; return; }
+    if(!quiet) $('subSt').textContent='구독 요금 불러오는 중…';
+    const C=await subCalcLoad();
+    if(!C){ $('subSt').textContent='구독 요금을 불러오지 못했습니다 (인터넷 확인 뒤 다시 누르기)'; return; }
+    let n=0,no=0,own=0,ch=0; const P=Math.round(subPreV()*100);
+    for(const c of S.cards){ if(!c.model) continue;
+      const info=await subInfo(C,c.model); c._subM=c.model;
+      if(!info){ no++; if(c.sub){ delete c.sub; ch++; } continue; }
+      const x=subCalcOne(C,info);
+      if(!force&&(c._own_mon||c._own_fin||(!c.sub&&(subNum(c.mon)||subNum(c.fin))))){ own++; continue; }
+      if(!c.sub||c.mon!==String(x.mon)||c.fin!==String(x.fin)||JSON.stringify(c.sub)!==JSON.stringify(x)) ch++;
+      c.mon=String(x.mon); c.fin=String(x.fin); c.sub=x; delete c._own_mon; delete c._own_fin;
+      if(force||!c.condCustom) { if(c.cond!==CONDS[1]||c.condCustom){ c.cond=CONDS[1]; c.condCustom=0; ch++; } }
+      n++; }
+    if(force) S.cards.forEach(c=>{ if(c.cond!==CONDS[1]||c.condCustom){ c.cond=CONDS[1]; c.condCustom=0; ch++; } });   /* 다시 계산 = 모든 카드 조건을 삼성카드 30만원으로 (구독 요금 없는 카드 포함) */
+    if(ch||force) render();
+    $('subSt').textContent=`구독가 ${n}장 (6년 이하 무상수리 · 선납 ${P?P+'%':'없음'} · 삼성카드 30만원 이상)`+(no?` · 구독 요금 없는 모델 ${no}장`:'')+(own?` · 직접 고친 ${own}장은 그대로`:'');
+  })();
+  try{ await subBusy; }finally{ subBusy=null; }
+  if(subAgain){ const f=subAgain===2; subAgain=0; return subFill(f,!f); } }
+/* 그릴 때마다: 모델이 새로 들어오거나 바뀐 카드가 있으면 잠시 뒤 자동 계산 */
+function subAuto(){ if(!(S.cards||[]).some(c=>c.model&&c._subM!==c.model)) return; clearTimeout(tSub); tSub=setTimeout(()=>subFill(false,true),400); }
+$('subPre').onclick=e=>{ const b=e.target.closest('button'); if(!b) return; S.subPre=+b.dataset.v; subSync(); save(); subFill(false); };
+$('btnSub').onclick=()=>{ if(S.cards.some(c=>c._own_mon||c._own_fin)&&!confirm('직접 고친 구독 금액도 모두 다시 계산한 값으로 바꿀까요?')) return; subFill(true); };
+subSync();
 function boot(){ S.b2=''; S.mode=''; EVF.forEach(([id,k])=>{ $(id).value=S[k]||''; }); render(); }
 document.fonts&&document.fonts.ready.then(fit);
-boot(); loadCat(); srvInit(); libSt(); loadSec([...(DPS||[]).map(d=>d.model), ...S.cards.map(c=>c.model)]);
+boot(); loadCat(); srvInit(); libSt(); if(S.subV!==1){ S.subV=1; save(); subFill(true,true); } else subFill(false,true); loadSec([...(DPS||[]).map(d=>d.model), ...S.cards.map(c=>c.model)]);
 })();
 </script>
 </body>
