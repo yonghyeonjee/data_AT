@@ -156,6 +156,7 @@ body.mg .mgbox{display:flex}
 .b-prod .name{font-size:26px;font-weight:900;margin:8px 0;line-height:1.25}
 .b-prod .model{font-size:14px;font-weight:800;color:var(--acc);display:flex;align-items:center;gap:5px;white-space:nowrap}
 .b-prod .subc{font-size:13px;font-weight:700;color:#5b6577;margin-top:5px;line-height:1.35}
+.b-prod .subd{font-size:12px;font-weight:600;color:#8a93a5;margin-top:2px;line-height:1.35}
 .b-prod .desc{font-size:13.5px;font-weight:600;color:#4a5468;margin-top:8px;line-height:1.5}
 .b-prod .c-pic{margin:16px 0 0;flex:1;min-height:0;background:#fff;border:1px solid #e1e5ec;border-radius:10px;font-size:9.6px}
 .b-prod .c-pic.noimg{border:1.5px dashed #c3cbd8;background:#f7f9fc}
@@ -241,6 +242,7 @@ body.mg .mgbox{display:flex}
 .c-model{font-size:2.8cqmin;font-weight:800;color:#56607a;margin-top:.8cqmin;display:flex;gap:1cqmin}
 .c-model b{font-weight:600;color:#8a93a5}
 .c-subc{font-size:2.5cqmin;font-weight:700;color:#6b7488;margin-top:.6cqmin;line-height:1.3}
+.c-subd{font-size:2.2cqmin;font-weight:600;color:#9aa2b3;margin-top:.3cqmin;line-height:1.3}
 /* 사진 */
 .c-pic{position:relative;margin:2.4cqmin 4.4cqmin 0;min-height:0;display:flex;align-items:center;justify-content:center;border-radius:2cqmin}
 .c-pic img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
@@ -699,7 +701,7 @@ function board(i){
       <div class="b-card b-prod">
         <div class="cat">${E(i,'cat','분류 (예: 2026 Micro RGB 4K | 214cm (85형))')}</div>
         <div class="name">${E(i,'name','제품명')}</div>
-        <div class="model ${c.model?'':'empty'}">모델명 : ${E(i,'model','모델명')}</div>${subCond(c)?`<div class="subc">${esc(subCond(c))}</div>`:''}
+        <div class="model ${c.model?'':'empty'}">모델명 : ${E(i,'model','모델명')}</div>${subCond(c)?`<div class="subc">${esc(subCond(c))}</div>${subDate(c)?`<div class="subd">${esc(subDate(c))}</div>`:''}`:''}
         <div class="desc ${c.desc?'':'empty'}">${E(i,'desc','특장점 직접 입력 (비우면 인쇄 안 됨)')}</div>
         ${picBox(i,img)}
       </div>
@@ -737,7 +739,7 @@ function card(i){
   }
   return `<div class="card" style="${themeVars()}">
     <div class="c-top"><span class="tg">${esc(tag)}</span></div>
-    <div class="c-id"><div class="c-cat">${E(i,'cat','분류 (예: 2026 Neo QLED 4K | 189cm)')}</div><div class="c-name">${E(i,'name','제품명')}</div><div class="c-model ${c.model?'':'empty'}"><b>모델명</b>${E(i,'model','모델명')}</div>${subCond(c)?`<div class="c-subc">${esc(subCond(c))}</div>`:''}</div>
+    <div class="c-id"><div class="c-cat">${E(i,'cat','분류 (예: 2026 Neo QLED 4K | 189cm)')}</div><div class="c-name">${E(i,'name','제품명')}</div><div class="c-model ${c.model?'':'empty'}"><b>모델명</b>${E(i,'model','모델명')}</div>${subCond(c)?`<div class="c-subc">${esc(subCond(c))}</div>${subDate(c)?`<div class="c-subd">${esc(subDate(c))}</div>`:''}`:''}</div>
     ${picBox(i,img)}
     <div class="c-desc ${c.desc?'':'empty'}">${E(i,'desc','특장점 직접 입력 (비우면 인쇄 안 됨)')}</div>
     <div class="c-ben">${ben}</div>
@@ -1099,6 +1101,10 @@ function subCalcLoad(){
     .then(C=>C?new Promise(ok=>{ let done=0; C.ready(()=>{ done=1; ok(C); }); setTimeout(()=>{ if(!done) ok(C); },10000); }):null)
     .then(C=>{ SUBC=C; if(!C) SUBC_P=null; return C; });
   return SUBC_P; }
+/* 가격 수집일 · 반영일 (v496 · "가격 수집 및 반영일도 표기") — 수집일 = 구독 요금표 판 번호의 d부분(SUB_INDEX.ver '…+d261214-0935+…' = DPS 수집 2026.12.14) · 반영일 = 그 요금으로 이 카드 금액을 계산해 넣은 날(이 PC 날짜). 금액 · 수집일이 그대로면 반영일도 그대로 */
+function subDataDate(){ const m=/(?:^|\+)d(\d{2})(\d{2})(\d{2})-/.exec(String((window.SUB_INDEX&&window.SUB_INDEX.ver)||'')); return m?`20${m[1]}.${m[2]}.${m[3]}`:''; }
+function subToday(){ const d=new Date(), z=n=>String(n).padStart(2,'0'); return `${d.getFullYear()}.${z(d.getMonth()+1)}.${z(d.getDate())}`; }
+function subDate(c){ const x=c&&c.sub; if(!x||!x.at) return ''; return (x.d?`가격 수집 ${x.d} · `:'')+`반영 ${x.at}`; }
 function subKey(model){ const I=(window.SUB_INDEX&&window.SUB_INDEX.m)||{}, m=String(model||'').toUpperCase().replace(/\s+/g,''); if(I[m]) return m; const b=m.split('/')[0]; return I[b]?b:''; }
 function subInfo(C,model){ return new Promise(ok=>{ const k=subKey(model); if(!k) return ok(null); let d=0; C.getInfo(k,info=>{ d=1; ok(info&&info.p&&info.p.length?info:null); }); setTimeout(()=>{ if(!d) ok(null); },15000); }); }
 function subPlan(C,info){
@@ -1115,7 +1121,7 @@ function subCalcOne(C,info){
   const md=cardOk?Math.round((r.cardInfo&&r.cardInfo.md)||0):0, ct=cardOk?C.cardTotalOf(md,r.cardInfo,r.months):0;
   const nm=Math.round(r.monthlyPay-md), nt=Math.round(r.expected+(r.cardTotal||0)-ct), sg=v=>v<0?'+'+(-v):String(v);
   return {y:plan[0],care:C.splitCare(plan[1])[0],pp:r.prepay||0,ppAmt:Math.round(r.prepayAmt||0),rate:r.prepayRate||0,cm:md,card:cardOk,
-          mon:sg(nm),fin:sg(nt),m0:Math.round(plan[3]||0)}; }
+          mon:sg(nm),fin:sg(nt),m0:Math.round(plan[3]||0),d:subDataDate()}; }
 /* 모델명 아래 조건 한 줄 (v495 · "6년 약정 · 무상수리서비스 · 선납 없음 · 삼성카드" 처럼) — 자동 계산 값 그대로일 때만 · 행사 POP 에서는 안 보임 */
 function subCond(c){ const x=c&&c.sub; if(S.ev||!x||String(x.mon)!==String(c.mon||'').replace(/[^\d+]/g,'')) return '';
   return `${x.y}년 약정 · ${x.care==='무상수리'?'무상수리서비스':x.care} · ${x.pp?'선납 '+Math.round(x.pp*100)+'%':'선납 없음'}${x.card?' · 삼성카드':''}`; }
@@ -1135,7 +1141,7 @@ async function subFill(force,quiet){
     for(const c of S.cards){ if(!c.model) continue;
       const info=await subInfo(C,c.model); c._subM=c.model;
       if(!info){ no++; if(c.sub){ delete c.sub; ch++; } continue; }
-      const x=subCalcOne(C,info);
+      const x=subCalcOne(C,info), o=c.sub||{}; x.at=o.at&&JSON.stringify({...o,at:0})===JSON.stringify({...x,at:0})?o.at:subToday();
       if(!force&&(c._own_mon||c._own_fin||(!c.sub&&(subNum(c.mon)||subNum(c.fin))))){ own++; continue; }
       if(!c.sub||c.mon!==String(x.mon)||c.fin!==String(x.fin)||JSON.stringify(c.sub)!==JSON.stringify(x)) ch++;
       c.mon=String(x.mon); c.fin=String(x.fin); c.sub=x; delete c._own_mon; delete c._own_fin;
@@ -1143,7 +1149,7 @@ async function subFill(force,quiet){
       n++; }
     if(force) S.cards.forEach(c=>{ if(c.cond!==CONDS[1]||c.condCustom){ c.cond=CONDS[1]; c.condCustom=0; ch++; } });   /* 다시 계산 = 모든 카드 조건을 삼성카드 30만원으로 (구독 요금 없는 카드 포함) */
     if(ch||force) render();
-    $('subSt').textContent=`구독가 ${n}장 (6년 이하 무상수리 · 선납 ${P?P+'%':'없음'} · 삼성카드 30만원 이상)`+(no?` · 구독 요금 없는 모델 ${no}장`:'')+(own?` · 직접 고친 ${own}장은 그대로`:'');
+    $('subSt').textContent=`구독가 ${n}장 (6년 이하 무상수리 · 선납 ${P?P+'%':'없음'} · 삼성카드 30만원 이상)`+(subDataDate()?` · 요금 수집 ${subDataDate()}`:'')+(no?` · 구독 요금 없는 모델 ${no}장`:'')+(own?` · 직접 고친 ${own}장은 그대로`:'');
   })();
   try{ await subBusy; }finally{ subBusy=null; }
   if(subAgain){ const f=subAgain===2; subAgain=0; return subFill(f,!f); } }
