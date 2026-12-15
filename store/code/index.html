@@ -202,7 +202,7 @@ function ask(title,html,ok){ return new Promise(res=>{ const d=$('dlg'); $('dlgT
   $('dlgOk').onclick=()=>done(true); $('dlgNo').onclick=()=>done(false); d.onclose=()=>{ if(!d.open) res(false); }; d.showModal(); }); }   // 창 두 개를 잇따라 열 때 앞 창의 늦은 close 가 뒤 창을 '취소'로 끝내지 않게
 
 const ST={mode:'match',view:'chk',kind:'all',page:0,q:'',d90:false,qt:null};
-let D=null, G={}, IM={}, DONE={}, NX={}, NW={mp:{},cp:{}}, NEWC={};
+let D=null, G={}, IM={}, DONE={}, ED={}, NX={}, NW={mp:{},cp:{}}, NEWC={};
 const VIEWS={
   chk:['확인만','추천 · 추측 코드가 이미 채워진 줄. 이카운트 코드 · 모델명이 맞으면 [확인]만 누르기'],
   alt:['후보 여럿','추측 코드는 있지만 비슷한 이카운트 품목이 여럿. 후보 중 바른 코드 골라 확인'],
@@ -234,7 +234,7 @@ function pick(r){ if(r.st==='ok') return ''; if(r.want) return r.want; const g=G
 function viewOf(r){ if(DONE[r.k]) return 'ok'; if(NX[r.k]) return 'nx'; if(r.st==='ok') return 'ok'; if(r.want) return 'chk'; const g=G[r.k]; if(g) return (r.st==='many'||g.alt===1)?'chk':'alt'; return (r.no||0)>0?'man':'idle'; }
 
 async function load(){ const app=$('app');
-  try{ const j=await rpc('fn_store_code_match',{p_code:null}); D=j.d||{rows:[]}; G=j.g||{}; IM=j.im||{}; NX=j.nx||{}; NW=j.nw||{mp:{},cp:{}}; DONE={}; $('me').textContent=`${j.me} 님`; D.rows.forEach((r,i)=>r._i=i); newCodes(); dupIndex(); render(); }
+  try{ const j=await rpc('fn_store_code_match',{p_code:null}); D=j.d||{rows:[]}; G=j.g||{}; IM=j.im||{}; NX=j.nx||{}; NW=j.nw||{mp:{},cp:{}}; DONE={}; ED={}; $('me').textContent=`${j.me} 님`; D.rows.forEach((r,i)=>r._i=i); newCodes(); dupIndex(); render(); }
   catch(e){ D=null; $('me').textContent='';
     app.innerHTML=`<div class="login"><p><b>${e.relogin?'상담센터 로그인 필요':'불러오지 못함'}</b></p><p class="note">${esc(e.message||'')}</p><p><button class="btn pri" onclick="${e.relogin?'loginAsk().then(ok=>ok&&load())':'load()'}">${e.relogin?'로그인':'다시'}</button></p></div>`; } }
 
@@ -267,17 +267,18 @@ function setKind(k){ ST.kind=k; ST.page=0; render(); }
 function hh(){ const h=document.querySelector('header'); if(h) document.documentElement.style.setProperty('--hh',h.offsetHeight+'px'); }
 addEventListener('resize',hh);
 
-function rowHtml(r){ const i=r._i, g=guessOf(r), done=DONE[r.k], isok=r.st==='ok'||!!done, cur=done||(r.st==='ok'?((r.flow||[])[0]||''):pick(r));
+function rowHtml(r){ const i=r._i, g=guessOf(r), done=DONE[r.k], ed=!!ED[r.k], isok=(r.st==='ok'||!!done)&&!ed, cur=done||(r.st==='ok'?((r.flow||[])[0]||''):pick(r));
   const pcs=(r.pcs||[]).slice(0,2).map(esc).join(' · ')+(r.npc>2?` 외 ${r.npc-2}`:'');
   const kd=kindOf(r), kt=`<span class="tag ${kd==='big'?'k1':kd==='sup'?'k2':'k3'}">${KINDS[kd]}</span>`;
   let why;
-  if(done) why=`<span class="tag ok">확인함</span>`;
+  if(ed) why=`<span class="tag y">수정 중</span><div class="why">지금 연결 ${esc(ED[r.k])} · 바른 품목코드 넣고 [확인] · 예전 연결은 빠짐</div>`;
+  else if(done) why=`<span class="tag ok">확인함</span>`;
   else if(r.st==='ok') why=`<span class="tag ok">맞음</span>`;
   else if(r.want) why=`<span class="tag ok">추천</span><div class="why">후보가 하나로 정해진 코드${r.st==='tnd'?' · 이카운트 코드에 /TND 가 붙어 있어 주문 변환이 못 찾던 줄':''}</div>`;
   else if(g) why=`<span class="tag y">추측</span><div class="why">${esc(g.why||'')}${g.alt>1?` · 후보 ${n(g.alt)}개`:''}</div>`;
   else { const nc=NEWC[r.k]; why='<span class="tag bad">후보 없음</span><div class="why">이카운트에 맞는 품목 없음 · 있으면 품목코드 직접 입력</div>'
     + (nc?`<div class="newc">새 코드 추천 <b>${esc(nc)}</b><button type="button" class="btn sm" onclick="copyTxt('${esc(nc)}\t${esc(r.m)}','${esc(nc)} · ${esc(r.m)} 복사')">복사</button></div><div class="why">기존 코드와 겹치지 않는 다음 번호 · 이카운트에 이 코드 · 모델명으로 품목 등록 → 품목 동기화(하루 2번) 뒤 [확인]</div>`:''); }
-  if(NX[r.k]&&!done) why=`<span class="tag nx">발행 안함</span><div class="why">${esc(NX[r.k][0]||'')} · ${esc(NX[r.k][1]||'')} 표시 · 코드 맞추기 · 주문서 만들기에서 뺌</div>`;
+  if(NX[r.k]&&!done&&!ed) why=`<span class="tag nx">발행 안함</span><div class="why">${esc(NX[r.k][0]||'')} · ${esc(NX[r.k][1]||'')} 표시 · 코드 맞추기 · 주문서 만들기에서 뺌</div>`;
   const others=(r.c||[]).filter(x=>x.c!==cur);
   const dk=[cur,...others.map(x=>x.c)].find(c=>c&&DUPS.has(String(c).toUpperCase())), dg=dk?DUPM[String(dk).toUpperCase()]:null;
   const dupt=dg?`<div class="res"><span class="tag bad">중복 코드</span> <span class="note">이카운트에 같은 물건이 ${dg.map(esc).join(' · ')} 로 나뉘어 있음</span> <button type="button" class="btn sm red" onclick="openMerge(${esc(JSON.stringify(dg))})">하나로 모으기</button></div>`:'';
@@ -290,7 +291,10 @@ function rowHtml(r){ const i=r._i, g=guessOf(r), done=DONE[r.k], isok=r.st==='ok
     + `<td class="ecc code">${isok?`<span class="fixed">${esc(cur)}</span>`:`<input class="in" id="c${i}" value="${esc(cur)}" placeholder="품목코드" aria-label="${esc(r.m)} 이카운트 품목코드" oninput="$('em${i}').innerHTML=ecHtml(this.value)" onkeydown="if(event.key==='Enter')save(${i})">`}</td>`
     + `<td class="ecc" id="em${i}">${ecHtml(cur)}</td>`
     + `<td class="ecc">${why}${cands}${dupt}<div class="res" id="res${i}"></div></td>`
-    + `<td class="ecc">${NX[r.k]&&!done?`<button class="btn sm" onclick="noOrder(${i},false)">되돌리기</button>`:isok?'':`<button class="btn pri" onclick="save(${i})">확인</button><button class="btn sm red" style="margin-top:6px;white-space:nowrap" onclick="noOrder(${i},true)" title="주문서를 만들지 않는 제품 · 코드 맞추기 · 주문서 만들기에서 뺌">발행 안함</button>`}</td></tr>`; }
+    + `<td class="ecc">${NX[r.k]&&!done&&!ed?`<button class="btn sm" onclick="noOrder(${i},false)">되돌리기</button>`:isok?`<button class="btn sm" onclick="editRow(${i})" title="잘못 확인 · 저장한 코드를 다른 품목코드로 바꾸기">수정</button>`:`<button class="btn pri" onclick="save(${i})">확인</button>${ed?`<button class="btn sm" style="margin-top:6px" onclick="editRow(${i},true)">취소</button>`:''}<button class="btn sm red" style="margin-top:6px;white-space:nowrap" onclick="noOrder(${i},true)" title="주문서를 만들지 않는 제품 · 코드 맞추기 · 주문서 만들기에서 뺌">발행 안함</button>`}</td></tr>`; }
+function editRow(i,off){ const r=D.rows[i]; if(!r) return;
+  if(off){ delete ED[r.k]; render(); return; }
+  ED[r.k]=DONE[r.k]||((r.flow||[])[0]||'')||'-'; render(); const el=$('c'+i); if(el){ el.focus(); el.select(); } }
 function fill(i,c){ const el=$('c'+i); if(el){ el.value=c; $('em'+i).innerHTML=ecHtml(c); el.focus(); } }
 
 /* 이카운트로 보낼 목록 — 이카운트 OAPI 는 기존 품목 수정 불가 → 웹자료올리기 › 품목 등록자료 변경하기 표에 붙여 넣을 내용 (읽기 전용) */
@@ -492,10 +496,10 @@ async function save(i){ const r=D.rows[i], el=$('c'+i); if(!r||!el) return; cons
   if(!code){ toast('품목코드 입력 필요',true); el.focus(); return; }
   let pv; try{ pv=await rpc('fn_store_code_match_set',{p_code:null,p_rows:[{model:r.m,code}],p_dry:true}); }catch(e){ toast(e.message||'확인 실패',true); return; }
   const x=(pv.rows||[])[0]||{}; if(!x.ok){ toast(x.err||'저장할 수 없는 줄',true); return; }
-  if(!x.add&&!(x.rm||[]).length){ DONE[r.k]=code; toast(`이미 ${code} 로 맞춰져 있음`); render(); return; }
+  if(!x.add&&!(x.rm||[]).length){ DONE[r.k]=code; delete ED[r.k]; toast(`이미 ${code} 로 맞춰져 있음`); render(); return; }
   if((x.rm||[]).length){ const go=await ask('코드 확인',`<div><b class="mono">${esc(r.m)}</b> → <b class="mono">${esc(x.code)}</b> ${esc(x.name||'')}</div>${rmHtml(x.rm)}<div class="note" style="margin-top:8px">빠지는 연결은 다른 코드를 가리키던 것 · 주문 변환은 앞으로 ${esc(x.code)} 선택</div>`,'저장'); if(!go) return; }
   try{ await rpc('fn_store_code_match_set',{p_code:null,p_rows:[{model:r.m,code}],p_dry:false}); }catch(e){ toast(e.message||'저장 실패',true); return; }
-  DONE[r.k]=code; PU.d=null; toast(`${r.m} → ${code} 저장`); render(); }
+  DONE[r.k]=code; delete ED[r.k]; PU.d=null; SL.d=null; toast(`${r.m} → ${code} 저장`); render(); }
 
 async function setMany(rows,dry){ const out={rows:[],ok_n:0,err_n:0,added:0,removed:0};
   // 상담센터 로그인 DB 응답 한도 3초 → 50줄씩(약 0.9초) 나눠 보냄
