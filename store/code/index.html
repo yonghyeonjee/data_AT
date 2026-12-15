@@ -314,7 +314,7 @@ function rowHtml(r){ const i=r._i, g=guessOf(r), cf=confOf(r), done=DONE[r.k]||(
   const pcs=(r.pcs||[]).slice(0,2).map(esc).join(' · ')+(r.npc>2?` 외 ${r.npc-2}`:''), rn=RN[r.k]||null;
   const kd=kindOf(r), kt=`<span class="tag ${kd==='big'?'k1':kd==='sup'?'k2':'k3'}">${KINDS[kd]}</span>`;
   let why;
-  if(pe) why=`<span class="tag pk">코드 여러 개</span><div class="why">세트 · 패키지처럼 이카운트에 묶음 코드가 없는 모델 · 줄마다 품목코드 · 모델명 한 짝 · 품목코드를 넣으면 모델명이, 모델명을 넣으면 품목코드가 채워짐 · 쉼표(,)를 치면 다음 줄 · 쉼표로 이은 코드를 붙여 넣으면 칸마다 나뉨 · 주문서에 낱개 ${pe.length}줄 · 재고는 낱개마다 빠짐 · 금액은 주문 금액을 줄 수로 나눔</div>`;
+  if(pe) why=`<span class="tag pk">코드 여러 개</span>${(PKN[r.k]||{}).pf?' <span class="tag y">제품명에서 채움</span><div class="why">제품명 · 모델명에 적힌 낱개 모델로 미리 채운 값 · 맞는지 보고 고친 뒤 [확인]</div>':''}<div class="why">세트 · 패키지처럼 이카운트에 묶음 코드가 없는 모델 · 줄마다 품목코드 · 모델명 한 짝 · 품목코드를 넣으면 모델명이, 모델명을 넣으면 품목코드가 채워짐 · 쉼표(,)를 치면 다음 줄 · 쉼표로 이은 코드를 붙여 넣으면 칸마다 나뉨 · 주문서에 낱개 ${pe.length}줄 · 재고는 낱개마다 빠짐 · 금액은 주문 금액을 줄 수로 나눔</div>`;
   else if(ed) why=`<span class="tag y">수정 중</span><div class="why">지금 연결 ${esc(ED[r.k])} · 바른 품목코드 넣고 [확인] · 예전 연결은 빠짐 · 낱개 여러 개면 쉼표(,)로 이어 입력</div>`;
   else if(done) why=`<span class="tag ok">확인함</span>${cf&&cf[2]?`<div class="why">${esc(cf[2])} · ${esc(cf[3]||'')}</div>`:''}`;
   else if(r.st==='ok') why=`<span class="tag ok">맞음</span>`;
@@ -366,6 +366,17 @@ async function mnSave(i){ const r=D.rows[i], el=$('mn'+i); if(!r||!el) return; c
 /* 낱개 줄 = 품목코드 · 모델명 한 짝 — PKN = 모델명 칸에 친 글(코드를 못 찾은 동안만) */
 let IMK=null, IMKs=null;
 function imk(q){ if(IMKs!==IM){ IMK={}; IMKs=IM; for(const [c,v] of Object.entries(IM)){ const k=mk(v[0]||''); if(k) (IMK[k]=IMK[k]||[]).push(c); } } return (q&&IMK[q])||[]; }
+/* 낱개 칸 미리 채우기 — 제품명에 나란히 적힌 낱개 모델(CLT-K808S C808S M808S Y808S · CLT-K515S/C515S/…)을 뽑아 이카운트 낱개 코드까지 · 없으면 '… K### 4색' 모델명에서 K C M Y */
+function pkGuess(r){ const grp={}; let pre='', suf='';
+  const add=(p0,t)=>{ const g=p0+'|'+t.slice(1), a=grp[g]=grp[g]||[]; if(!a.includes(p0+'-'+t)) a.push(p0+'-'+t); };
+  String(r.nm||'').toUpperCase().split(/[^A-Z0-9-]+/).forEach(t=>{ const x=/^([A-Z]{2,5})-([A-Z0-9]{3,10})$/.exec(t);
+    if(x){ pre=x[1]; suf=x[2]; add(pre,suf); return; }
+    if(pre&&t.length===suf.length&&/\d/.test(t)&&/^[A-Z0-9]+$/.test(t)&&t.slice(1)===suf.slice(1)) add(pre,t); });
+  let ms=Object.values(grp).sort((a,b)=>b.length-a.length)[0]||[];
+  if(ms.length<2){ const x=/^([A-Z]{2,5})-K([A-Z0-9]{2,9})\s*4색/.exec(String(r.m||'').toUpperCase()); ms=x?['K','C','M','Y'].map(c=>x[1]+'-'+c+x[2]):[]; }
+  if(ms.length<2||ms.length>12) return null;
+  const out=ms.map(m=>{ const hs=imk(mk(m)), one=hs.filter(c=>!/패키지|세트|SET|1\+1/i.test((ecOf(c)||{}).nm||'')); return {m,c:one.length===1?one[0]:(hs.length===1?hs[0]:'')}; });
+  return out.some(x=>x.c)?out:null; }   // 하나도 못 찾으면 빈 칸 그대로
 function pkN(r){ const a=PKE[r.k]||[]; let x=PKN[r.k]; if(!x) x=PKN[r.k]=[]; while(x.length<a.length) x.push(''); x.length=a.length; return x; }
 function pkNm(r,j){ const c=(PKE[r.k]||[])[j], e=c?ecOf(c):null; return e?(e.md||e.nm||''):((PKN[r.k]||[])[j]||''); }
 function pkHint(i,j){ const r=D.rows[i], c=r&&(PKE[r.k]||[])[j];
@@ -377,7 +388,9 @@ function pkName(i,j,v){ const r=D.rows[i], a=r&&PKE[r.k]; if(!a) return; const x
   a[j]=hs.length===1?hs[0]:''; const c=$('pc'+i+'_'+j); if(c) c.value=a[j]; const m=$('pm'+i+'_'+j); if(m) m.innerHTML=pkHint(i,j); }
 function pkPick(i,j,c){ const r=D.rows[i], a=r&&PKE[r.k]; if(!a) return; a[j]=c; pkN(r)[j]=''; render(); const f=$('pc'+i+'_'+Math.min(j+1,a.length-1)); if(f) f.focus(); }
 function pkEdit(i,on){ const r=D.rows[i]; if(!r) return; const p=PK[r.k], full=!!p&&p.length>1&&p.every(x=>x.code);
-  if(on){ const el=$('c'+i), v=el?el.value.trim().toUpperCase():''; const cl=String(DONE[r.k]||((r.flow||[])[0]||'')).toUpperCase(); delete PKN[r.k]; PKE[r.k]=p&&p.length>1?p.map(x=>x.code||''):[v&&v!==cl?v:'','','','']; /* 지금 연결된 코드 하나(묶음 코드)는 낱개 칸에 안 옮김 */ render();
+  if(on){ const el=$('c'+i), v=el?el.value.trim().toUpperCase():''; const cl=String(DONE[r.k]||((r.flow||[])[0]||'')).toUpperCase(); delete PKN[r.k]; const gs=(p&&p.length>1)||(v&&v!==cl)?null:pkGuess(r);   /* 지금 연결된 코드 하나(묶음 코드)는 낱개 칸에 안 옮김 · 빈 칸이면 제품명에서 뽑아 미리 채움 */
+    if(gs){ PKE[r.k]=gs.map(x=>x.c); PKN[r.k]=gs.map(x=>x.c?'':x.m); PKN[r.k].pf=true; } else PKE[r.k]=p&&p.length>1?p.map(x=>x.code||''):[v&&v!==cl?v:'','','',''];
+    render();
     const a=PKE[r.k], j=Math.max(0,a.findIndex(x=>!x)), f=$('pc'+i+'_'+j); if(f){ f.focus(); f.select(); } return; }
   const was=r.st==='ok'||!!DONE[r.k]||!!confOf(r)||full; delete PKE[r.k]; if(was&&!ED[r.k]) ED[r.k]=full?`낱개 ${p.length}개`:(DONE[r.k]||((r.flow||[])[0]||'')||'-');
   render(); const el=$('c'+i); if(el){ el.focus(); el.select(); } }
