@@ -65,6 +65,8 @@ button{font:inherit;cursor:pointer}
 .btn.ghost{background:#fff;color:var(--navy);border:1.5px solid var(--navy)}
 .btn.sm{min-height:44px;font-size:15px;width:auto;padding:0 16px}
 .note{font-size:13px;color:var(--sub);margin-top:10px}
+.testbox{margin:0 0 12px;padding:10px 12px;border:1.5px dashed #E9AE2C;border-radius:12px;background:#FFFBEF;font-size:14px;color:#6B5200}
+.testbox .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
 .err{color:var(--red);font-size:14px;font-weight:600;min-height:20px}
 
 /* 참여 등록 — 멤버십 질문 · 동의 (mvp_292) */
@@ -292,6 +294,9 @@ body.show{background:radial-gradient(120% 100% at 50% 0%,#22339F 0%,#0E1A6B 45%,
         <button class="btn ghost sm" type="button" onclick="logout()">다른 번호</button>
       </div>
       <div id="waitBox" hidden></div>
+      <div id="testBox" class="testbox" hidden><b>시험용 번호</b> · 다시 시험할 때 초기화
+        <div class="row"><button class="btn ghost sm" type="button" onclick="testReset('ticket')">행운권 초기화</button><button class="btn ghost sm" type="button" onclick="testReset('spin')">즉석뽑기 초기화</button></div>
+      </div>
       <div class="tabs" role="tablist">
         <button type="button" role="tab" id="tabSpin" class="on" onclick="setTab('spin')">즉석뽑기<span class="cnt" id="cntSpin">0</span></button>
         <button type="button" role="tab" id="tabTk" onclick="setTab('tk')">행운권<span class="cnt" id="cntTk">0</span></button>
@@ -487,6 +492,7 @@ function buildWheel(){
 function renderMe(){
   $('lookCard').hidden=!!ME; $('meCard').hidden=!ME; if(!ME) return;
   $('meName').textContent=ME.name; $('meSub').textContent='휴대폰 끝자리 '+ME.phone4;
+  $('testBox').hidden=!ME.test;
   renderWait(); pollStart();
   const left=ME.spins_left||0, used=(ME.spins||[]).filter(s=>s.used_at);
   $('cntSpin').textContent=left; $('cntTk').textContent=(ME.tickets||[]).length;
@@ -496,6 +502,17 @@ function renderMe(){
   $('spinHist').innerHTML=used.slice().reverse().map(s=>`<div class="hrow"><div class="l">${s.rank?s.rank+'등 · ':''}${esc(s.label)}<small>쿠폰 <span class="code">${esc(s.coupon||'')}</span></small></div>`
     +`<span class="tag ${s.redeemed_at?'ok':'wait'}">${s.redeemed_at?'받음':'매장에서 받기'}</span></div>`).join('');
   renderTickets();
+}
+/* 시험용 번호만 (서버 core.app_setting lucky_test_mac 과 같은 번호일 때 ME.test) — 행운권 = 처음 등록 상태 · 즉석뽑기 = 사용 전 */
+async function testReset(w){
+  if(BUSY||!ME||!ME.test) return;
+  if(!confirm(w==='ticket'?'행운권을 처음 등록 상태(매장 방문 행운권)로 되돌릴까요?':'즉석뽑기를 사용 전으로 되돌릴까요?')) return;
+  BUSY=true; let r;
+  try{ r=await api('fn_lucky_test_reset',{p_name:WHO.name,p_phone:WHO.phone,p_what:w}); }catch(e){ BUSY=false; return toast(e.message); }
+  BUSY=false;
+  if(!r||!r.ok) return toast((r&&r.error)||'초기화하지 못했습니다');
+  ME=r.me; EV=r.event||EV; SC_SPIN=null; renderEvent(); renderMe(); setTab(w==='spin'?'spin':'tk'); renderSpinCard(true);
+  toast(w==='ticket'?'행운권 초기화 완료':'즉석뽑기 초기화 완료');
 }
 function tkWin(t){ return t.rank>0; }
 function renderTickets(){
