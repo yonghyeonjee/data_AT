@@ -8,9 +8,10 @@ async function ecReadOrderList(opt) {
   const sleep = ms => new Promise(r => setTimeout(r, ms));
   const clean = s => String(s || '').replace(/\s+/g, ' ').trim();
   const visible = el => !!(el && el.getClientRects().length);
-  const findTable = () => Array.from(document.querySelectorAll('table.table-list'))
-    .filter(visible)
-    .find(t => Array.from(t.querySelectorAll('thead th')).some(th => clean(th.textContent) === '일자-No.'));
+  // 내려 보면 머리줄만 든 떠 있는 표(같은 머리)가 하나 더 생긴다 — 본문 줄이 가장 많은 표를 고른다
+  const findTable = () => Array.from(document.querySelectorAll('table.table-list')).filter(visible)
+    .filter(t => Array.from(t.querySelectorAll('thead th')).some(th => clean(th.textContent) === '일자-No.'))
+    .sort((x, y) => ((y.tBodies[0] && y.tBodies[0].rows.length) || 0) - ((x.tBodies[0] && x.tBodies[0].rows.length) || 0))[0];
   const say = msg => { try { chrome.runtime.sendMessage(Object.assign({ t: 'ecprog' }, msg)); } catch (e) { /* 진행 표시는 없어도 됨 */ } };
 
   let table = findTable();
@@ -112,9 +113,11 @@ async function ecRunCmd(cmd) {
   const sleep = ms => new Promise(r => setTimeout(r, ms));
   const clean = s => String(s || '').replace(/\s+/g, ' ').trim();
   const visible = el => !!(el && el.getClientRects().length);
-  const num = s => { const v = Number(String(s || '').replace(/[^0-9.-]/g, '')); return isNaN(v) ? null : v; };
+  const num = s => { const t = String(s || '').replace(/[^0-9.-]/g, ''); if (!t) return null; const v = Number(t); return isNaN(v) ? null : v; }; // 빈 칸 = 모름(0 아님)
+  // 내려 보면 머리줄만 든 떠 있는 표(같은 머리)가 하나 더 생긴다 — 본문 줄이 가장 많은 표를 고른다
   const findTable = () => Array.from(document.querySelectorAll('table.table-list')).filter(visible)
-    .find(t => Array.from(t.querySelectorAll('thead th')).some(th => clean(th.textContent) === '일자-No.'));
+    .filter(t => Array.from(t.querySelectorAll('thead th')).some(th => clean(th.textContent) === '일자-No.'))
+    .sort((x, y) => ((y.tBodies[0] && y.tBodies[0].rows.length) || 0) - ((x.tBodies[0] && x.tBodies[0].rows.length) || 0))[0];
   const fire = el => { // 이카운트 체크박스는 click() 만으로는 안 먹는다 — 마우스 이벤트를 차례로
     const r = el.getBoundingClientRect();
     const o = { bubbles: true, cancelable: true, view: window, clientX: r.x + r.width / 2, clientY: r.y + r.height / 2, button: 0 };
@@ -181,10 +184,11 @@ async function ecRunCmd(cmd) {
   let dlg = null;
   for (let i = 0; i < 20 && !dlg; i++) { await sleep(250); dlg = Array.from(document.querySelectorAll('.modal, .ui-dialog, [role=dialog], .layer-pop, .alert-wrap')).filter(visible).find(e => /선택한 전표를 삭제/.test(e.innerText)); }
   if (!dlg) { log('click_remove', false, { dialog: null }); return done(false, '삭제 확인창이 뜨지 않았습니다 — 이카운트 화면을 확인하세요'); }
-  const okb = Array.from(dlg.querySelectorAll('button')).find(b => clean(b.innerText) === '확인');
+  // 확인창 안에는 안 보이는 [확인]이 하나 더 있다 — 보이는 것만 고르고 마우스 이벤트로 누른다 (click() 만으로는 안 먹었다 · 12-16)
+  const okb = Array.from(dlg.querySelectorAll('button')).filter(visible).find(b => clean(b.innerText) === '확인');
   log('click_remove', !!okb, { button: '선택삭제', dialog: clean(dlg.innerText).slice(0, 80), answer: '확인' });
   if (!okb) return done(false, '확인창에 [확인] 버튼이 없습니다');
-  okb.click();
+  fire(okb);
   // 목록이 다시 그려지고 그 줄이 사라질 때까지 (최대 20초)
   let gone = false, msg = '';
   for (let i = 0; i < 80; i++) {
