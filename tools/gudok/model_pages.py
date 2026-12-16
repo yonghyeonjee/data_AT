@@ -83,6 +83,10 @@ class Models:
         seg = plan.get('s', '')
         c = self.catalog['m'].get(m)
         name = clean_name(c[1]) if c and c[1] else ''
+        # 같은 말이 두 번 겹친 이름(갤럭시 탭 갤럭시 탭)은 삼성닷컴 제품명으로 (2026-12-16 · sub_view.js 와 같은 규칙)
+        if re.match(r'^(.+) \1$', name):
+            sec = clean_name(re.sub(r'<[^>]*>', ' ', c[7])) if len(c) > 7 and c[7] else ''
+            name = sec or re.sub(r'^(.+) \1$', r'\1', name)
         img = ''
         if c and c[2]:
             img = c[2] if re.match(r'^https?:', c[2]) else (self.catalog.get('img') or '') + c[2]
