@@ -508,7 +508,7 @@ body.disp .show .sbox .sg .c:first-child:nth-last-child(n+7) b.num, body.disp .s
   <span class="brand">삼성스토어 시흥 · 상담 견적</span>
   <span class="qno" id="qno">새 견적</span>
   <span class="me" id="meLbl"></span>
-  <button type="button" class="sess hidden" id="sessPill" onclick="sessExtend()" title="로그인 남은 시간 · 누르면 1시간 연장">⏱ <span id="sessLeft">--:--</span> 연장</button>
+  <button type="button" class="sess hidden" id="sessPill" onclick="sessExtend()" title="로그인 남은 시간 · 누르면 2시간 연장">⏱ <span id="sessLeft">--:--</span> 연장</button>
   <div class="kinds" id="ckind" role="group" aria-label="상담 종류"><button data-k="일반">일반</button><button data-k="특수">특수</button></div>
   <div class="kinds hidden" id="ctype" role="group" aria-label="특수 종류"><button data-t="혼수">혼수</button><button data-t="입주">입주</button><button data-t="이사">이사</button></div>
   <span class="sp"></span>
@@ -709,7 +709,7 @@ body.disp .show .sbox .sg .c:first-child:nth-last-child(n+7) b.num, body.disp .s
 <div class="dlg hidden" id="loginDlg"><div class="box">
   <h2>담당자 확인</h2>
   <div id="l_full" style="display:flex;flex-direction:column;gap:10px">
-  <p class="hint">담당자 화면과 같은 <b>이름 + 비밀번호</b>로 들어갑니다. 한 번 들어오면 60분 동안은 휴대폰 뒷번호 4자리만 누르면 됩니다.</p>
+  <p class="hint">담당자 화면과 같은 <b>이름 + 비밀번호</b>로 들어갑니다. 한 번 들어오면 2시간 동안은 휴대폰 뒷번호 4자리만 누르면 됩니다.</p>
   <div class="fld"><label class="lbl" for="l_name">이름</label><input id="l_name" autocomplete="username" enterkeyhint="next"></div>
   <div class="fld"><label class="lbl" for="l_pass">비밀번호</label><input id="l_pass" type="password" autocomplete="current-password" enterkeyhint="go"></div>
   </div>
@@ -945,26 +945,26 @@ function prefillModels(){ bindBundlePaste(); let bm=[]; if(P.get('items')){ cons
   ms.forEach(m=>{ if(Q.items.some(x=>x.m===m)) return; if(IDX&&IDX.m&&IDX.m[m]) addModel(m); else if(priceOf(m)) addModel(m,'lump'); else addFree(m); });
   if(ms.length) toast('문의하신 모델 '+ms.length+'개를 담았습니다'); }
 
-/* 로그인 남은 시간 (2026-11-18) — 담당자 화면과 같은 규칙: 로그인 60분 · 5분 전 알림 · [⏱ 연장] 1시간 · 담당자 화면과 같은 저장값(dc_session_exp)이라 어느 쪽에서 연장해도 같이 맞춰진다 */
+/* 로그인 남은 시간 (2026-11-18) — 담당자 화면과 같은 규칙: 로그인 120분 · 5분 전 알림 · [⏱ 연장] 2시간 · 담당자 화면과 같은 저장값(dc_session_exp)이라 어느 쪽에서 연장해도 같이 맞춰진다 */
 let SESS_EXP=0, SESS_T=null, SESS_WARNED=false; try{ SESS_EXP=Number(localStorage.getItem('dc_session_exp')||0); }catch(e){}
 function sessExpSet(v){ SESS_EXP=v?new Date(v).getTime():0; try{ if(SESS_EXP) localStorage.setItem('dc_session_exp',String(SESS_EXP)); else localStorage.removeItem('dc_session_exp'); }catch(e){} sessTick(); }
 function sessTick(){ clearTimeout(SESS_T); const pill=$('sessPill'); if(!pill) return;
   if(DISP||!SESSION||!SESS_EXP){ pill.classList.add('hidden'); return; }
   const left=SESS_EXP-Date.now();
-  if(left<=0){ pill.classList.add('hidden'); SESSION=''; SESS_EXP=0; showLogin('로그인한 지 1시간이 지나 로그아웃되었습니다. 이름과 비밀번호를 다시 입력하세요'); return; }
+  if(left<=0){ pill.classList.add('hidden'); SESSION=''; SESS_EXP=0; showLogin('로그인한 지 2시간이 지나 로그아웃되었습니다. 이름과 비밀번호를 다시 입력하세요'); return; }
   const m=Math.floor(left/60e3), sec=Math.floor(left%60e3/1e3); pill.classList.remove('hidden');
   $('sessLeft').textContent=m+':'+String(sec).padStart(2,'0'); pill.classList.toggle('warn',left<=5*60e3&&left>60e3); pill.classList.toggle('late',left<=60e3);
   if(left<=5*60e3&&!SESS_WARNED){ SESS_WARNED=true; toast('로그인이 '+(m+1)+'분 뒤 끝납니다 — 위의 ⏱ 연장을 누르세요'); }
   if(left>5*60e3) SESS_WARNED=false;
   SESS_T=setTimeout(sessTick,1000); }
-async function sessExtend(){ try{ const r=await rpc('fn_store_extend',{}); sessExpSet(r&&r.expires_at); SESS_WARNED=false; toast('1시간 연장했습니다'); }catch(e){ toast(e.message); } }
+async function sessExtend(){ try{ const r=await rpc('fn_store_extend',{}); sessExpSet(r&&r.expires_at); SESS_WARNED=false; toast('2시간 연장했습니다'); }catch(e){ toast(e.message); } }
 async function sessSync(){ if(!SESSION) return; try{ const r=await rpc('fn_store_session',{}); if(r&&r.expires_at) sessExpSet(r.expires_at); }catch(e){} }
 window.addEventListener('storage',e=>{ if(e.key==='dc_session_exp'){ SESS_EXP=Number(e.newValue||0); sessTick(); } if(e.key==='dc_session'&&e.newValue){ SESSION=e.newValue; } });
 async function auth(){
   try{ const r=await rpc('fn_quote_page_me',{p_code:CODE||null}); if(r&&r.ok){ ME=r.me||ME||localStorage.getItem('dc_login_name')||''; $('meLbl').textContent=ME?ME+' 프로':'(코드 접속)'; if(r.by==='session'&&!tabOpen()) showPin(); if(r.by==='session') sessSync(); return true; } }catch(e){}
   showLogin(''); return false;
 }
-/* 담당자 확인 (2026-11-10) — 담당자 화면(store.html)과 같은 규칙: 로그인은 60분 유지(core.app_setting store_session_min) · 그 안에 이 창을 새로 열면 휴대폰 뒷번호 4자리만(fn_store_unlock) · 이 탭에서 한 번 확인하면 sessionStorage st_open 으로 다시 묻지 않는다 · 입력 칸은 Enter 로 넘어간다 */
+/* 담당자 확인 (2026-11-10) — 담당자 화면(store.html)과 같은 규칙: 로그인은 120분 유지(core.app_setting store_session_min) · 그 안에 이 창을 새로 열면 휴대폰 뒷번호 4자리만(fn_store_unlock) · 이 탭에서 한 번 확인하면 sessionStorage st_open 으로 다시 묻지 않는다 · 입력 칸은 Enter 로 넘어간다 */
 try{ if(window.opener&&!/[?&]display=1/.test(location.search)) window.opener=null; }catch(e){}   // 고객 창은 연결 유지 — 끊으면 같은 이름으로 못 찾아 창이 하나 더 뜬다   // 담당자 화면이 이어서 연 창 — 확인 상태(st_open)만 물려받고 연결은 끊는다 (2026-11-12)
 function tabOpen(){ try{ return sessionStorage.getItem('st_open')==='1'; }catch(e){ return false; } }
 function tabOpenSet(){ try{ sessionStorage.setItem('st_open','1'); }catch(e){} }
