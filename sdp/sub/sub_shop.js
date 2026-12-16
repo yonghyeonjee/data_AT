@@ -222,6 +222,7 @@ window.SUB_SHOP_READY = true;
   }
   function displayName(r) {
     if (r.name) return r.name;
+    if (r.sname) return /^삼성/.test(r.sname) ? r.sname : '삼성 ' + r.sname;   // 시흥몰 상품명이 없으면 삼성닷컴 제품명 (용량·화면·세트 구성이 이름에 들어 있다)
     var hint = modelHint(r);
     if (hint) return hint;
     var p = r.seg ? pageOf(r) : null;
@@ -238,7 +239,8 @@ window.SUB_SHOP_READY = true;
       var c = CAT.m[m];
       var r = { model: m, cat: e[0], min: e[1], seg: '', name: c ? cleanName(c[1]) : '', goodsNo: c && c[0] ? String(c[0]) : '',
         img: c && c[2] ? (/^https?:/.test(c[2]) ? c[2] : CAT.img + c[2]) : '', lump: c ? c[3] || 0 : 0,
-        imgRep: !!(c && /^[sgc]$/.test(c[4] || '')) };   // s·g·c = 같은 세부유형·품목의 다른 모델 사진
+        imgRep: !!(c && /^[sgc]$/.test(c[4] || '')),
+        sname: c && c[7] ? String(c[7]) : '', opt: c && c[8] ? String(c[8]).replace(/^\s+|\s+$/g, '') : '' };   // 삼성닷컴 제품명·옵션(색상 등) — 목록에서 제품 차이·색상 표기 (2026-12-16)   // s·g·c = 같은 세부유형·품목의 다른 모델 사진
       rows.push(r); byModel[m] = r;
     }
   }
@@ -413,13 +415,73 @@ window.SUB_SHOP_READY = true;
     var ws = String(q || '').toLowerCase().split(/\s+/).filter(Boolean); if (!ws.length) return true;
     var h = hayOf(r); return ws.every(function (w) { return h.indexOf(w) >= 0; });
   }
+  /* 목록에서 색상·제품 차이 표기 (2026-12-16) — 삼성닷컴 제품명에서 규격(용량·크기·괄호 안 특징·세트 구성)을 뽑아 칩으로, 옵션(색상)은 색 점으로.
+     색 점을 누르면 그 카드만 그 색상 모델의 사진·모델명·가격·링크로 바뀐다 */
+  var SW_HEX = [['화이트', '#f6f5f1'], ['바닐라', '#f3ead2'], ['크림', '#f2ead8'], ['샴페인', '#e6d5b8'], ['베이지', '#dccdb6'], ['그레이지', '#c2b8aa'], ['피치', '#f6c7a8'], ['핑크골드', '#e8b9a6'], ['핑크', '#f3c1cf'],
+    ['라일락', '#cdbfe6'], ['바이올렛', '#8f7fc2'], ['플럼', '#6f4a63'], ['블루베리', '#4b4f8a'], ['네이비', '#1f2a4d'], ['아이스블루', '#cfe3f2'], ['스카이 블루', '#a9cdec'], ['라이트 블루', '#b9d6ee'], ['블루 그레이', '#8a9bb0'], ['블루 블랙', '#1c2536'], ['블루', '#3f6fb5'],
+    ['세이지', '#a9b8a0'], ['민트', '#bfe3d6'], ['그린', '#6f9b7c'], ['옐로우', '#f0d46a'], ['골드', '#cdb27a'], ['이녹스', '#b9bcc0'], ['스테인리스', '#b4b7ba'], ['메탈', '#8d9096'], ['실버', '#c9ccd1'], ['다크스틸', '#4a4d52'], ['스틸', '#9a9da2'],
+    ['그라파이트', '#3c3d40'], ['차콜', '#3a3b3f'], ['캐비어', '#18181a'], ['블랙', '#141416'], ['다크 그레이', '#55575c'], ['그레이', '#9c9ea3']];
+  function swHexOne(name) { for (var i = 0; i < SW_HEX.length; i++) if (name.indexOf(SW_HEX[i][0]) >= 0) return SW_HEX[i][1]; return ''; }
+  // 색상 이름이면 점 색(두 색 조합은 반반), 색상이 아닌 옵션(크기·설치 방식 등)이면 ''
+  function swBg(opt) {
+    if (!opt) return '';
+    var ps = opt.split(/\s*[+\/]\s*/).map(swHexOne);
+    if (!ps[0] || ps.some(function (x) { return !x; })) return '';
+    return ps.length > 1 ? 'linear-gradient(90deg,' + ps[0] + ' 50%,' + ps[1] + ' 50%)' : ps[0];
+  }
+  function specTags(r) {
+    var n = r.sname || r.name || '', out = [], seen = {}, m;
+    function add(t) { t = String(t || '').replace(/^\s+|\s+$/g, ''); if (t && t.length <= 16 && !seen[t] && out.length < 4) { seen[t] = 1; out.push(t); } }
+    if ((m = n.match(/\d+(?:\.\d+)?(?:\/\d+(?:\.\d+)?)*\s?(?:kg|L|㎡|인용|형)(?![가-힣A-Za-z])/))) add(m[0]);
+    n.replace(/\(([^)]*)\)/g, function (x, inner) { inner.split(/\s*,\s*/).forEach(add); return x; });
+    n.replace(/\)?\s*\+\s*([가-힣A-Za-z ]{2,10})$/, function (x, tail) { add(tail); return x; });
+    return out;
+  }
+  function specHtml(r) {
+    var t = specTags(r);
+    return t.length ? '<span class="ss-spec">' + t.map(function (x) { return '<i>' + esc(x) + '</i>'; }).join('') + '</span>' : '';
+  }
+  var FAMS = {};
+  function swHtml(r, fam, medium) {
+    var list = fam || [r], cur = r.model;
+    if (!fam && (!r.opt || specTags(r).indexOf(r.opt) >= 0)) return '';   // 옵션이 규격 칩과 같은 말이면(TV 163cm) 또 적지 않는다
+    if (fam) fam.forEach(function (v) { FAMS[v.model] = fam; });
+    var colorN = list.filter(function (v) { return swBg(v.opt); }).length;
+    return '<span class="ss-sws" data-medium="' + esc(medium || '') + '">' + (fam ? '<em>' + (colorN ? '색상' : '옵션') + ' ' + fam.length + '종</em>' : '') +
+      list.map(function (v) {
+        var bg = swBg(v.opt), label = v.opt || v.model;
+        return '<span class="ss-sw' + (v.model === cur ? ' is-on' : '') + (bg ? '' : ' is-txt') + '"' + (fam ? ' role="button" tabindex="0" data-sw="' + esc(v.model) + '"' : '') + ' title="' + esc(label + (v.opt ? ' · ' + v.model : '')) + '">' +
+          (bg ? '<i style="background:' + bg + '"></i>' : '') + '<b>' + esc(label) + '</b></span>';
+      }).join('') + '</span>';
+  }
+  // 색 점을 눌렀을 때: 그 카드만 고른 색상 모델로 다시 그린다 (묶음은 그대로 두고 대표만 바꿈)
+  function swapColor(sw) {
+    var li = sw.closest ? sw.closest('.ss-card') : null, m = sw.getAttribute('data-sw'), fam = FAMS[m], v = byModel[m];
+    if (!li || !fam || !v) return;
+    var box = sw.closest('.ss-sws'), o = {}; for (var k in v) o[k] = v[k];
+    o.variants = [v]; o.fam = fam; o.hay = null;
+    var tmp = document.createElement('ul'); tmp.innerHTML = card(o, box ? box.getAttribute('data-medium') : '');
+    var fresh = tmp.firstChild; if (!fresh) return;
+    li.parentNode.replaceChild(fresh, li);
+    track('ss_color', { ss_model: m });
+  }
+  document.addEventListener('click', function (ev) {
+    var sw = ev.target.closest ? ev.target.closest('[data-sw]') : null;
+    if (!sw) return;
+    ev.preventDefault(); ev.stopPropagation();
+    if (!sw.classList.contains('is-on')) swapColor(sw);
+  }, true);
+  document.addEventListener('keydown', function (ev) {
+    if (ev.key !== 'Enter' && ev.key !== ' ') return;
+    var sw = ev.target.closest ? ev.target.closest('[data-sw]') : null;
+    if (sw) { ev.preventDefault(); if (!sw.classList.contains('is-on')) swapColor(sw); }
+  });
   function card(r, medium) {
-    var p = pageOf(r), fam = r.variants && r.variants.length > 1 ? r.variants : null;
+    var p = pageOf(r), fam = r.fam || (r.variants && r.variants.length > 1 ? r.variants : null);
     var acts = medium === 'event';   // 이벤트 화면: 카드 아래 [담기] [상담 신청 →] (2026-11-11)
     return '<li class="ss-card' + (acts ? ' has-acts' : '') + (window.SUB_CART.has(r.model) ? ' in-cart' : '') + '"><a class="ss-card-link" href="' + esc(viewHref(r.model, medium)) + '" data-cta="view" data-model="' + esc(r.model) + '">' +
       /* 카드 머리 띠 (2026-11-17): 초록(일시불보다 저렴)·파랑(+구독료 지원)을 위에서부터 채운다 — 없는 줄은 빈칸 대신 같은 줄 카드들과 높이만 맞춘 연회색 머리 */
       /* 2026-11-18: 띠는 사진 칸 아래쪽에 얹는다 — 카드 위 빈칸·줄 맞춤 없이 (사용자: 빈칸 없애) */
-      (fam ? '<span class="ss-fam">색상 ' + fam.length + '종</span>' : '') +
       '<span class="ss-img">' + (inStore(r) ? '<span class="ss-store" title="삼성스토어 시흥 매장에서 직접 보실 수 있습니다"><i aria-hidden="true"></i>매장 진열</span>' : '') + supHtml(r, medium) +
       '<span class="ss-bands">' + (saveOf(r) ? '<span class="ss-save">일시불보다 <b class="ss-save-f">' + fmt(saveOf(r)) + '원</b><b class="ss-save-s">' + saveShort(saveOf(r)) + '</b> <i>더 </i>저렴</span>' : '') +
       supAmtHtml(r) + '</span>' + (r.img ? '<img src="' + esc(r.img) + '" alt="' + esc(displayName(r)) + '" loading="lazy">' +
@@ -427,8 +489,8 @@ window.SUB_SHOP_READY = true;
       '<span class="ss-meta">' + esc(p ? p.name : IDX.cats[r.cat]) + (r.seg ? ' · ' + esc(segShort(r.seg)) : '') + '</span>' +
       '<strong class="ss-name">' + esc(displayName(r)) + '</strong>' +
       '<span class="ss-model">' + esc(r.model) + '</span>' +
+      specHtml(r) + swHtml(r, fam, medium) +
       priceHtml(r) +
-      (fam ? '<span class="ss-fam-list">' + fam.map(function (v) { return esc(v.model); }).join(' · ') + '</span>' : '') +
       '</a>' + (acts ? '<div class="ss-card-acts">' : '') +
       '<button type="button" class="ss-add" data-add="' + esc(r.model) + '" aria-label="묶음 계산기에 담기">' + (window.SUB_CART.has(r.model) ? '담김 ✓' : '+ 담기') + '</button>' +
       (acts ? '<a class="ss-card-cta" href="' + esc(consultHref(r, 'event_card')) + '" data-cta="consult">상담 신청 →</a></div>' : '') + '</li>';
@@ -909,6 +971,32 @@ window.SUB_SHOP_READY = true;
     else if (root && root.parentNode) root.parentNode.insertBefore(bar, root);
   }
   // 홈 html 에 자리가 없으면(고도몰에 올린 html 이 예전 판) 만들어 넣는다: 가격대별 보기 앞 → 인기 제품, 뒤 → 맞춤 찾기 (인증점은 맨 위 띠로 · 2026-11-04)
+  /* 홈 — 일시불보다 저렴한 구독 (2026-12-16) — 시흥몰 일시불 판매가보다 구독 실제 부담이 적은 모델만(SUB_INDEX.save) 절감액 큰 순으로 · 색상만 다른 모델은 하나로
+     홈 html 에 자리가 없으면 인기 제품 앞에 만들어 넣는다 · 주소 끝 #cheap 로 바로 올 수 있다 */
+  var CH = { more: 0 };
+  function cheapList() {
+    var S = IDX.save || {};
+    return groupColors(rows.filter(function (r) { return S[r.model] > 0; })).sort(function (a, b) { return saveOf(b) - saveOf(a) || a.min - b.min; });
+  }
+  function drawCheap(el) {
+    var list = cheapList(), sec = el.closest ? el.closest('section') : null;
+    if (!list.length) { if (sec) sec.style.display = 'none'; el.innerHTML = ''; return; }
+    if (sec) sec.style.display = '';
+    var show = CH.more ? list : list.slice(0, 8);
+    el.innerHTML = '<p class="ss-summary">일시불보다 저렴한 구독 모델 <b>' + fmt(list.length) + '</b>개 <small>(색상만 다른 모델은 하나로 · 절감액 큰 순)</small></p>' +
+      '<ul class="ss-grid">' + show.map(function (r) { return card(r, 'cheap'); }).join('') + '</ul>' +
+      (list.length > 8 ? '<p class="ss-more-wrap"><button type="button" class="ss-btn-line ss-cheap-more" data-cheapmore>' + (CH.more ? '접기' : '전체 ' + fmt(list.length) + '개 보기') + '</button></p>' : '') + saveNote(list);
+  }
+  function ensureCheapSec() {
+    if (CFG.page !== 'home' || document.querySelector('[data-ss="cheap"]')) return;
+    var at = document.querySelector('[data-ss="hot"]') || document.querySelector('[data-ss="bands"]');
+    at = at && at.closest ? at.closest('section') : null;
+    if (!at) return;
+    var sec = document.createElement('section'); sec.className = 'ss-sec'; sec.id = 'cheap';
+    sec.innerHTML = '<h2>일시불보다 저렴한 구독</h2><p class="ss-sub">시흥몰 일시불 판매가보다 구독 실제 부담이 적은 상품 모음</p><div data-ss="cheap"></div>';
+    at.parentNode.insertBefore(sec, at);
+    if (location.hash === '#cheap') setTimeout(function () { try { sec.scrollIntoView(); } catch (e) {} }, 300);
+  }
   function ensureHomeSecs() {
     if (CFG.page !== 'home' || document.querySelector('[data-ss="hot"]')) return;
     var bandsEl = document.querySelector('[data-ss="bands"]'), bandsSec = bandsEl && bandsEl.closest ? bandsEl.closest('section') : null;
@@ -1058,7 +1146,7 @@ window.SUB_SHOP_READY = true;
 
   /* 품목 페이지 목록 — 세부유형 · 금액대 · 정렬 */
   var BANDS = [['', '전체'], ['30000', '월 3만원 이하', 0, 30000], ['50000', '월 5만원 이하', 0, 50000], ['100000', '월 10만원 이하', 0, 100000], ['over', '월 10만원 초과', 100001, 1e12]];
-  var LIST = { seg: '', band: '', sort: 'rec', group: true, q: '', store: false };   // group: 색상만 다른 모델은 하나로 (2026-10-30) · q 키워드 · store 매장 진열만 (2026-11-18 시안)
+  var LIST = { seg: '', band: '', sort: 'rec', group: true, q: '', store: false, cheap: false };   // group: 색상만 다른 모델은 하나로 (2026-10-30) · q 키워드 · store 매장 진열만 (2026-11-18 시안)
   function drawList(el, onlyRes) {
     var p = PAGE_BY[CFG.key];
     if (!p) { el.innerHTML = '<p class="ss-empty">품목 설정(CFG.key)이 없습니다.</p>'; return; }
@@ -1067,10 +1155,11 @@ window.SUB_SHOP_READY = true;
     var segs = {};
     all.forEach(function (r) { var s = segShort(r.seg); if (s) segs[s] = (segs[s] || 0) + 1; });
     var segKeys = Object.keys(segs).sort();
-    var grouped = LIST.group ? groupColors(all) : all, storeN = grouped.filter(inStore).length;
+    var grouped = LIST.group ? groupColors(all) : all, storeN = grouped.filter(inStore).length, cheapN = grouped.filter(saveOf).length;
     var list = grouped.filter(function (r) {
       if (LIST.seg && segShort(r.seg) !== LIST.seg) return false;
       if (LIST.store && !inStore(r)) return false;
+      if (LIST.cheap && !saveOf(r)) return false;
       if (LIST.q && !matchQ(r, LIST.q)) return false;
       var b = BANDS.filter(function (x) { return x[0] === LIST.band; })[0];
       return !b || !b[0] || (r.min >= b[2] && r.min <= b[3]);
@@ -1078,7 +1167,7 @@ window.SUB_SHOP_READY = true;
       if (LIST.sort === 'rec') return score(b) - score(a) || a.min - b.min;
       return LIST.sort === 'high' ? b.min - a.min : LIST.sort === 'model' ? (a.model < b.model ? -1 : 1) : a.min - b.min;
     });
-    var res = (LIST.q || LIST.store ? '<p class="ss-lq-sum">' + (LIST.q ? '「<b>' + esc(LIST.q) + '</b>」 ' : '') + (LIST.store ? '매장 진열 ' : '') + '<b>' + fmt(list.length) + '</b>개' +
+    var res = (LIST.q || LIST.store || LIST.cheap ? '<p class="ss-lq-sum">' + (LIST.q ? '「<b>' + esc(LIST.q) + '</b>」 ' : '') + (LIST.store ? '매장 진열 ' : '') + (LIST.cheap ? '일시불보다 저렴한 구독 ' : '') + '<b>' + fmt(list.length) + '</b>개' +
         ' <button type="button" class="ss-lq-reset" data-lqreset>조건 지우기</button></p>' : '') +
       (list.length ? '<ul class="ss-grid">' + list.map(function (r) { return card(r, 'list'); }).join('') + '</ul>' + saveNote(list)
         : '<p class="ss-empty">' + (LIST.q ? '「' + esc(LIST.q) + '」에 맞는 모델이 없습니다. 다른 낱말로 찾아보시거나 <a href="' + esc(withQ(LINK.find, 'q=' + encodeURIComponent(LIST.q))) + '">전체 품목에서 찾기</a>' : '조건에 맞는 모델이 없습니다.') + '</p>');
@@ -1090,6 +1179,7 @@ window.SUB_SHOP_READY = true;
       '<input type="search" data-lq value="' + esc(LIST.q) + '" placeholder="' + esc(p.name) + ' 안에서 찾기 (예: ' + esc(kw.slice(0, 3).join(', ') || '모델명') + ')" aria-label="' + esc(p.name) + ' 키워드 검색" autocomplete="off"></label>' +
       (kw.length ? '<span class="ss-lq-kw">' + kw.map(function (w) { return '<button type="button" data-lqkw="' + esc(w) + '"' + (LIST.q === w ? ' aria-pressed="true"' : '') + '>#' + esc(w) + '</button>'; }).join('') + '</span>' : '') +
       (storeN ? '<label class="ss-lq-store"><input type="checkbox" data-store' + (LIST.store ? ' checked' : '') + '><i aria-hidden="true"></i>매장 진열만 <small>' + storeN + '</small></label>' : '') +
+      (cheapN ? '<label class="ss-lq-store ss-lq-cheap' + (storeN ? ' is-2nd' : '') + '"><input type="checkbox" data-cheap' + (LIST.cheap ? ' checked' : '') + '><i aria-hidden="true"></i>일시불보다 저렴한 것만 <small>' + cheapN + '</small></label>' : '') +
       '</div>' +
       '<p class="ss-summary"><b>' + esc(p.name) + '</b> 구독 모델 <b>' + fmt(all.length) + '</b>개 · 월 <b>' + fmt(minOf(all)) + '원</b>부터' +
       (CARD1 ? ' · ' + esc(CARD1.name) + ' 할인 시 월 <b>' + fmt(Math.min.apply(null, all.map(cardNet))) + '원</b>부터' : '') + '</p>' +
@@ -1154,7 +1244,7 @@ window.SUB_SHOP_READY = true;
 
   /* ---------- 시작 ---------- */
   var DRAW = { nav: drawNav, search: drawSearch, cats: drawCats, pick: drawPick, popular: drawPopular, cards: drawCards, persona: drawPersona,
-    cardtable: drawCardTable, list: drawList, related: drawRelated, cta: drawCta, bands: drawBands, hot: drawHot, quiz: drawQuiz, trust: drawTrust, event: drawEvent };
+    cardtable: drawCardTable, list: drawList, related: drawRelated, cta: drawCta, bands: drawBands, hot: drawHot, quiz: drawQuiz, trust: drawTrust, event: drawEvent, cheap: drawCheap };
   function draw(kinds) {
     $all('[data-ss]').forEach(function (el) {
       var k = el.getAttribute('data-ss');
@@ -1168,7 +1258,8 @@ window.SUB_SHOP_READY = true;
     else if (t.hasAttribute('data-seg')) { LIST.seg = t.getAttribute('data-seg'); draw(['list']); track('ss_seg', { ss_seg: LIST.seg }); }
     else if (t.hasAttribute('data-band')) { LIST.band = t.getAttribute('data-band'); draw(['list']); }
     else if (t.hasAttribute('data-lqkw')) { var w = t.getAttribute('data-lqkw'); LIST.q = LIST.q === w ? '' : w; draw(['list']); track('ss_lq', { ss_q: LIST.q, ss_by: 'kw' }); }
-    else if (t.hasAttribute('data-lqreset')) { LIST.q = ''; LIST.store = false; draw(['list']); }
+    else if (t.hasAttribute('data-lqreset')) { LIST.q = ''; LIST.store = false; LIST.cheap = false; draw(['list']); }
+    else if (t.hasAttribute('data-cheapmore')) { CH.more = CH.more ? 0 : 1; draw(['cheap']); track('ss_cheap_more', { ss_on: CH.more }); }
     else if (t.hasAttribute('data-qz-p')) { QZ.p = QZ.p === t.getAttribute('data-qz-p') ? '' : t.getAttribute('data-qz-p'); draw(['quiz']); track('ss_quiz', { ss_step: 'p', ss_v: QZ.p }); }
     else if (t.hasAttribute('data-qz-b')) { QZ.b = t.getAttribute('data-qz-b'); draw(['quiz']); track('ss_quiz', { ss_step: 'b', ss_v: QZ.b }); }
     else if (t.hasAttribute('data-qz-s')) { QZ.s = t.getAttribute('data-qz-s'); draw(['quiz']); track('ss_quiz', { ss_step: 's', ss_v: QZ.s }); }
@@ -1301,6 +1392,7 @@ window.SUB_SHOP_READY = true;
     secB = secB && secB.closest ? secB.closest('section') : null; secC = secC && secC.closest ? secC.closest('section') : null;
     if (secB && secC && secB !== secC && (secC.compareDocumentPosition(secB) & 4)) secC.parentNode.insertBefore(secB, secC);
     ensureHomeSecs();
+    if (IDX && IDX.m) ensureCheapSec();
     if (!IDX || !IDX.m) {
       $all('[data-ss="list"],[data-ss="cats"]').forEach(function (el) { el.innerHTML = '<p class="ss-empty">구독 요금 정보를 불러오지 못했습니다. 잠시 후 다시 시도하시거나 상담으로 문의해 주세요.</p>'; });
       draw(['nav', 'cta']);
@@ -1308,7 +1400,7 @@ window.SUB_SHOP_READY = true;
     }
     CARD1 = cardInfo();
     buildRows();
-    draw(['nav', 'search', 'cta', 'cards', 'cardtable', 'persona', 'bands', 'hot', 'quiz', 'trust', 'event']);   // 요금표 없이 그릴 수 있는 것 먼저
+    draw(['nav', 'search', 'cta', 'cards', 'cardtable', 'persona', 'bands', 'hot', 'cheap', 'quiz', 'trust', 'event']);   // 요금표 없이 그릴 수 있는 것 먼저
     drawBubble();
     // 세부유형 이름은 요금표(sub_plans_<품목>.js)에 있다 — 품목 페이지는 그 품목만,
     // 홈은 세부유형으로 나뉘는 품목(의류케어·조리기기)만 받는다 (전부 받으면 400KB)
@@ -1326,6 +1418,7 @@ window.SUB_SHOP_READY = true;
       if (ev.target.hasAttribute && ev.target.hasAttribute('data-sort')) { LIST.sort = ev.target.value; draw(['list']); }
       else if (ev.target.hasAttribute && ev.target.hasAttribute('data-group')) { LIST.group = ev.target.checked; draw(['list']); track('ss_group', { ss_on: LIST.group }); }
       else if (ev.target.hasAttribute && ev.target.hasAttribute('data-store')) { LIST.store = ev.target.checked; draw(['list']); track('ss_store', { ss_on: LIST.store }); }
+      else if (ev.target.hasAttribute && ev.target.hasAttribute('data-cheap')) { LIST.cheap = ev.target.checked; draw(['list']); track('ss_cheap', { ss_on: LIST.cheap }); }
     });
     // 키워드 — 글자를 칠 때마다 결과만 다시 (입력 칸은 다시 그리지 않음) · 추천 낱말 눌림 표시도 맞춤
     var lqT = 0;
