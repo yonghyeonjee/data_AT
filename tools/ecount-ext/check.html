@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>이카운트 주문서 체크</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{--navy:#1428A0;--line:#D5DBE5;--zone:#F3F6FB;--muted:#5B6474;--ok:#0B7A55;--bad:#B42318;--warn:#9A6700}
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.5 "Malgun Gothic","Apple SD Gothic Neo",sans-serif;background:#E7EBF2;color:#1B2230}
+header{background:var(--navy);color:#fff;padding:14px 20px}
+header h1{margin:0;font-size:18px}
+header p{margin:2px 0 0;font-size:12.5px;opacity:.85}
+main{max-width:1180px;margin:16px auto;padding:0 16px}
+.card{background:#fff;border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-bottom:12px}
+.card h2{margin:0 0 8px;font-size:15px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.muted{color:var(--muted);font-size:12.5px}
+input[type=date],input[type=email],input[type=password]{height:36px;border:1px solid var(--line);border-radius:6px;padding:0 8px;font:inherit}
+button{height:36px;border-radius:6px;border:1px solid var(--line);background:#fff;padding:0 12px;font:inherit;cursor:pointer}
+button.go{background:var(--ok);border-color:var(--ok);color:#fff;font-weight:700}
+button.pri{background:var(--navy);border-color:var(--navy);color:#fff}
+button:disabled{opacity:.5;cursor:default}
+.st{padding:8px 10px;border-radius:6px;background:var(--zone);border:1px solid var(--line);margin-top:8px;white-space:pre-wrap}
+.st.bad{background:#FEF3F2;border-color:#F4C7C3;color:var(--bad)}
+.st.good{background:#ECFDF3;border-color:#B7E4CB;color:var(--ok)}
+.warn{background:#FFF8E5;border:1px solid #F1D48A;color:var(--warn);border-radius:6px;padding:8px 10px;margin-top:8px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 10px}
+.chip{border-radius:16px;height:32px;padding:0 12px;border:1px solid var(--line);background:#fff}
+.chip.on{border:2px solid var(--navy);color:var(--navy);font-weight:700}
+.chip b{margin-left:4px}
+.chip.s-missing b,.chip.s-dup_risk b,.chip.s-dup b,.chip.s-void_left b{color:var(--bad)}
+.chip.s-diff b,.chip.s-no_record b{color:var(--warn)}
+.chip.s-ok b{color:var(--ok)}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}
+th{background:#E8EDF6;font-weight:700;position:sticky;top:0}
+td.n{text-align:right;white-space:nowrap}
+.tag{display:inline-block;border-radius:4px;padding:1px 6px;font-size:12px;font-weight:700;white-space:nowrap}
+.t-ok{background:#ECFDF3;color:var(--ok)}
+.t-missing,.t-dup_risk,.t-dup,.t-void_left{background:#FEF3F2;color:var(--bad)}
+.t-diff,.t-no_record{background:#FFF8E5;color:var(--warn)}
+.t-manual{background:#EEF0F4;color:var(--muted)}
+.tbl{max-height:62vh;overflow:auto;border:1px solid var(--line);border-radius:6px}
+details summary{cursor:pointer;color:var(--muted)}
+.hidden{display:none}
+ol.howto{margin:4px 0 0 18px;padding:0}
+</style>
+</head>
+<body>
+<header>
+  <h1>이카운트 주문서 체크</h1>
+  <p>데이터센터가 이카운트로 보낸 주문서가 이카운트 주문서조회에 제대로 있는지 대조합니다. 읽기만 하고 아무것도 고치지 않습니다.</p>
+</header>
+<main>
+  <section class="card">
+    <h2>1. 기간</h2>
+    <div class="row">
+      <input type="date" id="from"> ~ <input type="date" id="to">
+      <button data-span="7">최근 7일</button>
+      <button data-span="30">최근 30일</button>
+      <button data-span="month">이번 달</button>
+    </div>
+    <p class="muted">이카운트 주문서조회의 기준일자도 이 기간을 덮도록 맞춰 두세요. 데이터센터 쪽은 주문서 일자(io_date)로 거릅니다.</p>
+  </section>
+
+  <section class="card">
+    <h2>2. 데이터센터 연결</h2>
+    <div class="row">
+      <button id="dcBorrow" class="pri">열려 있는 관리자 화면에서 로그인 빌리기</button>
+      <button id="dcLoginShow">직접 로그인</button>
+      <span id="dcWho" class="muted"></span>
+    </div>
+    <div id="dcLogin" class="row hidden" style="margin-top:8px">
+      <input type="email" id="dcEmail" placeholder="관리자 아이디(이메일)" autocomplete="username">
+      <input type="password" id="dcPw" placeholder="비밀번호" autocomplete="current-password">
+      <button id="dcLoginGo" class="pri">로그인</button>
+      <span class="muted">비밀번호는 저장하지 않습니다. 받은 로그인은 브라우저를 닫으면 사라집니다.</span>
+    </div>
+    <div id="dcSt" class="st hidden"></div>
+  </section>
+
+  <section class="card">
+    <h2>3. 이카운트에서 읽기</h2>
+    <ol class="howto muted">
+      <li>이카운트에 로그인 → 재고 I › 영업관리 › 주문서 › <b>주문서조회</b></li>
+      <li>[전체] 탭을 고르고, 기준일자를 위 기간으로 맞춰 [검색]</li>
+      <li>아래 버튼 — 목록의 모든 쪽을 넘기며 읽습니다 (쪽 번호만 누릅니다)</li>
+    </ol>
+    <div class="row" style="margin-top:8px">
+      <button id="ecRead" class="go">⌕ 이카운트 목록 읽고 대조하기</button>
+      <span id="ecProg" class="muted"></span>
+    </div>
+    <div id="ecSt" class="st hidden"></div>
+  </section>
+
+  <section class="card hidden" id="resCard">
+    <h2>4. 대조 결과</h2>
+    <div id="resSum" class="muted"></div>
+    <div id="resWarn"></div>
+    <div class="chips" id="chips"></div>
+    <div class="row" style="margin-bottom:8px">
+      <button id="csv">엑셀(CSV) 내려받기</button>
+      <span class="muted">맞음·직접 입력은 기본으로 숨깁니다 — 칩을 눌러 보세요.</span>
+    </div>
+    <div class="tbl"><table>
+      <thead><tr><th>판정</th><th>이카운트 일자-No.</th><th>데이터센터 전표</th><th>주문No.</th><th>상태</th><th class="n">금액 (DC / 이카운트)</th><th class="n">수량</th><th>이카운트 진행</th><th>내용</th></tr></thead>
+      <tbody id="resBody"></tbody>
+    </table></div>
+    <details style="margin-top:10px"><summary>판정 뜻</summary>
+      <ul class="muted">
+        <li><b>이카운트에 없음</b> — 데이터센터는 보냈다(sent)고 기록했는데 이카운트 목록에 그 전표가 없음. 이카운트에서 지워졌거나 기간 밖.</li>
+        <li><b>중복 위험</b> — 데이터센터는 아직 대기·실패인데 이카운트에 같은 주문No. 가 이미 있음. 다시 보내면 두 장이 됩니다(9/17 같은 경우).</li>
+        <li><b>주문No. 중복</b> — 이카운트에 같은 주문No. 주문서가 두 장 이상.</li>
+        <li><b>취소했는데 남아 있음</b> — 데이터센터에서 취소(void)했는데 이카운트에 그 전표가 있음.</li>
+        <li><b>내용 다름</b> — 전표는 있는데 주문No.·금액·수량이 다름. 금액은 부가세 포함·공급가 어느 쪽이든 맞으면 같은 것으로 봅니다.</li>
+        <li><b>데이터센터에 기록 없음</b> — 이카운트에 주문No. 가 적힌 주문서가 있는데 데이터센터 대기열엔 없음(다른 길로 넣은 것).</li>
+        <li><b>직접 입력</b> — 주문No. 가 없는 주문서(VMS·직판 등 사람이 넣은 것). 개수만 셉니다.</li>
+      </ul>
+    </details>
+  </section>
+</main>
+<script src="compare.js"></script>
+<script src="reader.js"></script>
+<script src="check.js"></script>
+</body>
+</html>
