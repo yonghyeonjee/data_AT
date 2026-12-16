@@ -41,6 +41,7 @@ out = {
     'goodbye_main_mo_1122x1402.jpg': fit(sq, 1122, 1402),
     'goodbye_popup_1080.jpg': sq,
 }
+# 팝업은 같은 날 오후에 받은 3.webp(혜택 상자 흰 바탕 판)로 바꿈 → goodbye_popup_1080_b.jpg (그림 그대로 JPG 저장 · 품질 90)
 for n, im in out.items():
     im.save(n, quality=88, optimize=True, progressive=True)
     print(n, im.size)
