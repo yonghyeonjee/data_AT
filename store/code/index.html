@@ -315,7 +315,7 @@ function rowHtml(r){ const i=r._i, g=guessOf(r), cf=confOf(r), done=DONE[r.k]||(
   const pcs=(r.pcs||[]).slice(0,2).map(esc).join(' · ')+(r.npc>2?` 외 ${r.npc-2}`:''), rn=RN[r.k]||null, mnd=MN[r.k]!=null;   /* MN = 모델명 칸에 치고 아직 저장 안 한 글 */
   const kd=kindOf(r), kt=`<span class="tag ${kd==='big'?'k1':kd==='sup'?'k2':'k3'}">${KINDS[kd]}</span>`;
   let why;
-  if(pe) why=`<span class="tag pk">코드 여러 개</span>${(PKN[r.k]||{}).pf?' <span class="tag y">제품명에서 채움</span><div class="why">제품명 · 모델명에 적힌 낱개 모델로 미리 채운 값 · 맞는지 보고 고친 뒤 [확인]</div>':''}<div class="why">세트 · 패키지처럼 이카운트에 묶음 코드가 없는 모델 · 줄마다 품목코드 · 모델명 한 짝 · 품목코드를 넣으면 모델명이, 모델명을 넣으면 품목코드가 채워짐 · 쉼표(,)를 치면 다음 줄 · 쉼표로 이은 코드를 붙여 넣으면 칸마다 나뉨 · 주문서에 낱개 ${pe.length}줄 · 재고는 낱개마다 빠짐 · 금액은 주문 금액을 줄 수로 나눔</div>`;
+  if(pe) why=`<span class="tag pk">코드 여러 개</span>${(PKN[r.k]||{}).pf?' <span class="tag y">제품명에서 채움</span><div class="why">제품명 · 모델명에 적힌 낱개 모델로 미리 채운 값 · 맞는지 보고 고친 뒤 [확인]</div>':''}<div class="why">세트 · 패키지처럼 이카운트에 묶음 코드가 없는 모델 · 줄마다 품목코드 · 모델명 한 짝 · 품목코드를 넣으면 모델명이, 모델명을 넣으면 품목코드가 채워짐 · 쉼표(,)를 치면 다음 줄 · 쉼표로 이은 코드를 붙여 넣으면 칸마다 나뉨 · 1+1 · 2EA처럼 같은 물건 여러 개면 같은 품목코드를 개수만큼(주문서 한 줄 · 수량 합) · 주문서에 낱개 ${pe.length}줄 · 재고는 낱개마다 빠짐 · 금액은 주문 금액을 줄 수로 나눔</div>`;
   else if(ed) why=`<span class="tag y">수정 중</span><div class="why">지금 연결 ${esc(ED[r.k])} · 바른 품목코드 넣고 [확인] · 예전 연결은 빠짐 · 낱개 여러 개면 쉼표(,)로 이어 입력</div>`;
   else if(done) why=`<span class="tag ok">확인함</span>${cf&&cf[2]?`<div class="why">${esc(cf[2])} · ${esc(cf[3]||'')}</div>`:''}`;
   else if(r.st==='ok') why=`<span class="tag ok">맞음</span>`;
@@ -324,7 +324,7 @@ function rowHtml(r){ const i=r._i, g=guessOf(r), cf=confOf(r), done=DONE[r.k]||(
   else { const nc=NEWC[r.k]; why='<span class="tag bad">후보 없음</span><div class="why">이카운트에 맞는 품목 없음 · 있으면 품목코드 직접 입력</div>'
     + (nc?`<div class="newc">새 코드 추천 <b>${esc(nc)}</b><button type="button" class="btn sm" onclick="copyTxt('${esc(nc)}\t${esc(r.m)}','${esc(nc)} · ${esc(r.m)} 복사')">복사</button></div><div class="why">기존 코드와 겹치지 않는 다음 번호 · 이카운트에 이 코드 · 모델명으로 품목 등록 → 품목 동기화(하루 2번) 뒤 [확인]</div>`:''); }
   if(pk){ const pl=`<div class="pkl">${pk.map(x=>`<div><b class="mono" style="color:${x.code?'inherit':'var(--bad)'}">${esc(x.code||'코드 없음')}</b> ${esc(x.name||x.part||'')}</div>`).join('')}</div>`;
-    why=pkm?`<span class="tag pk">낱개 ${pk.length}줄</span> <span class="tag ok">등록함</span><div class="why">${esc(pk[0].by||'')} · ${esc(pk[0].at||'')} 등록 · 주문서에 낱개 ${pk.length}줄 · 금액은 주문 금액 1/${pk.length} · 바꾸려면 [수정]</div>`
+    why=pkm?`<span class="tag pk">낱개 ${pk.length}줄</span> <span class="tag ok">등록함</span><div class="why">${esc(pk[0].by||'')} · ${esc(pk[0].at||'')} 등록 · ${new Set(pk.map(x=>x.code)).size<pk.length?`같은 코드는 주문서 한 줄에 수량 합침(${new Set(pk.map(x=>x.code)).size}줄) · 재고 낱개 ${pk.length}개`:`주문서에 낱개 ${pk.length}줄 · 금액은 주문 금액 1/${pk.length}`} · 바꾸려면 [수정]</div>`
       :pkf?`<span class="tag pk">낱개 ${pk.length}줄</span><div class="why">이카운트에 패키지 코드 없음 · 주문서에 낱개 ${pk.length}줄 · 금액은 주문 금액 1/${pk.length} · 낱개 코드를 바꾸거나 패키지 코드가 생기면 [수정]</div>`
       :`<span class="tag pk">낱개 ${pk.length}줄</span> <span class="tag bad">낱개 코드 없음 ${pk.filter(x=>!x.code).length}</span><div class="why">낱개 모델부터 코드 맞추기 · 다 맞으면 주문서에 낱개 ${pk.length}줄 · 금액 1/${pk.length} · 또는 [코드 여러 개]로 바로 등록</div>${pl}`+why; }
   if(NX[r.k]&&!done&&!ed) why=`<span class="tag nx">발행 안함</span><div class="why">${esc(NX[r.k][0]||'')} · ${esc(NX[r.k][1]||'')} 표시 · 코드 맞추기 · 주문서 만들기에서 뺌</div>`;
@@ -384,7 +384,9 @@ function pkGuess(r){ const grp={}; let pre='', suf='';
     if(x){ pre=x[1]; suf=x[2]; add(pre,suf); return; }
     if(pre&&t.length===suf.length&&/\d/.test(t)&&/^[A-Z0-9]+$/.test(t)&&t.slice(1)===suf.slice(1)) add(pre,t); });
   let ms=Object.values(grp).sort((a,b)=>b.length-a.length)[0]||[];
-  if(ms.length<2){ const x=/^([A-Z]{2,5})-K([A-Z0-9]{2,9})\s*4색/.exec(String(r.m||'').toUpperCase()); ms=x?['K','C','M','Y'].map(c=>x[1]+'-'+c+x[2]):[]; }
+  if(ms.length<2){ const x=/^([A-Z]{2,5})-K([A-Z0-9]{2,9})\s*4색/.exec(String(r.m||'').toUpperCase()); ms=x?['K','C','M','Y'].map(c=>x[1]+'-'+c+x[2]):ms; }
+  const ea=/^(.+)\/([2-9])EA$/i.exec(String(r.m||'').trim());   // 같은 물건 n개(…/2EA) · 제품명 1+1 → 같은 모델을 개수만큼
+  if(ea) ms=Array(+ea[2]).fill(ea[1].toUpperCase()); else if(ms.length===1&&/1\s*\+\s*1/.test(String(r.nm||''))) ms=[ms[0],ms[0]];
   if(ms.length<2||ms.length>12) return null;
   const out=ms.map(m=>{ const hs=imk(mk(m)), one=hs.filter(c=>!/패키지|세트|SET|1\+1/i.test((ecOf(c)||{}).nm||'')); return {m,c:one.length===1?one[0]:(hs.length===1?hs[0]:'')}; });
   return out.some(x=>x.c)?out:null; }   // 하나도 못 찾으면 빈 칸 그대로
@@ -425,8 +427,7 @@ function pkAdd(i){ const r=D.rows[i], a=r&&PKE[r.k]; if(!a||a.length>=12) return
 function pkDel(i,j){ const r=D.rows[i], a=r&&PKE[r.k]; if(!a||a.length<=2) return; pkN(r).splice(j,1); a.splice(j,1); render(); }
 async function pkSave(i,asis){ const r=D.rows[i]; if(!r) return; const src=asis?(PK[r.k]||[]).map(x=>x.code||''):(PKE[r.k]||[]), codes=src.map(c=>String(c||'').trim().toUpperCase()).filter(Boolean), vw=viewOf(r);
   if(codes.length<2){ if(!asis&&!codes.length&&mnDirty(i)){ await mnSave(i); return; } toast('낱개 품목코드 2개 이상 필요 · 하나면 [코드 하나로]',true); return; }
-  if(new Set(codes).size!==codes.length){ toast('같은 품목코드가 두 번 들어 있음',true); return; }
-  if(!asis){ const go=await ask('낱개 코드 등록',`<div><b class="mono">${esc(r.m)}</b> → 낱개 ${codes.length}개</div><div class="pkl" style="margin-top:6px">${codes.map(c=>{ const e=ecOf(c); return `<div><b class="mono">${esc(c)}</b> ${e?esc(e.md||e.nm||''):'<span class="em none">이카운트에 없는 코드</span>'}</div>`; }).join('')}</div><div class="note" style="margin-top:8px">이 모델의 주문은 주문서에 낱개 ${codes.length}줄 · 금액은 주문 금액을 ${codes.length}로 나눔</div>`,'저장'); if(!go) return; }
+  if(!asis){ const go=await ask('낱개 코드 등록',`<div><b class="mono">${esc(r.m)}</b> → 낱개 ${codes.length}개</div><div class="pkl" style="margin-top:6px">${codes.map(c=>{ const e=ecOf(c); return `<div><b class="mono">${esc(c)}</b> ${e?esc(e.md||e.nm||''):'<span class="em none">이카운트에 없는 코드</span>'}</div>`; }).join('')}</div><div class="note" style="margin-top:8px">${new Set(codes).size<codes.length?`같은 코드는 주문서 한 줄에 수량을 합침 · 이 모델의 주문 1개 = 주문서 ${new Set(codes).size}줄 · 재고는 낱개 ${codes.length}개 빠짐 · 금액은 개수대로 나눔`:`이 모델의 주문은 주문서에 낱개 ${codes.length}줄 · 금액은 주문 금액을 ${codes.length}로 나눔`}</div>`,'저장'); if(!go) return; }
   if(mnDirty(i)&&!(await mnSave(i,true))) return;
   let j; try{ j=await rpc('fn_store_code_pkg_set',{p_code:null,p_model:r.m,p_codes:codes,p_view:vw}); }catch(e){ toast(e.message||'저장 실패',true); return; }
   const me=meName(), at=nowAt(); PK[r.k]=(j&&j.parts&&j.parts.length>1)?j.parts:codes.map(c=>{ const e=ecOf(c)||{}; return {code:c,name:e.nm||e.md||'',man:true,by:me,at}; });
