@@ -1,4 +1,4 @@
-/* global EcCompare, ecReadOrderList, dcReadToken */
+/* global EcCompare, ecReadOrderList, dcReadStore */
 'use strict';
 const SB_URL = 'https://wdahskrcpjooqhwwxjiu.supabase.co';
 const SB_KEY = 'sb_publishable_O74WxjCsacx4G7Dtemgvlw_M9_6VtlW'; // 공개 키 (관리자 화면에도 있는 값)
@@ -20,73 +20,100 @@ function setSpan(v) {
 document.querySelectorAll('[data-span]').forEach(b => b.onclick = () => setSpan(b.dataset.span));
 setSpan(7);
 
-// ── 데이터센터 로그인 ─────────────────────────────────
-let DC = null; // {access_token, expires_at, email, how}
-async function dcSave(s) { DC = s; try { await chrome.storage.session.set({ dc: s }); } catch (e) { /* 저장 못 해도 이 창에선 됨 */ } dcShow(); }
-function dcValid() { return DC && DC.access_token && (!DC.expires_at || DC.expires_at * 1000 > Date.now() + 30000); }
+// ── 데이터센터 연결 = store 로그인 세션 (x-dc-session) ─────
+let DC = null; // {token, exp(ms)} 또는 {code} · me · how
+async function devId() { // 이 확장의 기기 이름 — store 로그인이 같은 기기의 옛 세션만 끊도록
+  const r = await chrome.storage.local.get('dev');
+  if (r.dev) return r.dev;
+  const v = 'ext-' + crypto.randomUUID().slice(0, 12);
+  await chrome.storage.local.set({ dev: v });
+  return v;
+}
+async function dcSave(s) { DC = s; try { await chrome.storage.session.set({ dc: s }); } catch (e) { /* 이 창에선 됨 */ } dcShow(); }
+async function dcClear(why) { DC = null; try { await chrome.storage.session.remove('dc'); } catch (e) { /* 없음 */ } dcShow(); if (why) setSt($('dcSt'), why, 'bad'); }
+function dcValid() { return !!DC && ((DC.token && (!DC.exp || DC.exp > Date.now() + 30000)) || (!DC.token && !!DC.code)); }
 function dcShow() {
   if (dcValid()) {
-    const left = DC.expires_at ? Math.round((DC.expires_at * 1000 - Date.now()) / 60000) : null;
-    $('dcWho').textContent = '연결됨 · ' + (DC.email || '관리자') + (left != null ? ' · ' + left + '분 남음' : '') + ' (' + DC.how + ')';
+    const left = DC.exp ? Math.round((DC.exp - Date.now()) / 60000) : null;
+    $('dcWho').textContent = '연결됨 · ' + (DC.me || '담당자') + (left != null ? ' · ' + left + '분 남음' : '') + ' (' + DC.how + ')';
   } else $('dcWho').textContent = '아직 연결 안 됨';
 }
 (async () => { try { const r = await chrome.storage.session.get('dc'); if (r.dc) DC = r.dc; } catch (e) { /* 없음 */ } dcShow(); })();
+setInterval(dcShow, 30000);
 
 $('dcBorrow').onclick = async () => {
   const st = $('dcSt');
   const tabs = await chrome.tabs.query({ url: DC_ORIGIN });
-  if (!tabs.length) { setSt(st, '데이터센터 관리자 화면(db.samsungat.co.kr/admin.html) 탭이 없습니다. 열어서 로그인한 뒤 다시 누르거나 [직접 로그인]을 쓰세요.', 'bad'); return; }
+  if (!tabs.length) { setSt(st, 'store 화면(db.samsungat.co.kr/store) 탭이 없습니다. store 에 로그인한 뒤 다시 누르거나 [여기서 로그인]을 쓰세요.', 'bad'); return; }
   let best = null;
   for (const t of tabs) {
     try {
-      const [r] = await chrome.scripting.executeScript({ target: { tabId: t.id }, func: dcReadToken });
-      (r && r.result || []).forEach(x => { if (!best || (x.expires_at || 0) > (best.expires_at || 0)) best = x; });
+      const [r] = await chrome.scripting.executeScript({ target: { tabId: t.id }, func: dcReadStore });
+      const x = r && r.result;
+      if (x && x.token && (!best || !best.token || (x.exp || 0) > (best.exp || 0))) best = x;
+      else if (x && x.code && !best) best = x;
     } catch (e) { /* 그 탭은 못 읽음 */ }
   }
-  if (!best) { setSt(st, '관리자 화면에 로그인된 기록이 없습니다. 관리자 화면에서 로그인한 뒤 다시 누르세요.', 'bad'); return; }
-  if (best.expires_at && best.expires_at * 1000 < Date.now() + 30000) { setSt(st, '관리자 화면의 로그인이 만료됐습니다. 관리자 화면을 새로 고침한 뒤 다시 누르세요.', 'bad'); return; }
-  await dcSave({ access_token: best.access_token, expires_at: best.expires_at, email: best.email, how: '관리자 화면에서 빌림' });
-  setSt(st, '데이터센터에 연결했습니다.', 'good');
+  if (!best) { setSt(st, 'store 에 로그인된 기록이 없습니다. store 에서 아이디·비밀번호로 로그인한 뒤 다시 누르세요.', 'bad'); return; }
+  if (best.token && best.exp && best.exp < Date.now() + 30000) { setSt(st, 'store 로그인이 끝났습니다. store 에서 다시 로그인한 뒤 누르세요.', 'bad'); return; }
+  await dcSave(best.token ? { token: best.token, exp: best.exp || 0, me: best.me, how: 'store 화면 로그인' }
+                          : { code: best.code, me: '', how: 'store 화면 코드 로그인' });
+  try { const j = await dcRpc('fn_store_ec_queue', { p_from: $('to').value, p_to: $('to').value }); DC.me = j.me; await dcSave(DC); showLast(j.last_run); setSt(st, (j.me || '') + ' 프로님으로 연결했습니다.', 'good'); }
+  catch (e) { if (DC && !DC.token) await dcClear(); setSt(st, String(e.message || e), 'bad'); }
 };
 $('dcLoginShow').onclick = () => $('dcLogin').classList.toggle('hidden');
+$('dcOut').onclick = () => dcClear();
 $('dcLoginGo').onclick = async () => {
   const st = $('dcSt');
-  const email = $('dcEmail').value.trim(), pw = $('dcPw').value;
-  if (!email || !pw) { setSt(st, '아이디와 비밀번호를 넣으세요.', 'bad'); return; }
+  const name = $('dcName').value.trim(), pw = $('dcPw').value;
+  if (!name || !pw) { setSt(st, '아이디와 비밀번호를 넣으세요.', 'bad'); return; }
   try {
-    const r = await fetch(SB_URL + '/auth/v1/token?grant_type=password', {
-      method: 'POST', headers: { apikey: SB_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ email, password: pw })
+    const r = await fetch(SB_URL + '/rest/v1/rpc/fn_store_login', {
+      method: 'POST', headers: { apikey: SB_KEY, 'Content-Type': 'application/json', 'x-dc-device': await devId() },
+      body: JSON.stringify({ p_name: name, p_pass: pw })
     });
     const j = await r.json();
     $('dcPw').value = '';
-    if (!r.ok || !j.access_token) { setSt(st, '로그인 실패: ' + (j.error_description || j.msg || r.status), 'bad'); return; }
-    await dcSave({ access_token: j.access_token, expires_at: j.expires_at || Math.floor(Date.now() / 1000) + (j.expires_in || 3600), email: (j.user && j.user.email) || email, how: '직접 로그인' });
+    if (!r.ok || !j.token) { setSt(st, '로그인 실패: ' + ((j && (j.message || j.msg)) || r.status), 'bad'); return; }
+    await dcSave({ token: j.token, exp: j.expires_at ? new Date(j.expires_at).getTime() : Date.now() + 3600e3, me: j.me, how: '확장에서 로그인' });
     $('dcLogin').classList.add('hidden');
-    setSt(st, '데이터센터에 로그인했습니다.', 'good');
+    setSt(st, j.me + ' 프로님으로 로그인했습니다.', 'good');
   } catch (e) { setSt(st, '로그인 중 오류: ' + e.message, 'bad'); }
 };
 
 async function dcRpc(fn, args) {
+  if (!dcValid()) { await dcClear('데이터센터 연결이 없거나 끝났습니다. 2번에서 다시 연결하세요.'); throw new Error('연결 없음'); }
+  const h = { apikey: SB_KEY, 'Content-Type': 'application/json', 'x-dc-device': await devId() };
+  if (DC.token) h['x-dc-session'] = DC.token;
   const r = await fetch(SB_URL + '/rest/v1/rpc/' + fn, {
-    method: 'POST',
-    headers: { apikey: SB_KEY, Authorization: 'Bearer ' + DC.access_token, 'Content-Type': 'application/json' },
-    body: JSON.stringify(args || {})
+    method: 'POST', headers: h,
+    body: JSON.stringify(Object.assign({ p_code: DC.token ? null : DC.code }, args || {}))
   });
   const txt = await r.text();
   let j = null; try { j = JSON.parse(txt); } catch (e) { /* 글자 응답 */ }
-  if (!r.ok) throw new Error((j && (j.message || j.msg)) || txt || ('HTTP ' + r.status));
+  if (!r.ok) {
+    const msg = (j && (j.message || j.msg)) || txt || ('HTTP ' + r.status);
+    if (/RELOGIN|담당자 코드|잠겼/.test(msg)) { const m = msg.replace('[RELOGIN] ', '') + ' — 2번에서 다시 연결하세요.'; await dcClear(m); throw new Error(m); }
+    throw new Error(msg);
+  }
   return j;
 }
-// 대기열 전부(지금 30건 수준) — 날짜 거르기는 compare 가 한다
-async function dcQueueAll() {
-  const out = []; const lim = 500;
-  for (let off = 0; off < 20000; off += lim) {
-    const j = await dcRpc('fn_order_queue', { p_status: null, p_origin: null, p_q: null, p_limit: lim, p_offset: off });
-    const rows = (j && j.rows) || [];
-    out.push(...rows);
-    if (rows.length < lim || out.length >= ((j && j.total) || 0)) break;
-  }
-  return out;
+function showLast(r) {
+  const t = r && r.at ? new Date(r.at) : null;
+  const ts = t && !isNaN(t) ? ymd(t) + ' ' + String(t.getHours()).padStart(2, '0') + ':' + String(t.getMinutes()).padStart(2, '0') : '';
+  $('lastRun').textContent = r ? '마지막 체크: ' + ts + ' · ' + (r.by || '') + ' · ' + (r.from || '') + ' ~ ' + (r.to || '') : '';
+}
+// 결과를 데이터센터에 남긴다 (직접 입력 줄은 개수만)
+async function dcSaveResult(res, ec, from, to) {
+  const items = res.items.filter(i => i.state !== 'manual').map(i => {
+    const e = i.ec || {}, q = i.dc || {};
+    return { queue_id: q.id || null, slip_key: e.key || i.dcKey || null, order_no: i.orderNo || null,
+      io_date: e.date || String(q.io_date || '').slice(0, 10) || null, state: i.state, why: (i.why || []).join(' / '),
+      ec_amount: e.amount, ec_qty: e.qty, ec_state: e.state || null };
+  });
+  return dcRpc('fn_store_ec_check_save', { p_data: {
+    from, to, ec_rows: ec.rows.length, pages: ec.pages, span: res.span, counts: res.counts,
+    warn: (res.readWarn || []).concat(res.warn || []), client: 'ecount-ext ' + chrome.runtime.getManifest().version, items } });
 }
 
 // ── 이카운트 읽기 ─────────────────────────────────────
@@ -117,7 +144,9 @@ $('ecRead').onclick = async () => {
   btn.disabled = true; $('ecProg').textContent = '';
   try {
     setSt(st, '데이터센터 주문서 대기열을 받는 중…');
-    const dcRows = await dcQueueAll();
+    const qj = await dcRpc('fn_store_ec_queue', { p_from: from, p_to: to });
+    const dcRows = qj.rows || [];
+    showLast(qj.last_run);
     setSt(st, '이카운트 목록을 읽는 중… (쪽을 넘기는 동안 이카운트 탭을 건드리지 마세요)');
     const ec = await ecRead();
     const need = ['일자-No.', '주문No.', '주문금액'];
@@ -130,9 +159,15 @@ $('ecRead').onclick = async () => {
     LAST = res;
     setSt(st, '이카운트 ' + ec.pages + '쪽 · ' + ecRows.length + '줄, 데이터센터 대기열 ' + dcRows.length + '건을 읽었습니다.', 'good');
     render();
+    const sv = $('saveSt');
+    try {
+      const r = await dcSaveResult(res, ec, from, to);
+      setSt(sv, '데이터센터에 저장했습니다 · 체크 #' + r.run + ' · ' + r.saved + '줄 · ' + r.by, 'good');
+      showLast({ at: new Date().toISOString(), by: r.by, from, to });
+    } catch (e2) { setSt(sv, '대조는 끝났지만 데이터센터 저장 실패: ' + (e2.message || e2), 'bad'); }
   } catch (e) {
     const msg = String(e.message || e);
-    setSt(st, /JWT|401|expired/i.test(msg) ? '데이터센터 로그인이 만료됐습니다. 2번에서 다시 연결하세요.\n(' + msg + ')' : msg, 'bad');
+    setSt(st, msg, 'bad');
   } finally { btn.disabled = false; }
 };
 

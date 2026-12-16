@@ -89,18 +89,15 @@ async function ecReadOrderList(opt) {
   return { found: true, headers, rows, pages, warn, where: location.pathname };
 }
 
-// 데이터센터 탭(db.samsungat.co.kr)에서 로그인 토큰을 빌린다. 새로 고침 토큰은 가져오지 않는다
-// (가져와서 쓰면 관리자 화면 쪽 로그인이 풀릴 수 있다).
-function dcReadToken() {
-  const out = [];
-  for (let i = 0; i < localStorage.length; i++) {
-    const k = localStorage.key(i);
-    if (!/^sb-.*-auth-token$/.test(k)) continue;
-    try {
-      const v = JSON.parse(localStorage.getItem(k));
-      const s = v && (v.access_token ? v : v.currentSession);
-      if (s && s.access_token) out.push({ access_token: s.access_token, expires_at: s.expires_at || 0, email: (s.user && s.user.email) || '' });
-    } catch (e) { /* 다른 모양이면 건너뜀 */ }
-  }
-  return out;
+// 데이터센터 탭(db.samsungat.co.kr — store·admin 아무 화면)에서 store 로그인 세션을 빌린다.
+// store 는 이름+비밀번호로 로그인하면 dc_session 을 localStorage 에 두고 요청마다 x-dc-session 으로 보낸다.
+function dcReadStore() {
+  try {
+    const tok = localStorage.getItem('dc_session') || '';
+    const exp = Number(localStorage.getItem('dc_session_exp') || 0);
+    const sc = localStorage.getItem('staff_code') || '';
+    // 코드 로그인이면 staff_code = 숫자 코드, 세션 로그인이면 staff_code = 이름 (세션일 땐 코드로 쓰지 않는다)
+    const code = !tok && /^\d{3,8}$/.test(sc) ? sc : '';
+    return { token: tok, exp: exp, code: code, me: /^\d+$/.test(sc) ? '' : sc, path: location.pathname };
+  } catch (e) { return { token: '', exp: 0, code: '', me: '', path: location.pathname }; }
 }
