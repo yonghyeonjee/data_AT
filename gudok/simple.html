@@ -12,6 +12,8 @@
      담은 목록은 이 기기(localStorage ss_simple_v1)에 3시간 남는다 — QR 을 여러 개 찍으면 계속 쌓인다.
      로그인 (v523 · 2026-12-16) — 상담센터(/store) · 상담 견적(/quote/)과 같은 담당자 로그인(dc_session)이 있어야 열린다. 요금 자료(sdp/sub)는 원래 공개 파일이라 화면만 가린다.
      묶음 주소 (구독센터 다품목 계산기 · 상담 견적과 같은 꼴): ?items=모델~약정~케어~선납,…&card=삼성카드&tier=30만↑ (&cardoff=1) 도 받는다. POP QR 은 ?m=모델&y=약정&pp=선납.
+     일시불 대비 (v524 · 2026-12-16) — 일시불가 = 삼성닷컴 판매가(fn_sec_lookup · 매일 수집) → DPS 출고가(fn_pop_dps_price) → 시흥몰 판매가(카탈로그) · 가격표(POP 메이커)와 같은 순서.
+       품목마다 가격을 눌러 고칠 수 있고(it.lp) 조건의 [일시불 할인율](S.ld %)을 곱해 구독 총 납부(선납 포함 = 가격표의 구독 최종 혜택가)와 견준다.
      [PC 로 보내기] = fn_store_simple_save 로 담은 제품을 저장 → 상담 견적이 "불러올까요?" 를 묻는다(mvp_376). [상담 견적 열기] = /quote/?items=… -->
 <style>
 :root{--navy:#1428A0;--navy2:#0f1f7a;--ink:#141a2a;--mut:#5b6474;--line:#dde2ea;--bg:#eef1f6;--zone:#f5f7fb;--red:#c62828;--green:#0b7a55}
@@ -138,6 +140,31 @@ button,input,select{font:inherit;color:inherit}
 .cta button:disabled{opacity:.45;cursor:default}
 .cta .sub{flex-basis:100%;display:flex;gap:8px;flex-wrap:wrap}
 .cta .sub a{min-height:44px;font-size:13.5px}
+.ldrow{display:flex;gap:8px;align-items:stretch}
+.ldrow .seg{flex:1;min-width:0}
+.ldin{display:flex;align-items:center;gap:2px;border:1px solid #c3cbd8;border-radius:10px;padding:0 8px;background:#fff;font-weight:800;color:var(--mut);flex:none}
+.ldin input{width:46px;height:40px;border:0;font-size:16px;font-weight:800;text-align:right;min-width:0;outline:0;background:transparent;padding:0}
+.it .lp{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:10px;padding-top:10px;border-top:1px dashed #cdd4e0;font-size:13px;font-weight:700;color:var(--mut)}
+.it .lp input{width:128px;height:42px;border:1px solid #c3cbd8;border-radius:8px;padding:0 8px;font-size:16px;font-weight:800;text-align:right;min-width:0}
+.it .lp small{font-weight:600;font-size:12px}
+.it .vs{font-size:13px;margin-top:6px;line-height:1.55;font-weight:600;color:#4a5468}
+.it .vs b{font-weight:800;color:#1c2333;white-space:nowrap}
+.it .vs .good{color:#0b6b3a;font-weight:800}
+.it .vs .bad{color:#8a4b00;font-weight:800}
+.sum .r.pt b{color:#0b6b3a}
+.sum .r b,.cmp .r b{white-space:nowrap}
+.cmp{margin-top:10px;border-radius:12px;background:#fff;border:1px solid #cdd4e0;padding:12px 14px}
+.cmp h3{margin:0 0 6px;font-size:14px;font-weight:900;color:var(--navy)}
+.cmp .r{display:flex;justify-content:space-between;gap:10px;font-size:14px;padding:4px 0;font-weight:600}
+.cmp .r small{color:var(--mut);font-weight:600}
+.cmp .r.off b{color:var(--red)}
+.cmp .r.ln{border-top:1px solid #cdd4e0;margin-top:4px;padding-top:8px;font-weight:800}
+.cmp .vsr{margin-top:8px;border-radius:10px;padding:10px 12px;font-weight:700;font-size:14px;line-height:1.5}
+.cmp .vsr b{font-size:19px;font-weight:900;white-space:nowrap}
+.cmp .vsr.good{background:#e9f7ef;color:#0b6b3a}
+.cmp .vsr.bad{background:#fff4e5;color:#8a4b00}
+.cmp .vsr small{display:block;font-weight:600;font-size:12.5px;margin-top:2px}
+.cmp .sn{font-size:12.5px;color:var(--mut);margin-top:6px;line-height:1.5}
 /* 로그인 (v523) — 확인이 끝날 때까지 본문을 그리지 않는다 */
 body.lock .wrap,body.lock .bar,body.lock #btnClear{display:none!important}
 .lg{position:fixed;inset:0;z-index:60;background:#1B2A5B;display:flex;align-items:center;justify-content:center;padding:16px;overflow:auto}
@@ -203,6 +230,7 @@ body.lock .wrap,body.lock .bar,body.lock #btnClear{display:none!important}
       <div class="cond">
         <div><div class="lb">선납 <span id="ppHelp" style="font-weight:600"></span></div><div class="seg" id="pp" role="radiogroup" aria-label="선납"></div></div>
         <div><div class="lb">제휴카드 (전월 실적)</div><div class="crow"><select id="card" aria-label="제휴카드"></select><select id="tier" aria-label="전월 실적"></select></div></div>
+        <div><div class="lb">일시불 할인율 <span style="font-weight:600">· 일시불로 살 때 빼 주는 비율 (비교용)</span></div><div class="ldrow"><div class="seg" id="ld" role="radiogroup" aria-label="일시불 할인율"></div><label class="ldin"><input id="ldIn" inputmode="decimal" maxlength="4" placeholder="직접" aria-label="일시불 할인율 직접 입력"><span>%</span></label></div></div>
       </div>
       <ul class="items" id="items"></ul>
       <div id="sum"></div>
@@ -340,6 +368,8 @@ function renderRes(){if(!IDX)return;var L=filtered();
 function renderCond(){var P=POL.prepay||{},steps=[0].concat(P.steps||[]);
   $('pp').innerHTML=steps.map(function(s){return '<button type="button" role="radio" aria-checked="'+(Math.abs(s-S.pp)<1e-9)+'" class="'+(Math.abs(s-S.pp)<1e-9?'on':'')+'" data-pp="'+s+'">'+(s?Math.round(s*100)+'%':'없음')+'</button>';}).join('');
   $('ppHelp').textContent=S.pp?'· 품목 한도를 넘으면 한도까지':'';
+  var ld=ldPct();$('ld').innerHTML=[0,5,10,15,20].map(function(v){return '<button type="button" role="radio" aria-checked="'+(v===ld)+'" class="'+(v===ld?'on':'')+'" data-ld="'+v+'">'+(v?v+'%':'없음')+'</button>';}).join('');
+  if(document.activeElement!==$('ldIn'))$('ldIn').value=[0,5,10,15,20].indexOf(ld)<0?String(ld):'';
   var names=C.cardNames();if(S.card&&names.indexOf(S.card)<0)S.card=names[0]||'';
   $('card').innerHTML='<option value="">카드 할인 없이</option>'+names.map(function(n){return '<option'+(n===S.card?' selected':'')+'>'+esc(n)+'</option>';}).join('');
   var cd=S.card&&window.SUB_CARDS[S.card],tiers=cd?Object.keys(cd.t):[];
@@ -388,6 +418,26 @@ function pkgOf(bp,models){var seen={};models.forEach(function(m){var v=bp.models
 function promosOf(info){return (POL.promos||[]).filter(function(p){if(!p||!p.text||!C.inPeriod(p))return false;if(p.malls&&p.malls.length&&p.malls.indexOf('sh')<0)return false;
   if(p.cats&&p.cats.length&&p.cats.indexOf(info.cat)<0)return false;if(p.models&&p.models.length&&p.models.map(norm).indexOf(info.model)<0)return false;if(p.goods&&p.goods.length)return false;return true;});}
 
+/* ---------- 일시불가 · 일시불 대비 (v524) ---------- */
+var PR={},PR_BUSY=false,PR_KEY='ss_simple_pr';
+try{var pc=JSON.parse(localStorage.getItem(PR_KEY)||'null');if(pc&&typeof pc==='object')for(var pk0 in pc)if(pc[pk0]&&Date.now()-pc[pk0].t<6*36e5)PR[pk0]=pc[pk0];}catch(e){}
+function ldPct(){var v=+S.ld;return v>0&&v<=90?Math.round(v*10)/10:0;}
+function lumpOf(it){if(+it.lp>0)return {p:+it.lp,s:'직접 입력'};var m=it.m;if(!m)return null;var p=PR[m];if(p&&p.p>0)return p;var c=CAT&&CAT.m&&CAT.m[m];return c&&+c[3]>0?{p:+c[3],s:'시흥몰 판매가'}:null;}
+function lumpCut(p){return Math.round(p*(1-ldPct()/100));}
+function loadPrices(){if(PR_BUSY)return;var want=[];S.items.forEach(function(it){if(it.m&&!(it.m in PR)&&want.indexOf(it.m)<0)want.push(it.m);});if(!want.length)return;PR_BUSY=true;
+  var left=2,ok=0,sec={},dps={},done=function(){if(--left)return;PR_BUSY=false;var keep=ok===2;
+    want.forEach(function(m){var a=sec[m],d=dps[m];PR[m]=a&&+a.sale>0?{p:+a.sale,s:'삼성닷컴',t:Date.now()}:d&&+d.p>0?{p:+d.p,s:'DPS 출고가',t:Date.now()}:{p:0,t:keep?Date.now():0};});
+    try{var o={};for(var k in PR)if(PR[k].t)o[k]=PR[k];localStorage.setItem(PR_KEY,JSON.stringify(o));}catch(e){}renderCart();};
+  rpc('fn_sec_lookup',{p_models:want},function(e,d){if(!e&&d&&typeof d==='object'){sec=d;ok++;}done();});
+  rpc('fn_pop_dps_price',{p_models:want},function(e,d){if(!e&&d&&typeof d==='object'){dps=d;ok++;}done();});}
+/* 구독 총 납부 = 선납금 + 월 납부액 × 개월 − 카드 할인 총액 (= 가격표의 '구독 최종 혜택가' · 다품목 할인 반영 뒤) */
+function subTotal(r){var ci=r.cardInfo||{},cm=r.cardMonthly||0;if(r.cardShared&&ci.md>0)ci={pm:ci.pm,base:(ci.base||0)*cm/ci.md};
+  var ct=C.cardTotalOf?C.cardTotalOf(cm,ci,r.months):Math.round(cm*r.months);return Math.round((r.prepayAmt||0)+r.monthlyPay*r.months-ct);}
+function lpRow(it,i,st,yrs){var lp=lumpOf(it),wait=it.m&&!(it.m in PR)&&PR_BUSY,ld=ldPct();
+  var h='<div class="lp"><span>일시불</span><input inputmode="numeric" data-lp="'+i+'" value="'+(lp?fmt(lp.p):'')+'" placeholder="가격 입력" aria-label="일시불 가격">원<small>'+(lp?esc(lp.s):wait?'가격 불러오는 중…':'가격 자료 없음 · 넣으면 비교')+'</small></div>';
+  if(!lp)return h;var cut=lumpCut(lp.p),d=st-cut;
+  return h+'<p class="vs">일시불 <b>'+fmt(cut)+'원</b>'+(ld?' ('+ld+'% 할인)':'')+' ↔ 구독 '+yrs+'년 총 <b>'+fmt(st)+'원</b><br><span class="'+(d<=0?'good':'bad')+'">'+(d===0?'일시불과 같습니다':'구독이 '+fmt(Math.abs(d))+'원 '+(d<0?'덜 듭니다':'더 듭니다'))+'</span></p>';}
+
 /* ---------- 담기 ---------- */
 function addModel(m,silent){if(has(m)){if(!silent)toast('이미 담은 제품입니다');return;}S.items.push({m:m});NEW=m;save();if(!silent)toast(nameOf(m)+' 담았습니다 · '+S.items.length+'개');renderRes();renderCart();}
 function addManual(o){var p=+String(o.p||'').replace(/\D/g,'');if(!o.n&&!o.m){toast('제품 이름이나 모델명을 넣어 주세요');return false;}if(!(p>0)){toast('월 구독료를 넣어 주세요');return false;}
@@ -421,20 +471,22 @@ function renderCart(){
   $('n').textContent=S.items.length?S.items.length+'개':'';
   if(!S.items.length){$('items').innerHTML='';$('sum').innerHTML='<div class="empty">아직 담은 제품이 없습니다.<br>제품을 찾아 <b>+ 담기</b> 하거나 매장 가격표의 <b>QR</b>을 찍어 보세요.<br>여러 개를 담으면 월 합계와 다품목 혜택이 같이 보입니다.</div>';$('cta').innerHTML=cta(0);bar(0,0);return;}
   if(!C){drawCart({});return;}
+  loadPrices();
   var res={},left=S.items.length;
   S.items.forEach(function(it){if(it.x){if(--left===0)drawCart(res);return;}ensure(it.m,function(info){if(info)res[it.m]=calcItem(it,info);if(--left===0)drawCart(res);});});}
 function drawCart(res){LASTRES=res;
   var rs=S.items.filter(function(it){return !it.x&&res[it.m];}).map(function(it){return res[it.m];});
   var mu=C?applyMulti(rs):null;if(C)applyCardOnce(rs);var bp=C?bundlePolicy():null,pk=bp?pkgOf(bp,S.items.filter(function(it){return !it.x&&res[it.m];}).map(function(it){return it.m;})):null;
-  var sum={base:0,pre:0,ppAmt:0,card:0,pay:0,pts:0,man:0,n:0},h='';
+  var sum={base:0,pre:0,ppAmt:0,card:0,pay:0,pts:0,man:0,n:0},h='',cp={n:0,miss:0,lump:0,cut:0,sub:0,pts:0};
+  var cpAdd=function(it,st,pts){var lp=lumpOf(it);if(!lp){cp.miss++;return;}cp.n++;cp.lump+=lp.p;cp.cut+=lumpCut(lp.p);cp.sub+=st;cp.pts+=pts||0;};
   S.items.forEach(function(it,i){
     if(it.x){sum.man+=it.p;sum.base+=it.p;sum.pay+=it.p;sum.n++;
       h+='<li class="it manual-it'+(NEW&&NEW===(it.m||'x'+(i+1))?' new':'')+'"><button type="button" class="x" data-del="'+i+'" aria-label="빼기">✕</button><div class="hd">'+thumb(it.m,'')+'<div><div class="nm">'+esc(it.n||it.m)+'<span class="tagm">직접 입력</span></div><div class="md">'+esc(it.m||'모델명 없음')+' · '+it.y+'년 약정</div></div></div>'+
-        '<div class="mp">월 구독료 <input inputmode="numeric" data-mp="'+i+'" value="'+fmt(it.p)+'" aria-label="월 구독료">원</div><p class="nt">매장 안내 금액 · 선납 · 카드 할인은 계산하지 않았습니다.</p></li>';return;}
+        '<div class="mp">월 구독료 <input inputmode="numeric" data-mp="'+i+'" value="'+fmt(it.p)+'" aria-label="월 구독료">원</div><p class="nt">매장 안내 금액 · 선납 · 카드 할인은 계산하지 않았습니다.</p>'+lpRow(it,i,it.p*it.y*12,it.y)+'</li>';cpAdd(it,it.p*it.y*12,0);return;}
     var r=res[it.m];
     if(!r){h+='<li class="it"><button type="button" class="x" data-del="'+i+'" aria-label="빼기">✕</button><div class="hd">'+thumb(it.m,'')+'<div><div class="nm">'+esc(it.m)+'</div><div class="md">'+(C?'지금 구독 요금표에 없는 모델':'요금 불러오는 중…')+'</div></div></div></li>';return;}
     sum.n++;sum.base+=r.monthly;sum.ppAmt+=r.prepayAmt;sum.pre+=(r.prepayAmt+r.prepayDisc)/r.months;sum.card+=r.cardMonthly;sum.pay+=r.finalMonthly;sum.pts+=r.pointsAll||0;
-    var ys=yearsOf(r.info),care=C.splitCare(r.plan[1])[0],pm=promosOf(r.info),notes=[];
+    var ys=yearsOf(r.info),care=C.splitCare(r.plan[1])[0],pm=promosOf(r.info),notes=[],st=subTotal(r);cpAdd(it,st,r.pointsAll||0);
     if(r.prepayAmt)notes.push('선납금 '+fmt(r.prepayAmt)+'원('+Math.round(r.prepay*100)+'%'+(r.prepayRate?' · '+pctx(r.prepayRate)+' 할인':'')+') 별도'+(r.ppCut?' · 이 품목 한도 '+Math.round(r.ppMax*100)+'%':''));
     else if(S.pp&&!r.ppMax)notes.push('이 품목은 선납 없음');
     if(r.multiMonthly)notes.push('다품목 '+pctx(r.multiRate)+' 월 −'+fmt(r.multiMonthly));
@@ -444,7 +496,7 @@ function drawCart(res){LASTRES=res;
       '<div class="hd">'+thumb(it.m,r.info.cat)+'<div><div class="nm">'+esc(nameOf(it.m,r.info))+'</div><div class="md">'+esc(r.info.cat)+' · '+esc(it.m)+'</div></div></div>'+
       '<div class="yrs"><span>약정</span>'+ys.map(function(y){return '<button type="button" data-yr="'+i+'" data-y="'+y+'" class="'+(y===r.y?'on':'')+'">'+y+'년</button>';}).join('')+'<span>· '+esc(care==='무상수리'?'무상수리 서비스':care)+'</span></div>'+
       '<div class="amt"><div class="base">월 구독료 <s>'+fmt(r.monthly)+'원</s></div><div class="pay"><small>월 </small>'+fmt(r.finalMonthly)+'<small>원</small></div></div>'+
-      (notes.length?'<p class="nt">'+notes.join(' · ')+'</p>':'')+
+      (notes.length?'<p class="nt">'+notes.join(' · ')+'</p>':'')+lpRow(it,i,st,r.y)+
       pm.map(function(p){return '<span class="pm">🎁 '+esc(p.text)+'</span>';}).join(' ')+'</li>';});
   $('items').innerHTML=h;
   var s='<div class="sum">'+
@@ -454,12 +506,25 @@ function drawCart(res){LASTRES=res;
     (S.card&&sum.card?'<div class="r off"><span>'+esc(S.card)+' 청구할인 <small>'+esc(S.tier.replace('↑','원 이상'))+'</small></span><b>− '+fmt(sum.card)+'원</b></div>':'')+
     '<div class="tot"><span>월 납부 예상</span><b>월 '+fmt(sum.pay)+'원</b></div>'+
     (sum.ppAmt?'<p class="sn">+ 선납금 '+fmt(sum.ppAmt)+'원 (신청 때 한 번 · 카드 무이자 할부 가능 여부는 상담 때)</p>':'')+
-    (sum.pts?'<p class="sn">포인트 적립 예정 '+fmt(sum.pts)+'P (해당 모델 · 결제 뒤 지급)</p>':'')+
+    (sum.pts?'<div class="r pt"><span>포인트 적립 예정 <small>해당 모델 · 결제 뒤 지급</small></span><b>+ '+fmt(sum.pts)+'P</b></div>':'')+
+    (pk&&pk.amt?'<div class="r pt"><span>'+esc(bp.name||'스마트 패키지')+' <small>'+pk.n+'품목'+(pk.next?' · 한 품목 더면 '+fmt(pk.next)+'P':'')+'</small></span><b>+ '+fmt(pk.amt)+'P</b></div>':'')+
     (mu&&mu.off===0&&mu.n<mu.min&&sum.n?'<p class="sn">'+esc(mu.mp.name||'다품목 구독 할인')+': '+mu.min+'품목 이상 함께 구독하면 대마다 추가 할인 — 한 품목 더 담아 보세요.</p>':'')+
-    (pk&&pk.amt?'<p class="sn">'+esc(bp.name||'스마트 패키지')+' '+pk.n+'품목 · '+fmt(pk.amt)+'P 대상'+(pk.next?' (한 품목 더면 '+fmt(pk.next)+'P)':'')+'</p>':pk&&pk.n===1&&pk.next?'<p class="sn">'+esc(bp.name||'스마트 패키지')+': 대상 품목을 하나 더 담으면 '+fmt(pk.next)+'P</p>':'')+
+    (pk&&pk.amt?'':pk&&pk.n===1&&pk.next?'<p class="sn">'+esc(bp.name||'스마트 패키지')+': 대상 품목을 하나 더 담으면 '+fmt(pk.next)+'P</p>':'')+
     (sum.man?'<p class="sn">직접 넣은 제품 월 '+fmt(sum.man)+'원 포함 (할인 계산 없음)</p>':'')+
     '<p class="sn">예상 금액입니다. 약정 · 케어 · 카드 조건과 실제 청구 금액은 상담 자리에서 다시 확인해 드립니다.</p></div>';
-  $('sum').innerHTML=s;$('cta').innerHTML=cta(sum.n);bar(sum.n,sum.pay);NEW='';}
+  /* 일시불로 사면 (v524) — 가격을 아는 품목끼리만 견준다 */
+  var ld=ldPct(),c='<div class="cmp"><h3>일시불로 사면</h3>';
+  if(cp.n){var d=cp.sub-cp.cut,dp=d-cp.pts;
+    c+='<div class="r"><span>일시불 가격 합계 <small>'+cp.n+'개</small></span><b>'+fmt(cp.lump)+'원</b></div>'+
+      (ld?'<div class="r off"><span>일시불 할인 <small>'+ld+'%</small></span><b>− '+fmt(cp.lump-cp.cut)+'원</b></div><div class="r ln"><span>일시불 결제 예상</span><b>'+fmt(cp.cut)+'원</b></div>':'')+
+      '<div class="r'+(ld?'':' ln')+'"><span>구독 총 납부 <small>약정 기간 · 선납 포함</small></span><b>'+fmt(cp.sub)+'원</b></div>'+
+      '<div class="vsr '+(d<=0?'good':'bad')+'">'+(d===0?'구독과 일시불이 같습니다':'구독이 일시불보다 <b>'+fmt(Math.abs(d))+'원</b> '+(d<0?'덜 듭니다':'더 듭니다'))+
+        (cp.pts?'<small>구독 포인트 '+fmt(cp.pts)+'P 를 받으면 '+(dp===0?'같아집니다':fmt(Math.abs(dp))+'원 '+(dp<0?'덜 듭니다':'더 듭니다'))+'</small>':'')+
+        '<small>구독에는 약정 기간 무상수리 등 케어가 들어 있습니다</small></div>'+
+      '<p class="sn">'+(ld?'':'위 조건의 [일시불 할인율]을 넣으면 할인한 일시불 가격과 견줍니다. ')+'일시불 가격은 삼성닷컴 판매가(없으면 DPS 출고가)이고, 품목의 가격 칸을 눌러 매장 판매가로 고칠 수 있습니다.'+(cp.miss?' 가격을 모르는 '+cp.miss+'개는 비교에서 뺐습니다.':'')+(pk&&pk.amt?' '+esc(bp.name||'스마트 패키지')+' 포인트는 일시불 · 구독 모두 해당이라 비교에 넣지 않았습니다.':'')+'</p>';
+  }else c+='<p class="sn" style="margin-top:0">'+(PR_BUSY?'일시불 가격을 불러오는 중입니다…':'일시불 가격 자료가 없습니다 — 품목의 [일시불] 칸에 가격을 넣으면 구독과 견줘 드립니다.')+'</p>';
+  c+='</div>';
+  $('sum').innerHTML=s+(sum.n?c:'');$('cta').innerHTML=cta(sum.n);bar(sum.n,sum.pay);NEW='';}
 function cta(n){var tel=((POL&&POL.defaults)||{}).tel||'1588-4861',off=n?'':' disabled';
   return '<button type="button" class="p" data-act="save"'+off+'>PC 로 보내기 (저장)</button><button type="button" class="s" data-act="quote"'+off+'>상담 견적 열기 ↗</button>'+
     '<p class="w" id="svNote">'+(SAVED&&SAVED.sig===bundleSig()?esc(SAVED.t)+' 저장 · PC 상담 견적을 열면 불러올지 묻습니다':n?'[PC 로 보내기]를 누르면 PC 의 상담 견적(/quote/)에서 "불러올까요?" 를 묻습니다. [상담 견적 열기]는 이 기기에서 바로 엽니다.':'제품을 담으면 PC 상담 견적으로 보낼 수 있습니다.')+'</p>'+
@@ -517,7 +582,11 @@ $('mform').onsubmit=function(e){e.preventDefault();var k=keyOf($('mfM').value);
   if(addManual({n:$('mfN').value,m:$('mfM').value,p:$('mfP').value,y:$('mfY').value})){toast('직접 넣었습니다');$('mfN').value='';$('mfM').value='';$('mfP').value='';}};
 $('items').onclick=function(e){var d=e.target.closest('[data-del]');if(d){S.items.splice(+d.getAttribute('data-del'),1);save();renderRes();renderCart();return;}
   var y=e.target.closest('[data-yr]');if(y){var yi=S.items[+y.getAttribute('data-yr')];yi.y=+y.getAttribute('data-y');delete yi.c;save();renderCart();}};
-$('items').onchange=function(e){var t=e.target;if(!t.hasAttribute('data-mp'))return;var v=+t.value.replace(/\D/g,'');if(v>0){S.items[+t.getAttribute('data-mp')].p=v;save();}renderCart();};
+$('items').onchange=function(e){var t=e.target,v=+t.value.replace(/\D/g,'');
+  if(t.hasAttribute('data-lp')){var li=S.items[+t.getAttribute('data-lp')];if(!li)return;var au=PR[li.m];if(v>0&&!(au&&au.p===v))li.lp=v;else delete li.lp;save();renderCart();return;}   // 일시불 가격 직접 고치기 — 비우면 자료 가격으로
+  if(!t.hasAttribute('data-mp'))return;if(v>0){S.items[+t.getAttribute('data-mp')].p=v;save();}renderCart();};
+$('ld').onclick=function(e){var b=e.target.closest('[data-ld]');if(!b)return;S.ld=+b.getAttribute('data-ld');$('ldIn').value='';save();renderCond();renderCart();};
+$('ldIn').onchange=function(){var v=parseFloat(String(this.value).replace(/[^\d.]/g,''));S.ld=v>0&&v<=90?Math.round(v*10)/10:0;save();renderCond();renderCart();};
 $('pp').onclick=function(e){var b=e.target.closest('[data-pp]');if(!b)return;S.pp=+b.getAttribute('data-pp');save();renderCond();renderCart();};
 $('card').onchange=function(){S.card=this.value;S.tier='';renderCond();save();renderCart();};
 $('tier').onchange=function(){S.tier=this.value;save();renderCart();};
