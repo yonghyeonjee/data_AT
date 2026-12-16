@@ -1654,7 +1654,7 @@ try{ if(localStorage.getItem('staff_code') && (sessionStorage.getItem('st_open')
         <button type="button" class="pill btnp pri" id="btnQuoteHdr" onclick="openQuote()" title="기존 견적서를 엽니다">견적서 발행 ↗</button>
         <span class="pill" id="pillToday">오늘 0건</span>
         <span class="pill warn hidden" id="pillUnclosed"></span>
-        <button type="button" class="pill btnp sess hidden" id="sessPill" onclick="sessExtend()" title="로그인 남은 시간 · 누르면 2시간 연장" aria-label="로그인 남은 시간 · 누르면 연장">⏱ <span id="sessLeft">--:--</span> 연장</button>
+        <button type="button" class="pill btnp sess hidden" id="sessPill" onclick="sessExtend()" title="로그인 남은 시간 · 쓰는 동안 저절로 연장됩니다 · 누르면 바로 2시간 연장" aria-label="로그인 남은 시간 · 누르면 연장">⏱ <span id="sessLeft">--:--</span> 연장</button>
         <button type="button" class="pill btnp" id="btnLogout" onclick="logoutStore()" title="로그아웃 — 담당자 코드를 다시 입력합니다" aria-label="로그아웃"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 17l5-5-5-5M15 12H3M21 3v18"/></svg><span>로그아웃</span></button>
       </div>
     </div>
@@ -3074,18 +3074,35 @@ $('pinInput').addEventListener('input', ()=>{ if(!PIN_UNTIL) $('pinErr').textCon
 try{ const nm=localStorage.getItem('dc_login_name')||''; $('pinInput').value=nm; $('pinSave').checked=!!nm || localStorage.getItem('dc_login_name')===null; }catch(e){}
 let SESS_EXP=0; try{ SESS_EXP=Number(localStorage.getItem('dc_session_exp')||0); }catch(e){}
 function sessExpSet(v){ SESS_EXP=v?new Date(v).getTime():0; try{ if(SESS_EXP) localStorage.setItem('dc_session_exp',String(SESS_EXP)); else localStorage.removeItem('dc_session_exp'); }catch(e){} sessTick(); }
-/* 로그인 남은 시간 (2026-11-06): 2시간이 지나면 완전 로그아웃 · 머리의 ⏱ 를 누르면 2시간 연장 · 5분 남으면 노랑·한 번 알림 */
+/* 로그인 남은 시간 (2026-11-06 · 자동 연장 2026-12-16): 2시간 동안 조작이 없으면 완전 로그아웃 · 쓰는 동안은 저절로 연장(autoExtend) · 머리의 ⏱ 를 누르면 바로 2시간 연장 · 5분 남으면 노랑·한 번 알림 */
 let SESS_T=null, SESS_WARNED=false;
 function sessTick(){ clearTimeout(SESS_T); const pill=$('sessPill'); if(!pill) return;
   if(!SESSION||!SESS_EXP||$('app').classList.contains('hidden')){ pill.classList.add('hidden'); if(SESSION&&SESS_EXP) SESS_T=setTimeout(sessTick,5000); return; }
   const left=SESS_EXP-Date.now();
-  if(left<=0){ pill.classList.add('hidden'); sessionLost('로그인한 지 2시간이 지나 로그아웃되었습니다. 아이디와 비밀번호를 다시 입력하세요'); return; }
+  if(left<=0){ let v=0; try{ v=Number(localStorage.getItem('dc_session_exp')||0); }catch(e){}
+    if(v>Date.now()){ SESS_EXP=v; SESS_T=setTimeout(sessTick,1000); return; }   /* 다른 탭(상담 견적)에서 연장됐다 */
+    pill.classList.add('hidden'); sessionLost('로그인 유지 시간이 끝나 로그아웃되었습니다 (2시간 동안 쓰지 않았거나 로그인한 지 12시간이 지남). 아이디와 비밀번호를 다시 입력하세요'); return; }
   const m=Math.floor(left/60e3), sec=Math.floor(left%60e3/1e3); pill.classList.remove('hidden');
   $('sessLeft').textContent=m+':'+String(sec).padStart(2,'0'); pill.classList.toggle('warn',left<=5*60e3&&left>60e3); pill.classList.toggle('late',left<=60e3);
   if(left<=5*60e3&&!SESS_WARNED){ SESS_WARNED=true; toast('로그인이 '+(m+1)+'분 뒤 끝납니다 — 위의 ⏱ 연장을 누르세요','err'); }
   if(left>5*60e3) SESS_WARNED=false;
   SESS_T=setTimeout(sessTick,1000); }
-async function sessExtend(){ try{ const r=await rpc('fn_store_extend',{}); sessExpSet(r.expires_at); SESS_WARNED=false; toast('2시간 연장했습니다','ok'); }catch(e){ toast(e.message,'err'); } }
+function sessExtMsg(r){ const m=Math.max(0,Math.round((new Date(r.expires_at).getTime()-Date.now())/60e3)); return r.capped ? '로그인한 뒤 최대 12시간까지만 이어집니다 — '+m+'분 남았습니다' : '2시간 연장했습니다'; }
+function sessExtMark(){ try{ localStorage.setItem('dc_session_ext',String(Date.now())); }catch(e){} }
+async function sessExtend(){ try{ const r=await rpc('fn_store_extend',{}); sessExpSet(r.expires_at); SESS_WARNED=false; sessExtMark(); toast(sessExtMsg(r), r.capped?'err':'ok'); }catch(e){ toast(e.message,'err'); } }
+/* 쓰는 동안 자동 연장 (2026-12-16 · mvp_375): 화면 조작이 있으면 5분에 한 번만 fn_store_extend 를 부른다.
+   잠금(뒷번호)·로그인 화면이 떠 있거나 탭이 가려져 있으면 안 늘린다 → 2시간 동안 조작이 없으면 전처럼 아이디·비밀번호.
+   상한(로그인한 뒤 12시간 · store_session_hours)은 서버가 잡는다. dc_session_ext(마지막 연장 시각)는 상담 견적 탭과 같이 쓴다 */
+const AUTO_EXT_MIN=5; let AUTO_EXT_BUSY=false, AUTO_EXT_CHK=0;
+function autoExtend(){ const now=Date.now(); if(now-AUTO_EXT_CHK<15e3) return; AUTO_EXT_CHK=now;
+  let lk=true; try{ lk=LOCKED; }catch(e){}
+  if(lk||AUTO_EXT_BUSY||!SESSION||!SESS_EXP||SESS_EXP<=now||document.hidden||$('app').classList.contains('hidden')) return;
+  let last=0; try{ last=Number(localStorage.getItem('dc_session_ext')||0); }catch(e){}
+  if(now-last < AUTO_EXT_MIN*60e3) return;
+  AUTO_EXT_BUSY=true; sessExtMark();
+  Promise.resolve(sb.rpc('fn_store_extend',{})).then(({data,error})=>{ if(!error&&data&&data.expires_at){ sessExpSet(data.expires_at); if(!data.capped) SESS_WARNED=false; } }).then(()=>{ AUTO_EXT_BUSY=false; },()=>{ AUTO_EXT_BUSY=false; }); }
+['mousemove','keydown','click','touchstart','scroll'].forEach(ev=>document.addEventListener(ev, autoExtend, {passive:true}));
+window.addEventListener('storage',e=>{ if(e.key==='dc_session_exp'&&e.newValue){ const v=Number(e.newValue)||0; if(v>SESS_EXP){ SESS_EXP=v; sessTick(); } } });
 async function sessSync(){ try{ const r=await rpc('fn_store_session',{}); if(r&&r.expires_at) sessExpSet(r.expires_at); }catch(e){} }
 function sessionSet(tok, el){ SESSION=tok||''; if(!SESSION){ SESS_EXP=0; try{ localStorage.removeItem('dc_session_exp'); }catch(e){} } ELEVATED_UNTIL=el?new Date(el).getTime():0; try{ if(SESSION) localStorage.setItem('dc_session',SESSION); else localStorage.removeItem('dc_session'); }catch(e){} }
 /* 서버가 세션을 모른다(만료·관리자가 끊음·비밀번호 바뀜) → 이름과 비밀번호를 다시 받는다 */
