@@ -101,3 +101,103 @@ function dcReadStore() {
     return { token: tok, exp: exp, code: code, me: /^\d+$/.test(sc) ? '' : sc, path: location.pathname };
   } catch (e) { return { token: '', exp: 0, code: '', me: '', path: location.pathname }; }
 }
+
+// ── 명령 실행 (mvp_377 ec.slip_cmd) ── 이카운트 탭 안에서 돈다. 함수 하나로 완결.
+// cmd = {kind:'check'|'remove'|'edit', slip:'20261216-27', queue:{cust, amount, remark}, payload:{force}}
+// 돌려주는 것: {ok, steps:[{step, ok, detail}], row, message}
+// 삭제는 '그 줄 하나만 체크 → [선택삭제] → 이카운트 확인창 [확인] → 목록에서 사라졌는지 다시 읽기'. 다른 줄은 건드리지 않는다.
+async function ecRunCmd(cmd) {
+  const steps = [];
+  const log = (step, ok, detail) => steps.push({ step, ok, detail: detail || null });
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  const clean = s => String(s || '').replace(/\s+/g, ' ').trim();
+  const visible = el => !!(el && el.getClientRects().length);
+  const num = s => { const v = Number(String(s || '').replace(/[^0-9.-]/g, '')); return isNaN(v) ? null : v; };
+  const findTable = () => Array.from(document.querySelectorAll('table.table-list')).filter(visible)
+    .find(t => Array.from(t.querySelectorAll('thead th')).some(th => clean(th.textContent) === '일자-No.'));
+  const fire = el => { // 이카운트 체크박스는 click() 만으로는 안 먹는다 — 마우스 이벤트를 차례로
+    const r = el.getBoundingClientRect();
+    const o = { bubbles: true, cancelable: true, view: window, clientX: r.x + r.width / 2, clientY: r.y + r.height / 2, button: 0 };
+    el.dispatchEvent(new PointerEvent('pointerdown', o)); el.dispatchEvent(new MouseEvent('mousedown', o));
+    el.dispatchEvent(new PointerEvent('pointerup', o)); el.dispatchEvent(new MouseEvent('mouseup', o));
+    el.dispatchEvent(new MouseEvent('click', o));
+  };
+  const done = (ok, message, extra) => Object.assign({ ok, message, steps }, extra || {});
+  const m = /^(\d{4})(\d{2})(\d{2})-(\d+)$/.exec(String(cmd && cmd.slip || ''));
+  if (!m) return done(false, '전표 번호 모양이 아닙니다: ' + (cmd && cmd.slip));
+  const key = m[1] + '/' + m[2] + '/' + m[3] + ' -' + Number(m[4]);
+
+  let table = findTable();
+  if (!table) return done(false, '주문서조회 목록이 이 탭에 없습니다. 주문서조회를 열고 기준일자에 ' + key.slice(0, 10) + ' 이 들어가게 [검색]한 뒤 다시 실행하세요.', { noTable: true });
+  const headers = Array.from(table.querySelectorAll('thead th')).map(th => clean(th.textContent));
+  const ki = headers.indexOf('일자-No.');
+  const rowsNow = () => { const t = findTable(); return t && t.tBodies[0] ? Array.from(t.tBodies[0].rows).filter(r => r.cells.length >= headers.length - 2) : []; };
+  const keyOf = r => clean(r.cells[ki] && r.cells[ki].innerText);
+  const objOf = r => { const o = {}; headers.forEach((h, i) => { if (h) o[h] = clean(r.cells[i] ? r.cells[i].innerText : ''); }); return o; };
+  const pager = () => Array.from(document.querySelectorAll('.wrapper-pagination ul.pagination')).filter(visible)[0] || null;
+  const curPage = () => { const p = pager(); const a = p && p.querySelector('li.active a'); const v = Number(a && a.getAttribute('data-role')); return v || 1; };
+  const goPage = async role => {
+    const p = pager(); const a = p && p.querySelector('a[data-role="' + role + '"]'); if (!a) return false;
+    const li = a.closest('li'); if (li && /disabled/.test(li.className)) return false;
+    const before = (rowsNow()[0] && keyOf(rowsNow()[0])) || '', pg = curPage(); a.click();
+    for (let i = 0; i < 100; i++) { await sleep(250); const r = rowsNow(); if (curPage() !== pg && r.length && keyOf(r[0]) !== before) { await sleep(150); return true; } }
+    return false;
+  };
+  const findRow = async () => { // 1쪽부터 그 줄이 있는 쪽까지
+    if (curPage() !== 1) await goPage('1');
+    for (let n = 0; n < 80; n++) {
+      const hit = rowsNow().find(r => keyOf(r) === key); if (hit) return hit;
+      if (!(await goPage(String(curPage() + 1))) && !(await goPage('next'))) return null;
+    }
+    return null;
+  };
+
+  const tr = await findRow();
+  if (!tr) { log('find', false, { key }); return done(cmd.kind === 'check' ? true : false, '이카운트 목록에 ' + key + ' 이 없습니다' + (cmd.kind === 'check' ? '' : ' (이미 지워졌거나 기간 밖)'), { found: false }); }
+  const row = objOf(tr);
+  // 데이터센터 기록과 같은 전표인지 (거래처 · 금액) — 다르면 지우지 않는다
+  const q = cmd.queue || {};
+  const why = [];
+  if (q.cust && row['거래처명'] && !String(q.cust).startsWith(row['거래처명']) && !row['거래처명'].startsWith(String(q.cust))) why.push('거래처 ' + row['거래처명'] + ' ≠ ' + q.cust);
+  const ea = num(row['주문금액']);
+  if (q.amount != null && ea != null && ea !== Number(q.amount) && Math.abs(ea - Math.round(Number(q.amount) / 1.1)) > 1) why.push('금액 ' + row['주문금액'] + ' ≠ ' + q.amount);
+  log('find', why.length === 0, { key, cust: row['거래처명'], amount: row['주문금액'], qty: row['주문수량합계'], item: row['품목명(요약)'], memo: row['특이사항'], state: row['진행상태'], mismatch: why });
+  if (cmd.kind === 'check') return done(true, why.length ? '내용 다름: ' + why.join(' / ') : '이카운트에 있고 내용이 같습니다', { found: true, row, mismatch: why });
+  if (why.length && !(cmd.payload && cmd.payload.force)) return done(false, '데이터센터 기록과 달라 지우지 않았습니다: ' + why.join(' / '), { found: true, row });
+
+  // 그 줄 하나만 체크
+  const checked = () => rowsNow().filter(r => { const c = r.querySelector('input[name=chkItem]'); return c && c.checked; });
+  for (const r of checked()) fire(r.querySelector('input[name=chkItem]'));
+  await sleep(200);
+  fire(tr.querySelector('input[name=chkItem]'));
+  await sleep(300);
+  const ck = checked().map(keyOf);
+  log('tick', ck.length === 1 && ck[0] === key, { checked: ck });
+  if (!(ck.length === 1 && ck[0] === key)) { for (const r of checked()) fire(r.querySelector('input[name=chkItem]')); return done(false, '체크가 ' + key + ' 하나만 되지 않아 멈췄습니다 (' + ck.join(', ') + ')'); }
+
+  const btn = Array.from(document.querySelectorAll('button')).filter(visible).find(b => clean(b.innerText) === '선택삭제');
+  if (!btn) { fire(tr.querySelector('input[name=chkItem]')); return done(false, '[선택삭제] 버튼을 못 찾았습니다'); }
+  btn.click();
+  let dlg = null;
+  for (let i = 0; i < 20 && !dlg; i++) { await sleep(250); dlg = Array.from(document.querySelectorAll('.modal, .ui-dialog, [role=dialog], .layer-pop, .alert-wrap')).filter(visible).find(e => /선택한 전표를 삭제/.test(e.innerText)); }
+  if (!dlg) { log('click_remove', false, { dialog: null }); return done(false, '삭제 확인창이 뜨지 않았습니다 — 이카운트 화면을 확인하세요'); }
+  const okb = Array.from(dlg.querySelectorAll('button')).find(b => clean(b.innerText) === '확인');
+  log('click_remove', !!okb, { button: '선택삭제', dialog: clean(dlg.innerText).slice(0, 80), answer: '확인' });
+  if (!okb) return done(false, '확인창에 [확인] 버튼이 없습니다');
+  okb.click();
+  // 목록이 다시 그려지고 그 줄이 사라질 때까지 (최대 20초)
+  let gone = false, msg = '';
+  for (let i = 0; i < 80; i++) {
+    await sleep(250);
+    const err = Array.from(document.querySelectorAll('.modal, .ui-dialog, [role=dialog], .layer-pop, .alert-wrap')).filter(visible).map(e => clean(e.innerText)).find(Boolean);
+    if (err && i > 4) { msg = err.slice(0, 200); }
+    const r = rowsNow();
+    if (i > 4 && r.length && !r.some(x => keyOf(x) === key)) { gone = true; break; }
+  }
+  if (gone) { // 다른 쪽에 남아 있지 않은지 1쪽부터 한 번 더
+    const again = await findRow();
+    gone = !again;
+  }
+  log('verify', gone, { gone: gone ? key : null, rows: rowsNow().length, popup: msg || null });
+  return done(gone, gone ? '이카운트 주문서 ' + key + ' 삭제 확인' : '삭제 뒤에도 목록에 ' + key + ' 이 보입니다' + (msg ? ' · ' + msg : ''), { found: true, row, removed: gone });
+}

@@ -1,4 +1,4 @@
-/* global EcCompare, ecReadOrderList, dcReadStore */
+/* global EcCompare, ecReadOrderList, dcReadStore, ecRunCmd */
 'use strict';
 const SB_URL = 'https://wdahskrcpjooqhwwxjiu.supabase.co';
 const SB_KEY = 'sb_publishable_O74WxjCsacx4G7Dtemgvlw_M9_6VtlW'; // 공개 키 (관리자 화면에도 있는 값)
@@ -33,13 +33,29 @@ async function dcSave(s) { DC = s; try { await chrome.storage.session.set({ dc: 
 async function dcClear(why) { DC = null; try { await chrome.storage.session.remove('dc'); } catch (e) { /* 없음 */ } dcShow(); if (why) setSt($('dcSt'), why, 'bad'); }
 function dcValid() { return !!DC && ((DC.token && (!DC.exp || DC.exp > Date.now() + 30000)) || (!DC.token && !!DC.code)); }
 function dcShow() {
-  if (dcValid()) {
+  const ok = dcValid(), st = $('dcLoginSt');
+  st.className = 'lst ' + (ok ? 'ok' : 'no');
+  if (ok) {
     const left = DC.exp ? Math.round((DC.exp - Date.now()) / 60000) : null;
-    $('dcWho').textContent = '연결됨 · ' + (DC.me || '담당자') + (left != null ? ' · ' + left + '분 남음' : '') + ' (' + DC.how + ')';
-  } else $('dcWho').textContent = '아직 연결 안 됨';
+    st.textContent = '로그인됨';
+    $('dcWho').textContent = (DC.me || '담당자') + ' 프로님' + (left != null ? ' · ' + left + '분 남음' : '') + ' · ' + DC.how;
+  } else { st.textContent = '로그인 필요'; $('dcWho').textContent = CRED.dc ? '저장된 계정이 있어 필요할 때 저절로 로그인합니다' : '아래에서 로그인하세요'; }
+  gate();
 }
-(async () => { try { const r = await chrome.storage.session.get('dc'); if (r.dc) DC = r.dc; } catch (e) { /* 없음 */ } dcShow(); })();
-setInterval(dcShow, 30000);
+// 두 시스템 모두 로그인돼야 대조·명령 칸이 열린다
+let EC_OK = false;
+function gate() { document.body.classList.toggle('locked', !(dcValid() && EC_OK)); }
+
+// ── 저장된 계정 (chrome.storage.sync = 크롬에 로그인한 구글 계정으로 동기화) ──
+const CRED = { dc: null, ec: null };
+async function credLoad() {
+  try { const r = await chrome.storage.sync.get(['dcCred', 'ecCred']); CRED.dc = r.dcCred || null; CRED.ec = r.ecCred || null; } catch (e) { /* 동기화 꺼짐 */ }
+  if (CRED.dc) { $('dcName').value = CRED.dc.id || ''; $('dcSave').checked = true; }
+  if (CRED.ec) { $('ecCom').value = CRED.ec.com || ''; $('ecId').value = CRED.ec.id || ''; $('ecSave').checked = true; }
+}
+async function credSet(k, v) { CRED[k] = v; try { if (v) await chrome.storage.sync.set({ [k + 'Cred']: v }); else await chrome.storage.sync.remove(k + 'Cred'); } catch (e) { /* 동기화 꺼짐 */ } }
+(async () => { await credLoad(); try { const r = await chrome.storage.session.get('dc'); if (r.dc) DC = r.dc; } catch (e) { /* 없음 */ } dcShow(); await ecCheck(); if (!dcValid() && CRED.dc) { try { await dcAutoLogin(); } catch (e) { /* 아래 안내 */ } } cmdLoad(); })();
+setInterval(() => { dcShow(); ecCheck(); }, 30000);
 
 $('dcBorrow').onclick = async () => {
   const st = $('dcSt');
@@ -63,26 +79,84 @@ $('dcBorrow').onclick = async () => {
 };
 $('dcLoginShow').onclick = () => $('dcLogin').classList.toggle('hidden');
 $('dcOut').onclick = () => dcClear();
+async function dcLoginWith(name, pw, how) {
+  const r = await fetch(SB_URL + '/rest/v1/rpc/fn_store_login', {
+    method: 'POST', headers: { apikey: SB_KEY, 'Content-Type': 'application/json', 'x-dc-device': await devId() },
+    body: JSON.stringify({ p_name: name, p_pass: pw })
+  });
+  let j = null; try { j = await r.json(); } catch (e) { /* 글자 응답 */ }
+  if (!r.ok || !j || !j.token) throw new Error('데이터센터 로그인 실패: ' + ((j && (j.message || j.msg)) || r.status));
+  await dcSave({ token: j.token, exp: j.expires_at ? new Date(j.expires_at).getTime() : Date.now() + 3600e3, me: j.me, how });
+  return j;
+}
+// 저장된 계정으로 다시 로그인 (한 번만 · 틀리면 저장값을 지우지 않고 알린다 — 5번 틀리면 15분 잠김)
+let DC_AUTO_FAIL = 0;
+async function dcAutoLogin() {
+  if (!CRED.dc || !CRED.dc.pw || DC_AUTO_FAIL >= 1) throw new Error('저장된 계정 없음');
+  try { const j = await dcLoginWith(CRED.dc.id, CRED.dc.pw, '저장된 계정으로 자동 로그인'); return j; }
+  catch (e) { DC_AUTO_FAIL++; setSt($('dcSt'), String(e.message) + ' — 저장된 비밀번호를 확인하세요(자동 로그인은 멈췄습니다).', 'bad'); throw e; }
+}
 $('dcLoginGo').onclick = async () => {
   const st = $('dcSt');
   const name = $('dcName').value.trim(), pw = $('dcPw').value;
   if (!name || !pw) { setSt(st, '아이디와 비밀번호를 넣으세요.', 'bad'); return; }
   try {
-    const r = await fetch(SB_URL + '/rest/v1/rpc/fn_store_login', {
-      method: 'POST', headers: { apikey: SB_KEY, 'Content-Type': 'application/json', 'x-dc-device': await devId() },
-      body: JSON.stringify({ p_name: name, p_pass: pw })
-    });
-    const j = await r.json();
+    const j = await dcLoginWith(name, pw, '확장에서 로그인');
+    await credSet('dc', $('dcSave').checked ? { id: name, pw } : null);
+    DC_AUTO_FAIL = 0;
     $('dcPw').value = '';
-    if (!r.ok || !j.token) { setSt(st, '로그인 실패: ' + ((j && (j.message || j.msg)) || r.status), 'bad'); return; }
-    await dcSave({ token: j.token, exp: j.expires_at ? new Date(j.expires_at).getTime() : Date.now() + 3600e3, me: j.me, how: '확장에서 로그인' });
     $('dcLogin').classList.add('hidden');
-    setSt(st, j.me + ' 프로님으로 로그인했습니다.', 'good');
-  } catch (e) { setSt(st, '로그인 중 오류: ' + e.message, 'bad'); }
+    setSt(st, j.me + ' 프로님으로 로그인했습니다.' + ($('dcSave').checked ? ' 계정을 구글 계정(크롬 동기화)에 저장했습니다.' : ''), 'good');
+    cmdLoad();
+  } catch (e) { $('dcPw').value = ''; setSt(st, String(e.message || e), 'bad'); }
+};
+$('dcSave').onchange = async () => { if (!$('dcSave').checked && CRED.dc) { await credSet('dc', null); setSt($('dcSt'), '저장된 데이터센터 계정을 지웠습니다.', 'good'); dcShow(); } };
+
+// ── 이카운트 로그인 확인 — 열린 탭 주소만 본다 (새 로그인 창을 띄우지 않음) ──
+function ecTabLogged(t) { const u = t.url || ''; return /^https:\/\/[a-z0-9]+\.ecount\.com\/(ec\d|ECERP|view)/i.test(u) && !/login\.ecount\.com/i.test(u); }
+async function ecTabs() {
+  const tabs = (await chrome.tabs.query({ url: EC_ORIGIN })).filter(ecTabLogged);
+  tabs.sort((a, b) => (b.active - a.active) || (b.lastAccessed || 0) - (a.lastAccessed || 0));
+  return tabs;
+}
+async function ecCheck() {
+  let tabs = []; try { tabs = await ecTabs(); } catch (e) { /* 권한 */ }
+  EC_OK = tabs.length > 0;
+  const st = $('ecLoginSt'); st.className = 'lst ' + (EC_OK ? 'ok' : 'no');
+  st.textContent = EC_OK ? '로그인됨' : '로그인 필요';
+  $('ecLoginWho').textContent = EC_OK ? '로그인된 이카운트 탭 ' + tabs.length + '개 · ' + (tabs[0].title || '') : (CRED.ec ? '저장된 계정이 있습니다 — [계정 정보] › [이카운트 로그인 탭 열기]' : '크롬에서 이카운트에 로그인하거나 [계정 정보]에서 로그인하세요');
+  gate();
+  return tabs;
+}
+$('ecCheck').onclick = ecCheck;
+$('ecLoginShow').onclick = () => $('ecLogin').classList.toggle('hidden');
+$('ecSave').onchange = async () => { if (!$('ecSave').checked && CRED.ec) { await credSet('ec', null); setSt($('dcSt'), '저장된 이카운트 계정을 지웠습니다.', 'good'); } };
+function ecFillLogin(c) { // 이카운트 로그인 화면 안에서 돈다
+  const set = (id, v) => { const el = document.getElementById(id); if (!el) return false; el.focus(); el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); return true; };
+  if (!set('com_code', c.com) || !set('id', c.id) || !set('passwd', c.pw)) return 'noform';
+  const b = document.getElementById('save'); if (!b) return 'nobutton';
+  b.click(); return 'clicked';
+}
+$('ecLoginGo').onclick = async () => {
+  const st = $('dcSt');
+  const tabs = await ecCheck();
+  if (tabs.length) { await chrome.tabs.update(tabs[0].id, { active: true }); setSt(st, '이미 로그인된 이카운트 탭이 있어 그 탭을 씁니다.', 'good'); return; }
+  const c = { com: $('ecCom').value.trim(), id: $('ecId').value.trim(), pw: $('ecPw').value || (CRED.ec && CRED.ec.pw) || '' };
+  if (!c.com || !c.id || !c.pw) { setSt(st, '이카운트 회사코드·아이디·비밀번호를 넣으세요.', 'bad'); return; }
+  await credSet('ec', $('ecSave').checked ? c : null);
+  $('ecPw').value = '';
+  const tab = await chrome.tabs.create({ url: 'https://login.ecount.com/Login/', active: true });
+  await new Promise(res => { const f = (id, info) => { if (id === tab.id && info.status === 'complete') { chrome.tabs.onUpdated.removeListener(f); res(); } }; chrome.tabs.onUpdated.addListener(f); setTimeout(res, 15000); });
+  try {
+    const [r] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: ecFillLogin, args: [c] });
+    setSt(st, r && r.result === 'clicked' ? '이카운트 로그인을 눌렀습니다. 로그인되면 [다시 확인]을 누르세요.' : '이카운트 로그인 칸을 못 찾았습니다 — 그 탭에서 직접 로그인하세요.', r && r.result === 'clicked' ? 'good' : 'bad');
+  } catch (e) { setSt(st, '이카운트 로그인 화면에 넣지 못했습니다: ' + e.message, 'bad'); }
+  setTimeout(ecCheck, 6000);
 };
 
-async function dcRpc(fn, args) {
-  if (!dcValid()) { await dcClear('데이터센터 연결이 없거나 끝났습니다. 2번에서 다시 연결하세요.'); throw new Error('연결 없음'); }
+async function dcRpc(fn, args, again) {
+  if (!dcValid() && CRED.dc) { try { await dcAutoLogin(); } catch (e) { /* 아래 */ } }
+  if (!dcValid()) { await dcClear('데이터센터 로그인이 없거나 끝났습니다. 0번에서 다시 로그인하세요.'); throw new Error('데이터센터 로그인 필요'); }
   const h = { apikey: SB_KEY, 'Content-Type': 'application/json', 'x-dc-device': await devId() };
   if (DC.token) h['x-dc-session'] = DC.token;
   const r = await fetch(SB_URL + '/rest/v1/rpc/' + fn, {
@@ -93,7 +167,10 @@ async function dcRpc(fn, args) {
   let j = null; try { j = JSON.parse(txt); } catch (e) { /* 글자 응답 */ }
   if (!r.ok) {
     const msg = (j && (j.message || j.msg)) || txt || ('HTTP ' + r.status);
-    if (/RELOGIN|담당자 코드|잠겼/.test(msg)) { const m = msg.replace('[RELOGIN] ', '') + ' — 2번에서 다시 연결하세요.'; await dcClear(m); throw new Error(m); }
+    if (/RELOGIN|담당자 코드|잠겼/.test(msg)) {
+      if (!again && CRED.dc && !/잠겼/.test(msg)) { DC = null; try { await dcAutoLogin(); return dcRpc(fn, args, true); } catch (e) { /* 아래 */ } }
+      const m = msg.replace('[RELOGIN] ', '') + ' — 0번에서 다시 로그인하세요.'; await dcClear(m); throw new Error(m);
+    }
     throw new Error(msg);
   }
   return j;
@@ -122,9 +199,8 @@ chrome.runtime.onMessage.addListener(m => {
 });
 
 async function ecRead() {
-  const tabs = await chrome.tabs.query({ url: EC_ORIGIN });
-  if (!tabs.length) throw new Error('이카운트 탭이 없습니다. 이카운트에 로그인하고 주문서조회를 연 뒤 다시 누르세요.');
-  tabs.sort((a, b) => (b.active - a.active) || (b.lastAccessed || 0) - (a.lastAccessed || 0));
+  const tabs = await ecTabs();
+  if (!tabs.length) throw new Error('로그인된 이카운트 탭이 없습니다. 0번에서 이카운트 로그인을 확인하세요.');
   for (const t of tabs) {
     let res;
     try { res = await chrome.scripting.executeScript({ target: { tabId: t.id, allFrames: true }, func: ecReadOrderList, args: [{ maxPages: 80 }] }); }
@@ -140,14 +216,14 @@ $('ecRead').onclick = async () => {
   const btn = $('ecRead'), st = $('ecSt');
   const from = $('from').value, to = $('to').value;
   if (!from || !to || from > to) { setSt(st, '기간을 확인하세요.', 'bad'); return; }
-  if (!dcValid()) { setSt(st, '먼저 2번에서 데이터센터에 연결하세요.', 'bad'); return; }
+  if (!dcValid() && !CRED.dc) { setSt(st, '먼저 0번에서 데이터센터에 로그인하세요.', 'bad'); return; }
   btn.disabled = true; $('ecProg').textContent = '';
   try {
     setSt(st, '데이터센터 주문서 대기열을 받는 중…');
     const qj = await dcRpc('fn_store_ec_queue', { p_from: from, p_to: to });
     const dcRows = qj.rows || [];
     showLast(qj.last_run);
-    setSt(st, '이카운트 목록을 읽는 중… (쪽을 넘기는 동안 이카운트 탭을 건드리지 마세요)');
+    setSt(st, '로그인된 이카운트 탭에서 목록을 읽는 중… (쪽을 넘기는 동안 이카운트 탭을 건드리지 마세요)');
     const ec = await ecRead();
     const need = ['일자-No.', '주문No.', '주문금액'];
     const miss = need.filter(h => ec.headers.indexOf(h) < 0);
@@ -205,3 +281,104 @@ $('csv').onclick = () => {
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 };
+
+// ── 명령 중계 (mvp_377 · ec.slip_cmd) ─────────────────────
+// 데이터센터가 쌓은 확인·삭제·수정 명령을 로그인된 이카운트 탭에서 처리하고, 단계·결과를 데이터센터에 남긴다.
+const KIND_NM = { check: '확인', remove: '삭제', edit: '수정' };
+const ST_NM = { pending: '대기', running: '처리 중', done: '끝남', failed: '실패', canceled: '취소' };
+let CMDS = [], CMD_BUSY = false, CMD_ARM = 0;
+const hm = t => { const d = new Date(t); return isNaN(d) ? '' : (d.getMonth() + 1) + '/' + d.getDate() + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
+async function cmdLoad() {
+  if (!dcValid() && !CRED.dc) return;
+  try {
+    const j = await dcRpc('fn_store_ec_cmd_list', { p_open: !$('cmdAll').checked, p_limit: 50 });
+    CMDS = j.rows || [];
+    cmdRender();
+  } catch (e) { setSt($('cmdSt'), '명령 목록을 못 받았습니다: ' + (e.message || e), 'bad'); }
+}
+function cmdRender() {
+  const n = CMDS.filter(c => c.status === 'pending').length;
+  $('cmdRun').textContent = CMD_ARM ? '▶ 다시 누르면 ' + n + '건 처리 시작' : '▶ 대기 명령 처리' + (n ? ' (' + n + ')' : '');
+  $('cmdRun').disabled = CMD_BUSY || !n;
+  $('cmdBody').innerHTML = CMDS.length ? CMDS.map(c => {
+    const q = c.queue || {};
+    const steps = (c.log || []).filter(l => !['add', 'claim'].includes(l.step)).map(l => (l.ok === false ? '✗ ' : '') + l.step).join(' → ');
+    return '<tr><td>' + c.id + '</td><td>' + esc(KIND_NM[c.kind] || c.kind) + '</td><td>' + esc(c.slip) + '</td>' +
+      '<td>' + (c.queue_id ? '#' + c.queue_id + ' · ' + esc(q.channel || '') + ' · ' + esc(q.order_no || '') + ' · ' + EcCompare.fmt(q.amount || 0) + '원 · ' + esc(q.status || '') : '<span class="muted">없음</span>') + '</td>' +
+      '<td>' + esc(c.reason || '') + '</td><td><span class="cmd-st ' + c.status + '">' + esc(ST_NM[c.status] || c.status) + '</span></td>' +
+      '<td>' + esc(c.by || '') + ' · ' + hm(c.at) + '</td>' +
+      '<td>' + esc(c.message || '') + (steps ? '<div class="cmdlog">' + esc(steps) + '</div>' : '') + '</td>' +
+      '<td>' + (c.status === 'pending' ? '<button data-cancel="' + c.id + '">취소</button>' : '') + '</td></tr>';
+  }).join('') : '<tr><td colspan="9" class="muted">' + ($('cmdAll').checked ? '명령이 없습니다.' : '대기 중인 명령이 없습니다.') + '</td></tr>';
+  $('cmdBody').querySelectorAll('[data-cancel]').forEach(b => b.onclick = async () => {
+    try { await dcRpc('fn_store_ec_cmd_cancel', { p_id: Number(b.dataset.cancel), p_reason: '확장에서 취소' }); setSt($('cmdSt'), '명령 #' + b.dataset.cancel + ' 를 취소했습니다.', 'good'); cmdLoad(); }
+    catch (e) { setSt($('cmdSt'), String(e.message || e), 'bad'); }
+  });
+}
+$('cmdRefresh').onclick = cmdLoad;
+$('cmdAll').onchange = cmdLoad;
+$('cmdAdd').onclick = async () => {
+  const st = $('cmdSt'), kind = $('cmdKind').value, t = $('cmdTarget').value.trim(), reason = $('cmdReason').value.trim();
+  const data = { kind, reason };
+  if (/^#?\d+$/.test(t)) data.queue_id = Number(t.replace('#', ''));
+  else if (/^\d{8}-\d+$/.test(t)) data.slip = t;
+  else { setSt(st, '전표 번호(20261216-27) 또는 주문서 번호(#42)를 넣으세요.', 'bad'); return; }
+  try {
+    const j = await dcRpc('fn_store_ec_cmd_add', { p_data: data });
+    setSt(st, '명령 #' + j.cmd.id + ' (' + KIND_NM[kind] + ' · ' + j.cmd.slip + ') 를 넣었습니다. [대기 명령 처리]로 실행합니다.', 'good');
+    $('cmdTarget').value = ''; $('cmdReason').value = '';
+    cmdLoad();
+  } catch (e) { setSt(st, String(e.message || e), 'bad'); }
+};
+// 이카운트 탭(프레임마다)에서 명령 하나 실행 — 주문서조회 목록이 있는 프레임의 결과를 쓴다
+async function ecExec(cmd) {
+  const tabs = await ecTabs();
+  if (!tabs.length) throw new Error('로그인된 이카운트 탭이 없습니다.');
+  const lite = { kind: cmd.kind, slip: cmd.slip, queue: cmd.queue ? { cust: cmd.queue.cust, amount: cmd.queue.amount } : null, payload: cmd.payload || {} };
+  let last = null;
+  for (const t of tabs) {
+    let res; try { res = await chrome.scripting.executeScript({ target: { tabId: t.id, allFrames: true }, func: ecRunCmd, args: [lite] }); } catch (e) { continue; }
+    const hit = (res || []).map(x => x.result).filter(Boolean);
+    const real = hit.find(x => !x.noTable);
+    if (real) return real;
+    last = hit[0] || last;
+  }
+  return last || { ok: false, message: '이카운트 탭에서 실행하지 못했습니다.', steps: [] };
+}
+async function cmdRunOne(c) {
+  const client = 'ecount-ext ' + chrome.runtime.getManifest().version;
+  const cl = await dcRpc('fn_store_ec_cmd_claim', { p_id: c.id, p_client: client });
+  const cmd = cl.cmd;
+  let r;
+  try { r = await ecExec(cmd); }
+  catch (e) { r = { ok: false, message: String(e.message || e), steps: [] }; }
+  for (const s of r.steps || []) { try { await dcRpc('fn_store_ec_cmd_log', { p_id: c.id, p_step: s.step, p_ok: s.ok, p_detail: s.detail }); } catch (e) { /* 기록 실패는 결과에 남김 */ } }
+  const row = r.row ? { cust: r.row['거래처명'], amount: r.row['주문금액'], qty: r.row['주문수량합계'], item: r.row['품목명(요약)'], state: r.row['진행상태'] } : null;
+  const f = await dcRpc('fn_store_ec_cmd_finish', { p_id: c.id, p_ok: !!r.ok, p_result: { found: r.found, removed: r.removed, mismatch: r.mismatch || null, row, client }, p_message: r.message || '' });
+  return { r, after: f.queue_after };
+}
+$('cmdRun').onclick = async () => {
+  const st = $('cmdSt');
+  const todo = CMDS.filter(c => c.status === 'pending').sort((a, b) => a.id - b.id);
+  if (!todo.length) return;
+  if (!CMD_ARM) { // 두 번 눌러야 시작 (창 대신)
+    const rm = todo.filter(c => c.kind !== 'check').length;
+    CMD_ARM = setTimeout(() => { CMD_ARM = 0; cmdRender(); }, 6000);
+    cmdRender();
+    setSt(st, todo.length + '건을 처리합니다' + (rm ? ' — 그중 ' + rm + '건은 이카운트 전표를 지웁니다(되돌릴 수 없음)' : '') + '. 6초 안에 한 번 더 누르면 시작합니다.');
+    return;
+  }
+  clearTimeout(CMD_ARM); CMD_ARM = 0;
+  if (!EC_OK) { setSt(st, '로그인된 이카운트 탭이 없습니다.', 'bad'); return; }
+  CMD_BUSY = true; cmdRender();
+  const out = [];
+  try {
+    for (const c of todo) {
+      $('cmdProg').textContent = '#' + c.id + ' ' + KIND_NM[c.kind] + ' ' + c.slip + ' 처리 중… (이카운트 탭을 건드리지 마세요)';
+      try { const x = await cmdRunOne(c); out.push('#' + c.id + ' ' + (x.r.ok ? '✓ ' : '✗ ') + (x.r.message || '') + (x.after ? ' · 데이터센터 주문서 → ' + (x.after === 'void' ? '취소(재고 되돌림)' : '다시 보낼 차례') : '')); }
+      catch (e) { out.push('#' + c.id + ' ✗ ' + (e.message || e)); }
+    }
+    setSt(st, out.join('\n'), out.some(x => x.includes(' ✗ ')) ? 'bad' : 'good');
+  } finally { CMD_BUSY = false; $('cmdProg').textContent = ''; cmdLoad(); }
+};
+setInterval(() => { if (!CMD_BUSY && dcValid()) cmdLoad(); }, 60000);
