@@ -507,6 +507,8 @@ window.SUB_VIEW_READY = true;   // sub_view.html 이 데이터센터에서 이 �
       subOnly = !!c[5];                 // 구독 전용 표시 → 시흥몰 일시불 상품이 있어도 가격 비교·시흥몰 가격 버튼을 내지 않는다
       goods = c[0] && !subOnly ? c : null;
       pname = cleanName(c[1]);
+      // 같은 말이 두 번 겹친 이름(갤럭시 탭 갤럭시 탭)은 삼성닷컴 제품명으로 (2026-12-16)
+      if (/^(.+) \1$/.test(pname)) pname = c[7] ? cleanName(String(c[7]).replace(/<[^>]*>/g, ' ')) : pname.replace(/^(.+) \1$/, '$1');
       img = imgOf(c);
       imgRep = /^[sgc]$/.test(c[4] || '');   // 같은 세부유형·품목의 다른 모델 사진
       renderHead();

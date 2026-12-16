@@ -237,10 +237,10 @@ window.SUB_SHOP_READY = true;
       var e = IDX.m[m];
       if (!e || !(e[1] > 0) || !IDX.cats[e[0]]) continue;
       var c = CAT.m[m];
-      var r = { model: m, cat: e[0], min: e[1], seg: '', name: c ? cleanName(c[1]) : '', goodsNo: c && c[0] ? String(c[0]) : '',
+      var r = { model: m, cat: e[0], min: e[1], seg: '', name: c ? cleanName(c[1]).replace(/^(.+) \1$/, c[7] ? '' : '$1') : '', goodsNo: c && c[0] ? String(c[0]) : '',
         img: c && c[2] ? (/^https?:/.test(c[2]) ? c[2] : CAT.img + c[2]) : '', lump: c ? c[3] || 0 : 0,
         imgRep: !!(c && /^[sgc]$/.test(c[4] || '')),
-        sname: c && c[7] ? String(c[7]) : '', opt: c && c[8] ? String(c[8]).replace(/^\s+|\s+$/g, '') : '' };   // 삼성닷컴 제품명·옵션(색상 등) — 목록에서 제품 차이·색상 표기 (2026-12-16)   // s·g·c = 같은 세부유형·품목의 다른 모델 사진
+        sname: c && c[7] ? String(c[7]).replace(/<[^>]*>/g, ' ').replace(/\s{2,}/g, ' ').replace(/\s+,/g, ',').replace(/^\s+|\s+$/g, '') : '', opt: c && c[8] ? String(c[8]).replace(/^\s+|\s+$/g, '') : '' };   // 삼성닷컴 제품명·옵션(색상 등) — 목록에서 제품 차이·색상 표기 (2026-12-16)   // s·g·c = 같은 세부유형·품목의 다른 모델 사진
       rows.push(r); byModel[m] = r;
     }
   }
