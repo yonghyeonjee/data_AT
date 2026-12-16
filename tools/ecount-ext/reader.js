@@ -5,7 +5,8 @@
 /* eslint-disable no-unused-vars */
 async function ecReadOrderList(opt) {
   const maxPages = (opt && opt.maxPages) || 80;
-  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  // 탭이 뒤에 있어도 느려지지 않게 — 타이머 사슬을 끊고 잰다 (숨은 탭의 '연속 타이머 1분 묶기' 피함)
+  const sleep = ms => new Promise(r => { const c = new MessageChannel(); c.port1.onmessage = () => setTimeout(r, ms); c.port2.postMessage(0); });
   const clean = s => String(s || '').replace(/\s+/g, ' ').trim();
   const visible = el => !!(el && el.getClientRects().length);
   // 내려 보면 머리줄만 든 떠 있는 표(같은 머리)가 하나 더 생긴다 — 본문 줄이 가장 많은 표를 고른다
@@ -110,7 +111,8 @@ function dcReadStore() {
 async function ecRunCmd(cmd) {
   const steps = [];
   const log = (step, ok, detail) => steps.push({ step, ok, detail: detail || null });
-  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  // 탭이 뒤에 있어도 느려지지 않게 — 타이머 사슬을 끊고 잰다 (숨은 탭의 '연속 타이머 1분 묶기' 피함)
+  const sleep = ms => new Promise(r => { const c = new MessageChannel(); c.port1.onmessage = () => setTimeout(r, ms); c.port2.postMessage(0); });
   const clean = s => String(s || '').replace(/\s+/g, ' ').trim();
   const visible = el => !!(el && el.getClientRects().length);
   const num = s => { const t = String(s || '').replace(/[^0-9.-]/g, ''); if (!t) return null; const v = Number(t); return isNaN(v) ? null : v; }; // 빈 칸 = 모름(0 아님)
@@ -159,7 +161,7 @@ async function ecRunCmd(cmd) {
   if (!tr) { log('find', false, { key }); return done(cmd.kind === 'check' ? true : false, '이카운트 목록에 ' + key + ' 이 없습니다' + (cmd.kind === 'check' ? '' : ' (이미 지워졌거나 기간 밖)'), { found: false }); }
   const row = objOf(tr);
   // 데이터센터 기록과 같은 전표인지 (거래처 · 금액) — 다르면 지우지 않는다
-  const q = cmd.queue || {};
+  const q = cmd.queue || (cmd.payload && cmd.payload.expect) || {}; // 대기열에 없는 전표는 명령에 적은 거래처명과 비교
   const why = [];
   if (q.cust && row['거래처명'] && !String(q.cust).startsWith(row['거래처명']) && !row['거래처명'].startsWith(String(q.cust))) why.push('거래처 ' + row['거래처명'] + ' ≠ ' + q.cust);
   const ea = num(row['주문금액']);
@@ -205,3 +207,60 @@ async function ecRunCmd(cmd) {
   log('verify', gone, { gone: gone ? key : null, rows: rowsNow().length, popup: msg || null });
   return done(gone, gone ? '이카운트 주문서 ' + key + ' 삭제 확인' : '삭제 뒤에도 목록에 ' + key + ' 이 보입니다' + (msg ? ' · ' + msg : ''), { found: true, row, removed: gone });
 }
+
+// 주문서조회의 기준일자를 그날 하루로 맞추고 [검색(F8)] — 전표 번호의 날짜를 찾을 때 (확장이 저절로 부른다)
+// 이카운트 날짜 칸은 React 칸이라 값만 넣으면 안 먹는다 → 원래 setter 로 넣고 추적값을 흔든 뒤 input 이벤트
+async function ecSetDate(ymd) {
+  const clean = s => String(s || '').replace(/\s+/g, ' ').trim();
+  const visible = el => !!(el && el.getClientRects().length);
+  const sleep = ms => new Promise(r => { const c = new MessageChannel(); c.port1.onmessage = () => setTimeout(r, ms); c.port2.postMessage(0); });
+  const fire = el => {
+    const r = el.getBoundingClientRect();
+    const o = { bubbles: true, cancelable: true, view: window, clientX: r.x + r.width / 2, clientY: r.y + r.height / 2, button: 0 };
+    el.dispatchEvent(new PointerEvent('pointerdown', o)); el.dispatchEvent(new MouseEvent('mousedown', o));
+    el.dispatchEvent(new PointerEvent('pointerup', o)); el.dispatchEvent(new MouseEvent('mouseup', o));
+    el.dispatchEvent(new MouseEvent('click', o));
+  };
+  const hasList = () => Array.from(document.querySelectorAll('table.table-list')).filter(visible)
+    .some(t => Array.from(t.querySelectorAll('thead th')).some(th => clean(th.textContent) === '일자-No.'));
+  const sbtn = document.querySelector('#search');
+  if (!hasList() || !sbtn) return { ok: false, noTable: true, message: '이 화면은 주문서조회가 아닙니다' };
+  const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
+  const typeVal = (inp, v) => {
+    inp.focus(); if (inp._valueTracker) inp._valueTracker.setValue('__'); setter.call(inp, v);
+    inp.dispatchEvent(new Event('input', { bubbles: true })); inp.dispatchEvent(new Event('change', { bubbles: true }));
+    inp.blur(); inp.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+  };
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(ymd || ''));
+  if (!m) return { ok: false, message: '날짜 모양이 아닙니다: ' + ymd };
+  const Y = Number(m[1]), M = Number(m[2]), D = Number(m[3]), want = m[1] + '/' + m[2] + '/' + m[3];
+  const label = () => (Array.from(document.querySelectorAll('span,div,em,strong,p,li'))
+    .filter(e => e.children.length === 0 && visible(e) && /^\d{4}\/\d{2}\/\d{2}\s*~\s*\d{4}\/\d{2}\/\d{2}$/.test(clean(e.innerText)))
+    .map(e => clean(e.innerText).replace(/\s/g, ''))[0]) || '';
+  if (label() === want + '~' + want) return { ok: true, range: want + ' ~ ' + want, same: true };
+  const days = () => Array.from(document.querySelectorAll('input#day')).filter(visible);
+  if (days().length < 2) { fire(sbtn); for (let i = 0; i < 25 && days().length < 2; i++) await sleep(200); }
+  if (days().length < 2) return { ok: false, message: '검색 칸이 열리지 않았습니다' };
+  let g = days()[0]; while (g && g.querySelectorAll('input#day').length < 2) g = g.parentElement;
+  const yb = Array.from(g.querySelectorAll('button[data-cid=year]')).filter(visible);
+  const mb = Array.from(g.querySelectorAll('button[data-cid=month]')).filter(visible);
+  const di = days();
+  if (yb.length < 2 || mb.length < 2) return { ok: false, message: '기준일자 칸 모양이 예전과 다릅니다' };
+  const pick = async (btn, txt) => {
+    if (clean(btn.innerText) === txt) return true;
+    fire(btn); let a = null;
+    for (let i = 0; i < 15 && !a; i++) { await sleep(150); a = Array.from(document.querySelectorAll('a')).filter(visible).filter(e => clean(e.innerText) === txt).pop(); }
+    if (!a) return false;
+    fire(a); await sleep(250); return clean(btn.innerText) === txt;
+  };
+  for (let k = 0; k < 2; k++) {
+    if (!(await pick(yb[k], String(Y))) || !(await pick(mb[k], M + '월'))) return { ok: false, message: '기준일자의 연·월을 고르지 못했습니다' };
+    typeVal(di[k], String(D).padStart(2, '0')); await sleep(120);
+  }
+  const go = Array.from(document.querySelectorAll('button')).filter(visible).find(e => /^검색\(F8\)$/.test(clean(e.innerText)));
+  if (!go) return { ok: false, message: '[검색(F8)] 버튼을 못 찾았습니다' };
+  fire(go);
+  for (let i = 0; i < 80; i++) { await sleep(250); if (label() === want + '~' + want) { await sleep(500); return { ok: true, range: want + ' ~ ' + want }; } }
+  return { ok: false, message: '기준일자가 ' + want + ' 로 바뀌지 않았습니다 (지금 ' + label() + ')' };
+}
+
