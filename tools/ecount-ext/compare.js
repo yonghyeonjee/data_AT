@@ -96,7 +96,7 @@
         }
         used.add(e);
         const why = [];
-        if (no && e.orderNo !== no) why.push('주문No. 다름 (이카운트 ' + (e.orderNo || '비어 있음') + ')');
+        if (no && e.orderNo && e.orderNo !== no) why.push('주문No. 다름 (이카운트 ' + (e.orderNo || '비어 있음') + ')');
         if (!amountOk(e.amount, Number(q.amount))) why.push('금액 다름 (데이터센터 ' + fmt(q.amount) + ' · 이카운트 ' + fmt(e.amount) + ')');
         if (e.qty != null && q.qty != null && Math.abs(e.qty - Number(q.qty)) > 0.001) why.push('수량 다름 (데이터센터 ' + q.qty + ' · 이카운트 ' + e.qty + ')');
         push(why.length ? 'diff' : 'ok', Object.assign(base, { ec: e, why }));
