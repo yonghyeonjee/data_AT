@@ -2191,7 +2191,7 @@ try{ if(localStorage.getItem('staff_code') && (sessionStorage.getItem('st_open')
   <section class="panel hidden" id="tab-lucky">
     <div class="card" id="lkCard">
       <h2>행운 이벤트 <span id="lkSub"></span></h2>
-      <p class="note-in" style="margin-top:0"><b>참여 등록(매장 방문)</b> 고객에게 <b>행운권 2장</b>(1월 1장), <b>삼성멤버십 가입</b> 고객에게 <b>즉석뽑기 1회</b>가 자동으로 나갑니다. <b>상담 완료</b>(구독·혼수·입주·이사)는 아래에서 <b>행운권 3장</b>(1월 1장)을 더 줍니다. 고객은 휴대폰으로 <b>고객 화면</b>을 열어 <b>이름 + 휴대폰 번호</b>로 직접 룰렛을 돌리고 행운권 번호를 확인합니다. 당첨은 서버가 정하고, 경품을 드리면 아래 목록에서 <b>[지급 완료]</b>를 누르세요.</p>
+      <p class="note-in" style="margin-top:0"><b>행운권만 진행</b> · <b>참여 등록(매장 방문)</b> 고객에게 <b>행운권 2장</b>(1월 1장)이 자동으로 나갑니다. <b>상담 완료</b>(구독·혼수·입주·이사)는 아래에서 <b>행운권 3장</b>(1월 1장)을 더 줍니다. 고객은 휴대폰으로 <b>고객 화면</b>을 열어 <b>이름 + 휴대폰 번호</b>로 행운권 번호를 확인합니다. <b>추첨은 1월 31일</b> — 관리자 화면에서 [추첨하기]를 누르면 발표 화면에 나오고, 당첨 고객에게 경품을 드리면 아래 목록에서 <b>[지급 완료]</b>를 누르세요.</p>
       <div class="lk-stats" id="lkStats"></div>
       <div class="lk-links">
         <button type="button" class="btn sm ghost" onclick="window.open(LK_URL,'sat_lucky','noopener')">고객 화면 ↗</button>
@@ -2200,7 +2200,7 @@ try{ if(localStorage.getItem('staff_code') && (sessionStorage.getItem('st_open')
       </div>
     </div>
     <div class="card" id="lkGive">
-      <h2>주기 <span>즉석뽑기 · 행운권</span></h2>
+      <h2>행운권 주기 <span>참여 등록 · 상담 완료</span></h2>
       <div class="two">
         <div><label for="lk_name">고객 이름</label><input class="in" id="lk_name" maxlength="20" autocomplete="off" placeholder="홍길동"></div>
         <div><label for="lk_phone">휴대폰 번호</label><input class="in" id="lk_phone" type="tel" inputmode="numeric" maxlength="13" autocomplete="off" placeholder="010-0000-0000" oninput="this.value=lkPh(this.value);lkChkSoon()"></div>
@@ -2213,8 +2213,6 @@ try{ if(localStorage.getItem('staff_code') && (sessionStorage.getItem('st_open')
         <label><input type="checkbox" id="lk_mk"><span>[선택] 마케팅 정보 수신 동의 <small>문자·전화 · CRM 수신 동의로 저장</small></span></label>
         <label><input type="checkbox" id="lk_mc"><span>[선택] 삼성멤버십 가입 동의 <small>삼성전자㈜ 제공 · DPS 고객 등록</small></span></label>
       </div>
-      <div class="lk-row"><div class="lk-lbl">추가 즉석뽑기<small>삼성멤버십 가입하면 1회 자동 · 더 줄 때만</small></div>
-        <div class="lk-step"><button type="button" onclick="lkStep('sp',-1)" aria-label="즉석뽑기 줄이기">−</button><b id="lk_sp">0</b><button type="button" onclick="lkStep('sp',1)" aria-label="즉석뽑기 늘리기">＋</button></div></div>
       <div class="lk-row"><div class="lk-lbl">상담 완료 행운권<small>구독·혼수·입주·이사 상담 완료 3장 · 1월은 1장 (방문 2장은 자동)</small></div>
         <div class="lk-step"><button type="button" onclick="lkStep('tk',-1)" aria-label="행운권 줄이기">−</button><b id="lk_tk">0</b><button type="button" onclick="lkStep('tk',1)" aria-label="행운권 늘리기">＋</button></div></div>
       <div id="lk_tkOpt" class="hidden" style="margin-top:10px">
@@ -5239,17 +5237,18 @@ function lvRenderList(){
     : `<div class="empty">${flt?'거르개에 맞는 일정·휴가가 없습니다':'이 달에는 일정·휴가가 없습니다 — 위 달력의 ‹ › 로 다른 달을 보세요'}</div>`;
   $('lvPg').innerHTML = rows.length>per ? `<div class="pager">${pgBar('lv',LV_PG,rows.length,'lvGo')}</div>` : '';
 }
-/* ── 행운 이벤트 (mvp_290) — 즉석뽑기(룰렛)·행운권 주기 · 지급 완료 표시 · 잘못 준 것 취소. 당첨은 서버가 정한다 ── */
+/* ── 행운 이벤트 (mvp_290 · mvp_380 행운권만) — 행운권 주기 · 지급 완료 표시 · 잘못 준 것 취소. 당첨은 1/31 추첨 ── */
 const LK_URL=location.origin+'/lucky/';
 let LK=null, LK_SP=0, LK_TK=0;
 const lkNo=n=>'No.'+String(n).padStart(4,'0');
 function lkPh(v){ const d=String(v||'').replace(/\D/g,'').slice(0,11); if(d.length<4) return d; if(d.length<8) return d.slice(0,3)+'-'+d.slice(3); return d.slice(0,3)+'-'+d.slice(3,d.length-4)+'-'+d.slice(-4); }
-function lkStep(k,d){ if(k==='sp'){ LK_SP=Math.max(0,Math.min(3,LK_SP+d)); $('lk_sp').textContent=LK_SP; } else { LK_TK=(LK_TK===0&&d>0)?lkTkDef():Math.max(0,Math.min(30,LK_TK+d)); $('lk_tk').textContent=LK_TK; $('lk_tkOpt').classList.toggle('hidden',!LK_TK); } }
+function lkStep(k,d){ if(k==='sp'){ LK_SP=0; return; } else { LK_TK=(LK_TK===0&&d>0)?lkTkDef():Math.max(0,Math.min(30,LK_TK+d)); $('lk_tk').textContent=LK_TK; $('lk_tkOpt').classList.toggle('hidden',!LK_TK); } }
 /* 상담 완료 행운권 기본 장수 — 12월 3장 · 1월부터 1장 (배너 규칙) */
 function lkTkDef(){ return Date.now()<Date.parse('2027-01-01T00:00:00+09:00')?3:1; }
 function lkRs(b){ document.querySelectorAll('#lk_rs button').forEach(x=>{ x.classList.toggle('on',x===b); x.setAttribute('aria-checked',x===b); }); }
 function lkCopy(){ try{ navigator.clipboard.writeText(LK_URL).then(()=>toast('고객 화면 주소를 복사했습니다','ok'),()=>toast(LK_URL)); }catch(e){ toast(LK_URL); } }
 function lkMd(d){ return d?String(d).slice(5).replace('-','/'):''; }
+function lkDday(d){ const n=Math.round((Date.parse(String(d).slice(0,10)+'T00:00:00+09:00')-Date.parse(new Date(Date.now()+9*36e5).toISOString().slice(0,10)+'T00:00:00+09:00'))/864e5); return n>0?'D-'+n:n===0?'D-DAY':'추첨일 지남'; }
 async function loadLucky(){
   const q=($('lk_q')&&$('lk_q').value.trim())||null;
   try{ LK=await rpc('fn_store_lucky',{p_code:CODE,p_q:q}); }catch(e){ $('lkList').innerHTML=`<div class="empty">${esc(e.message)}</div>`; return; }
@@ -5259,10 +5258,10 @@ function lkRender(){
   if(!LK||!LK.event){ $('lkSub').textContent='진행 중인 회차가 없습니다'; $('lkStats').innerHTML=''; $('lkList').innerHTML='<div class="empty">관리자 화면 › 행운 이벤트에서 회차를 만들어 주세요.</div>'; $('lkGo').disabled=true; return; }
   const e=LK.event, s=LK.stats||{}, sr=s.spin_ranks||{};
   $('lkGo').disabled=false;
-  $('lkSub').textContent=`${e.name} · ${lkMd(e.start_date)} ~ ${lkMd(e.end_date)} · 행운권 ${e.mode==='instant'?'즉석 확인(복권)':'1회 확인(럭키드로우 '+(lkMd(e.draw_date)||'추첨일 미정')+')'}${e.keep_open?' · 계속 열림':''}${e.drawn?' · 추첨 끝':''}`;
+  $('lkSub').textContent=`${e.name} · ${lkMd(e.start_date)} ~ ${lkMd(e.end_date)} · 럭키드로우 추첨 ${lkMd(e.draw_date)||'미정'}${e.drawn?' · 추첨 끝':''}`;
   $('lkStats').innerHTML=[
     [s.entrants||0,`참여 고객${s.entrants_today?' · 오늘 +'+s.entrants_today:''}`],
-    [`${s.spins_used||0}/${s.spins||0}`,`즉석뽑기 사용 · 1등 ${sr['1']||0} · 2등 ${sr['2']||0} · 3등 ${sr['3']||0}`],
+    [e.drawn?'추첨 끝':(e.draw_date?lkDday(e.draw_date):'-'),`럭키드로우 추첨${e.draw_date?' · '+lkMd(e.draw_date):''}`],
     [`${s.tickets||0}장`,`행운권${s.tickets_today?' · 오늘 +'+s.tickets_today:''} · 목표 ${e.expect_tickets||'-'}장`],
     [s.dps_need||0,`DPS 등록 필요 · 마케팅 동의 ${s.marketing_ok||0} · 고객 직접 등록 ${s.self_reg||0}`]].map(([b,t])=>`<div><b>${esc(b)}</b><span>${esc(t)}</span></div>`).join('');
   const rows=LK.rows||[];
@@ -5304,7 +5303,7 @@ async function lkChk(ph){
   const d=r.dps||{}, en=r.entrant;
   LK_CHK_PV=!!(en&&en.privacy);
   let h=lkDpsTxt(d)+(d.crm_mkt?' · CRM 마케팅 동의 ✓':'');
-  if(en) h+=`<br>이 행사에 ${en.self_reg?'<b>고객이 직접 등록</b>':'등록됨'} (${esc(en.name)}) · 즉석뽑기 ${en.spins}회 · 행운권 ${en.tickets}장`
+  if(en) h+=`<br>이 행사에 ${en.self_reg?'<b>고객이 직접 등록</b>':'등록됨'} (${esc(en.name)}) · 행운권 ${en.tickets}장`
     +` · 동의: 개인정보 ${en.privacy?'✓':'✗'} · 마케팅 ${en.marketing_ok?'✓':'✗'} · 멤버십 가입 ${en.member_consent?'✓':'✗'}`;
   else h+='<br>이 행사에 처음 오신 고객입니다';
   $('lk_chk').innerHTML=h; $('lk_chk').classList.remove('hidden');
@@ -5314,7 +5313,7 @@ async function lkChk(ph){
     if(v) lkMem(document.querySelector(`#lk_mem button[data-v="${v}"]`)); }
   if(en){ if(en.privacy) $('lk_pv').checked=true; if(en.marketing_ok) $('lk_mk').checked=true; if(en.member_consent) $('lk_mc').checked=true; }
 }
-/* 목록 배지: DPS 상태 · 등록 필요 → [DPS 등록 완료] · 마케팅 · 고객 직접 · 받은 것이 없으면 [즉석뽑기 1회 주기] */
+/* 목록 배지: DPS 상태 · 등록 필요 → [DPS 등록 완료] · 마케팅 · 고객 직접 */
 function lkBadges(r){
   const d=r.dps||{}, need=(r.member_consent||r.member_answer==='join')&&!d.reg&&!r.dps_done_at;
   const ans={member:'회원이라고 답함',join:'오늘 가입',no:'가입 안 함',unknown:'회원 여부 모름'}[r.member_answer];
@@ -5325,7 +5324,6 @@ function lkBadges(r){
   h+=`<span class="lk-badge${r.marketing_ok?' ok':''}">마케팅 ${r.marketing_ok?'동의':'미동의'}</span>`;
   if(!r.privacy) h+='<span class="lk-badge warn">개인정보 동의 없음</span>';
   if(r.self_reg) h+='<span class="lk-badge">고객 직접 등록</span>';
-  if(!(r.spins||[]).some(x=>!x.void)) h+=`<button type="button" onclick="lkMark('entrant',${r.id},'give_spin')">즉석뽑기 1회 주기</button>`;
   return `<div class="lk-badges">${h}</div>`;
 }
 async function lkIssue(){
@@ -5335,14 +5333,14 @@ async function lkIssue(){
   const cons=lkCons(); if(!cons.privacy && !LK_CHK_PV) return toast('[필수] 개인정보 수집·이용 동의를 받아 주세요','err');
   if(!cons.member_answer) return toast('삼성멤버십 가입 여부(이미 회원 · 오늘 가입 · 가입 안 함)를 골라 주세요','err');
   const ob=document.querySelector('#lk_rs button.on'), rs=ob?ob.dataset.v:'';
-  const what=[LK_SP?`즉석뽑기 ${LK_SP}회`:'',LK_TK?`행운권 ${LK_TK}장 (${rs})`:''].filter(Boolean).join(' · ')||'참여 등록';
-  const auto=(cons.member_answer==='join'||cons.member_consent)?'방문 행운권 · 멤버십 가입 즉석뽑기 1회 (받은 적 없으면 자동)':'방문 행운권 (받은 적 없으면 자동)';
+  const what=LK_TK?`상담 완료 행운권 ${LK_TK}장 (${rs})`:'참여 등록';
+  const auto='매장 방문 행운권 (받은 적 없으면 자동)';
   if(!confirm(`${name} · ${lkPh(ph)}\n${what}\n+ ${auto}\n\n이대로 저장할까요?`)) return;
   $('lkGo').disabled=true;
   try{
-    const r=await rpc('fn_store_lucky_issue',{p_code:CODE,p_data:Object.assign({name,phone:ph,spins:LK_SP,tickets:LK_TK,reason:LK_TK?rs:'',ref:LK_TK?$('lk_ref').value.trim():'',spin_reason:'멤버십 가입'},cons,{privacy:cons.privacy||LK_CHK_PV})},0);
+    const r=await rpc('fn_store_lucky_issue',{p_code:CODE,p_data:Object.assign({name,phone:ph,spins:0,tickets:LK_TK,reason:LK_TK?rs:'',ref:LK_TK?$('lk_ref').value.trim():'',spin_reason:'멤버십 가입'},cons,{privacy:cons.privacy||LK_CHK_PV})},0);
     const nos=(r.new_tickets||[]).map(lkNo);
-    $('lkDone').innerHTML=`<div class="lk-done">${esc(name)} 고객님께 ${LK_SP?`즉석뽑기 ${LK_SP}회`:''}${LK_SP&&nos.length?' · ':''}${nos.length?`행운권 <span class="no">${nos.join(', ')}</span>`:''}${!LK_SP&&!nos.length?'참여 등록·동의를 저장했습니다':' 을(를) 드렸습니다'}. <span style=\"font-weight:500\">(참여 즉석뽑기 · 멤버십 가입 행운권은 자동 — 아래 목록에서 확인)</span><br><span style="font-weight:500">고객 휴대폰에서 <b>${esc(LK_URL.replace(/^https?:\/\//,''))}</b> 을 열고 이름·번호로 확인합니다.</span></div>`;
+    $('lkDone').innerHTML=`<div class="lk-done">${esc(name)} 고객님께 ${nos.length?`행운권 <span class="no">${nos.join(', ')}</span> 을(를) 드렸습니다`:'참여 등록·동의를 저장했습니다'}. <span style=\"font-weight:500\">(매장 방문 행운권은 자동 — 아래 목록에서 확인)</span><br><span style="font-weight:500">고객 휴대폰에서 <b>${esc(LK_URL.replace(/^https?:\/\//,''))}</b> 을 열고 이름·번호로 확인합니다.</span></div>`;
     $('lk_name').value=''; $('lk_phone').value=''; $('lk_ref').value=''; LK_SP=0; LK_TK=0; lkStep('sp',0); lkStep('tk',0); lkConsReset();
     toast('저장했습니다','ok'); await loadLucky();
   }catch(e){ toast(e.message,'err'); }
@@ -5353,7 +5351,6 @@ async function lkMark(kind,id,op){
   if(op==='void'){ reason=prompt(`${kind==='spin'?'즉석뽑기':'행운권'}을 취소합니다. 사유를 적어 주세요 (예: 잘못 입력)`,'잘못 입력'); if(reason==null) return; }
   if(op==='unredeem' && !confirm('지급 완료 표시를 되돌릴까요?')) return;
   if(op==='dps_undo' && !confirm('DPS 등록 완료 표시를 되돌릴까요?')) return;
-  if(op==='give_spin' && !confirm('즉석뽑기 1회를 줄까요? (멤버십 가입 확인 뒤)')) return;
   try{ const r=await rpc('fn_store_lucky_mark',{p_code:CODE,p_data:{kind,id,op,reason}},0);
     const i=(LK.rows||[]).findIndex(x=>x.id===r.row.id); if(i>=0) LK.rows[i]=r.row;
     lkRender(); toast({redeem:'지급 완료로 표시했습니다',void:'취소했습니다',dps_done:'DPS 등록 완료로 표시했습니다',give_spin:'즉석뽑기 1회를 줬습니다 — 고객 화면에 바로 열립니다'}[op]||'되돌렸습니다','ok');
