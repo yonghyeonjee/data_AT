@@ -575,7 +575,8 @@ window.SUB_SHOP_READY = true;
   /* ---------- 이벤트: 구독료 지원 행사 모델 (2026-11-11) ----------
      data-ss="event" — SUB_POLICY.promos 중 지금 기간 안 · 모델 지정 행사(N개월 구독료 상당 포인트)의 모델을
      지원 개월 수 탭(6개월 · 3개월 …) × 품목 칩 × 정렬(인기순·낮은 가격순·높은 가격순)으로. 색상만 다른 모델은 하나로 */
-  var EV = { k: '', c: '', s: 'pop', more: 0, cheap: 0 };   // cheap: 일시불보다 저렴한 것만 (2026-11-12)
+  var EV = { k: '', c: '', s: 'pop', more: 0, cheap: /[?&]cheap=1(&|$)/.test(location.search) ? 1 : 0 };   // 주소 ?cheap=1 — 메뉴·문의 바의 「일시불보다 저렴한 구독」에서 올 때 (2026-12-17)
+  function cheapHref(from) { return LINK.event + (LINK.event.indexOf('?') < 0 ? '?' : '&') + 'cheap=1' + (from ? '&utm_source=gudok&utm_medium=' + from + '&utm_content=cheap' : ''); }   // cheap: 일시불보다 저렴한 것만 (2026-11-12)
   function evDate(d) { var m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(d || ''); return m ? (+m[2]) + '월 ' + (+m[3]) + '일' : ''; }
   // 다품목 구독 할인 (sub.policy multi · mvp_273) — 기간 안이면 이벤트 탭 하나
   function liveMulti() {
@@ -717,7 +718,8 @@ window.SUB_SHOP_READY = true;
   }
   function drawNav(el) {
     var cur = CFG.page === 'cat' || CFG.page === 'view' ? CFG.key : CFG.page;
-    var hasTip = cur !== 'event' && (livePromos().length || liveMulti());
+    if (cur === 'event' && /[?&]cheap=1(&|$)/.test(location.search)) cur = 'cheap';
+    var hasTip = cur !== 'event' && cur !== 'cheap' && (livePromos().length || liveMulti());
     function link(t, cls) {
       var n = t[3] ? window.SUB_CART.count() : 0;
       var tip = t[0] === 'event' && hasTip;   // 혜택이 있을 때만 말풍선 (2026-11-11)
@@ -745,7 +747,7 @@ window.SUB_SHOP_READY = true;
       /* 품목 줄 (2026-11-19) — A: 아이콘 + 두 줄 · B: 한 줄 + 좌우 화살표 + [전체 ▾] 펼치기 — 기본 B (A 비교: 주소 ?cats=a) */
       (function () {
         var mode = /[?&]cats=a(&|$)/.test(location.search) ? 'a' : 'b';
-        var chips = PAGES.map(function (p) {
+        var chips = '<a class="ss-nc-cheap" href="' + esc(cheapHref('nav')) + '"' + (cur === 'cheap' ? ' aria-current="page"' : '') + '><span class="ss-nc-ic" aria-hidden="true">💰</span>일시불보다 저렴한 구독</a>' + PAGES.map(function (p) {
           return '<a href="' + esc(catHref(p.key)) + '"' + (cur === p.key ? ' aria-current="page"' : '') + (p.hot ? ' class="is-hot"' : '') + '><span class="ss-nc-ic" aria-hidden="true">' + p.icon + '</span>' + esc(p.name) + '</a>';
         }).join('');
         return mode === 'b'
@@ -1096,6 +1098,7 @@ window.SUB_SHOP_READY = true;
     b.innerHTML = '<button type="button" class="ss-bubble-fold" aria-expanded="true" aria-label="문의 바 내리기"><span aria-hidden="true">▼</span><em>내리기</em></button>' +
       '<button type="button" class="ss-bubble-x" aria-label="닫기">×</button>' +
       '<p class="ss-bubble-main">💬 ' + esc(t.main) + '</p><p class="ss-bubble-gift">🎁 ' + esc(t.gift) + '</p>' +
+      (IDX.save && CFG.page !== 'event' ? '<a class="ss-bubble-cheap" href="' + esc(cheapHref('bubble')) + '" data-cta="cheap_bubble">일시불보다 저렴한 구독 제품 보기 ›</a>' : '') +
       '<div class="ss-bubble-btns"><a class="ss-btn" href="' + esc(consultHref(null, 'bubble')) + '" data-cta="consult">💬 온라인 문의</a>' +
       (tel ? '<a class="ss-btn-line" href="tel:' + esc(tel.replace(/[^0-9]/g, '')) + '" data-cta="tel" aria-label="전화 ' + esc(tel) + '">📞<span class="ss-tel-num"> ' + esc(tel) + '</span></a>' : '') + '</div>';
     // 말풍선이 목록 끝을 가리지 않게 (2026-11-03): 페이지 끝에 말풍선 높이만큼 빈 자리를 둔다
