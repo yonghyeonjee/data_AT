@@ -282,6 +282,8 @@ function mapRow(o, job) {
     confirmed_at: toISO(o.order_confirm_date),
     shipped_at: toISO(o.delivery_trans_date),
     cancelled_at: isRefund ? toISO(o.order_reg_date) : null,
+    // 샵링커 등록(수집) 시각 — 직원 주문서·집계는 주문일이 아니라 이 날짜 기준이다 (mvp_388)
+    collected_at: toISO(o.order_reg_date),
     channel_name: ch?.name ?? (mall || "기타"),
     channel_type: ch?.type ?? "오픈마켓",
     channel_account: acct,
