@@ -102,7 +102,7 @@ async function rlRunOne(c, tab) {
     await log('date', !!d.ok, { range: d.range || null, message: d.ok ? null : d.message, tab: tab.id });
     if (!d.ok) r = { ok: false, message: '이카운트 주문서조회 기준일자를 ' + day + ' 로 맞추지 못했습니다: ' + (d.message || ''), steps: [] };
     else {
-      const lite = { kind: cmd.kind, slip: cmd.slip, queue: cmd.queue ? { cust: cmd.queue.cust, amount: cmd.queue.amount } : null, payload: cmd.payload || {} };
+      const lite = { kind: cmd.kind, slip: cmd.slip, queue: cmd.queue ? { cust: cmd.queue.cust, amount: cmd.queue.amount, channel: cmd.queue.channel, qty: cmd.queue.qty } : null, payload: cmd.payload || {} };
       r = await rlExec(tab.id, ecRunCmd, [lite]);
     }
   }

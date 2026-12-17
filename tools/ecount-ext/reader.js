@@ -163,7 +163,13 @@ async function ecRunCmd(cmd) {
   // 데이터센터 기록과 같은 전표인지 (거래처 · 금액) — 다르면 지우지 않는다
   const q = cmd.queue || (cmd.payload && cmd.payload.expect) || {}; // 대기열에 없는 전표는 명령에 적은 거래처명과 비교
   const why = [];
-  if (q.cust && row['거래처명'] && !String(q.cust).startsWith(row['거래처명']) && !row['거래처명'].startsWith(String(q.cust))) why.push('거래처 ' + row['거래처명'] + ' ≠ ' + q.cust);
+  // 몰 주문은 이카운트 거래처가 몰(SSG · 11번가(주))이고 데이터센터 cust 는 구매자다 — 구매자 · 채널 · 거래유형 중 하나만 맞으면 같은 거래처로 본다 (0.5.2)
+  const same = (a, b) => { a = clean(a); b = clean(b); return !!a && !!b && (a.startsWith(b) || b.startsWith(a)); };
+  const ecCust = row['거래처명'];
+  if (q.cust && ecCust && !same(ecCust, q.cust) && !same(ecCust, q.channel) && !(q.channel && same(row['거래유형'], q.channel)))
+    why.push('거래처 ' + ecCust + ' ≠ ' + (q.channel ? q.channel + ' 주문' : q.cust));
+  const eq = num(row['주문수량합계']);
+  if (q.qty != null && eq != null && eq !== Number(q.qty)) why.push('수량 ' + row['주문수량합계'] + ' ≠ ' + Number(q.qty));
   const ea = num(row['주문금액']);
   if (q.amount != null && ea != null && ea !== Number(q.amount) && Math.abs(ea - Math.round(Number(q.amount) / 1.1)) > 1) why.push('금액 ' + row['주문금액'] + ' ≠ ' + q.amount);
   log('find', why.length === 0, { key, cust: row['거래처명'], amount: row['주문금액'], qty: row['주문수량합계'], item: row['품목명(요약)'], memo: row['특이사항'], state: row['진행상태'], mismatch: why });
@@ -205,7 +211,8 @@ async function ecRunCmd(cmd) {
     gone = !again;
   }
   log('verify', gone, { gone: gone ? key : null, rows: rowsNow().length, popup: msg || null });
-  return done(gone, gone ? '이카운트 주문서 ' + key + ' 삭제 확인' : '삭제 뒤에도 목록에 ' + key + ' 이 보입니다' + (msg ? ' · ' + msg : ''), { found: true, row, removed: gone });
+  const okMsg = cmd.kind === 'edit' ? '이카운트 주문서 ' + key + ' 를 지웠습니다 — 데이터센터 주문서가 전송 대기로 돌아갑니다 (고친 뒤 다시 전송)' : '이카운트 주문서 ' + key + ' 삭제 확인';
+  return done(gone, gone ? okMsg : '삭제 뒤에도 목록에 ' + key + ' 이 보입니다' + (msg ? ' · ' + msg : ''), { found: true, row, removed: gone });
 }
 
 // 주문서조회의 기준일자를 그날 하루로 맞추고 [검색(F8)] — 전표 번호의 날짜를 찾을 때 (확장이 저절로 부른다)
