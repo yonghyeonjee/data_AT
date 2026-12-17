@@ -1,8 +1,8 @@
 // 자동 중계 (background service worker 안에서 돈다)
-// 데이터센터 store 화면에서 넣은 명령(확인·삭제·수정)을 1분마다 받아, 로그인된 이카운트 주문서조회 탭에서 처리하고
+// 데이터센터 store 화면에서 넣은 명령(확인·삭제·수정·판매 확인)을 1분마다 받아, 로그인된 이카운트 주문서조회 탭에서 처리하고
 // 단계·결과를 데이터센터에 남긴다. 확장은 전달만 한다 — 무엇을 할지는 데이터센터 명령이 정한다.
 // 확장 창이 닫혀 있어도 크롬만 켜져 있으면 돈다. 손으로 [지금 처리]도 같은 함수를 부른다.
-/* global ecRunCmd, ecSetDate */
+/* global ecRunCmd, ecSetDate, ecReadOrderList, ecLoggedTabs */
 const RL_SB_URL = 'https://wdahskrcpjooqhwwxjiu.supabase.co';
 const RL_SB_KEY = 'sb_publishable_O74WxjCsacx4G7Dtemgvlw_M9_6VtlW'; // 공개 키 (check.js 와 같음)
 const RL_ORDER_HASH = 'menuType=MENUTREE_000004&menuSeq=MENUTREE_000489&groupSeq=MENUTREE_000030&prgId=E040204&depth=4'; // 주문서조회
@@ -88,6 +88,28 @@ async function rlOrderTab() {
   return { err: '주문서조회 탭을 열었지만 목록이 뜨지 않았습니다 — 이카운트 로그인이 끝났는지 확인하세요' };
 }
 
+// ── 판매 완료 확인(scan): 그날 목록을 통째로 읽어 전표번호 · 진행상태 · 주문No. · 금액 · 수량만 보낸다 (이름·연락처는 안 보냄) ──
+// 데이터센터는 진행상태가 '완료'(= 판매로 넘어감)인 전표의 재고를 그때 뺀다. 이카운트 화면은 읽기만 한다.
+async function rlScanDay(tabId, day) {
+  let res;
+  try { res = await chrome.scripting.executeScript({ target: { tabId, allFrames: true }, func: ecReadOrderList, args: [{ maxPages: 30 }] }); }
+  catch (e) { return { ok: false, message: '이카운트 탭에서 목록을 읽지 못했습니다: ' + (e.message || e), steps: [] }; }
+  const hit = (res || []).map(x => x.result).find(x => x && x.found);
+  if (!hit) return { ok: false, message: '주문서조회 목록을 찾지 못했습니다', steps: [] };
+  const miss = ['일자-No.', '진행상태'].filter(h => hit.headers.indexOf(h) < 0);
+  if (miss.length) return { ok: false, message: '이카운트 목록에 ' + miss.join(', ') + ' 칸이 없습니다 — 주문서조회 화면의 칸 설정을 확인하세요', steps: [] };
+  if ((hit.warn || []).length) return { ok: false, message: '목록을 끝까지 읽지 못했습니다: ' + hit.warn.join(' '), steps: [{ step: 'read', ok: false, detail: { pages: hit.pages, rows: hit.rows.length, warn: hit.warn } }] };
+  const want = day.replace(/-/g, ''), rows = [];
+  for (const o of hit.rows) {
+    const m = /^(\d{4})\/(\d{2})\/(\d{2})\s*-\s*(\d+)$/.exec(String(o['일자-No.'] || '').trim());
+    if (!m || m[1] + m[2] + m[3] !== want) continue;
+    rows.push({ slip: want + '-' + Number(m[4]), state: o['진행상태'] || '', ref: o['주문No.'] || '', amount: o['주문금액'] || '', qty: o['주문수량합계'] || '' });
+  }
+  const done = rows.filter(x => x.state === '완료').length;
+  return { ok: true, scan: true, rows, message: day + ' 이카운트 주문서 ' + rows.length + '장 읽음 · 완료 ' + done + '장',
+    steps: [{ step: 'read', ok: true, detail: { pages: hit.pages, rows: rows.length, done } }] };
+}
+
 // ── 명령 하나: 잡기 → 날짜 맞추기 → 처리 → 단계 기록 → 끝 ──
 async function rlRunOne(c, tab) {
   const client = rlClient();
@@ -102,14 +124,21 @@ async function rlRunOne(c, tab) {
     await log('date', !!d.ok, { range: d.range || null, message: d.ok ? null : d.message, tab: tab.id });
     if (!d.ok) r = { ok: false, message: '이카운트 주문서조회 기준일자를 ' + day + ' 로 맞추지 못했습니다: ' + (d.message || ''), steps: [] };
     else {
-      const lite = { kind: cmd.kind, slip: cmd.slip, queue: cmd.queue ? { cust: cmd.queue.cust, amount: cmd.queue.amount, channel: cmd.queue.channel, qty: cmd.queue.qty } : null, payload: cmd.payload || {} };
-      r = await rlExec(tab.id, ecRunCmd, [lite]);
+      if (cmd.kind === 'scan') r = await rlScanDay(tab.id, day); // 판매 완료 확인 — 그날 목록을 한 번에 (0.6.0)
+      else {
+        const lite = { kind: cmd.kind, slip: cmd.slip, queue: cmd.queue ? { cust: cmd.queue.cust, amount: cmd.queue.amount, channel: cmd.queue.channel, qty: cmd.queue.qty } : null, payload: cmd.payload || {} };
+        r = await rlExec(tab.id, ecRunCmd, [lite]);
+      }
     }
   }
   for (const s of r.steps || []) await log(s.step, s.ok, s.detail);
   const row = r.row ? { cust: r.row['거래처명'], amount: r.row['주문금액'], qty: r.row['주문수량합계'], item: r.row['품목명(요약)'], state: r.row['진행상태'] } : null;
-  const f = await rlRpc('fn_store_ec_cmd_finish', { p_id: c.id, p_ok: !!r.ok, p_result: { found: r.found, removed: r.removed, mismatch: r.mismatch || null, row, client }, p_message: r.message || '' });
-  return { id: c.id, kind: c.kind, slip: c.slip, ok: !!r.ok, message: r.message || '', after: f.queue_after || null };
+  const result = r.scan ? { scan: true, rows: r.rows, client } : { found: r.found, removed: r.removed, mismatch: r.mismatch || null, row, client };
+  const f = await rlRpc('fn_store_ec_cmd_finish', { p_id: c.id, p_ok: !!r.ok, p_result: result, p_message: r.message || '' });
+  const ap = f.cmd && f.cmd.result && f.cmd.result.applied; // 데이터센터가 반영한 것 (판매 완료 → 재고 차감)
+  const apMsg = !ap ? '' : r.scan ? ' → 데이터센터 주문서 ' + ((ap.matched || 0) + (ap.missing || 0) + (ap.ref_diff || 0)) + '장 중 판매 완료 새로 ' + (ap.sold_new || 0) + ' · 진행중 ' + (ap.open || 0) + ((ap.missing || 0) ? ' · 목록에 없음 ' + ap.missing : '') + ((ap.ref_diff || 0) ? ' · 주문No. 다름 ' + ap.ref_diff : '')
+    : ap.sold ? (ap.new ? ' → 판매 완료 확인 · 재고 차감' : ' → 판매 완료(이미 반영)') : '';
+  return { id: c.id, kind: c.kind, slip: c.slip, ok: !!r.ok, message: (r.message || '') + apMsg, after: f.queue_after || null };
 }
 
 async function relayTick(opt) {
@@ -120,6 +149,8 @@ async function relayTick(opt) {
   if (lock && Date.now() - lock < 8 * 60e3) return { busy: true };
   RL.busy = true; await chrome.storage.session.set({ relayLock: Date.now() });
   try {
+    // 보낸 뒤 아직 판매 확인이 안 된 날이 있으면 데이터센터가 scan 명령을 만든다 (간격은 데이터센터 설정 · 이카운트에 로그인돼 있을 때만)
+    try { if ((await ecLoggedTabs()).length) await rlRpc('fn_store_ec_scan_due', { p_client: rlClient() }); } catch (e) { /* 다음 번에 */ }
     let list;
     try { list = await rlRpc('fn_store_ec_cmd_list', { p_open: true, p_limit: 50 }); }
     catch (e) { return await rlState({ kind: 'bad', msg: String(e.message || e), pending: 0 }); }

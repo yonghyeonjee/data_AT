@@ -294,7 +294,7 @@ $('ecRead').onclick = async () => {
     const sv = $('saveSt');
     try {
       const r = await dcSaveResult(res, ec, from, to);
-      setSt(sv, '데이터센터에 저장했습니다 · 체크 #' + r.run + ' · ' + r.saved + '줄 · ' + r.by, 'good');
+      setSt(sv, '데이터센터에 저장했습니다 · 체크 #' + r.run + ' · ' + r.saved + '줄 · ' + r.by + " · 진행상태 '완료'로 맞은 전표는 판매 완료로 반영(재고 차감)", 'good');
       showLast({ at: new Date().toISOString(), by: r.by, from, to });
     } catch (e2) { setSt(sv, '대조는 끝났지만 데이터센터 저장 실패: ' + (e2.message || e2), 'bad'); }
   } catch (e) {
@@ -340,7 +340,7 @@ $('csv').onclick = () => {
 
 // ── 명령 중계 (mvp_377 · ec.slip_cmd) ─────────────────────
 // 데이터센터가 쌓은 확인·삭제·수정 명령을 로그인된 이카운트 탭에서 처리하고, 단계·결과를 데이터센터에 남긴다.
-const KIND_NM = { check: '확인', remove: '삭제', edit: '수정' };
+const KIND_NM = { check: '확인', remove: '삭제', edit: '수정', scan: '판매 확인' };
 const ST_NM = { pending: '대기', running: '처리 중', done: '끝남', failed: '실패', canceled: '취소' };
 let CMDS = [], CMD_BUSY = false;
 const hm = t => { const d = new Date(t); return isNaN(d) ? '' : (d.getMonth() + 1) + '/' + d.getDate() + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
@@ -352,6 +352,12 @@ async function cmdLoad() {
     cmdRender();
   } catch (e) { setSt($('cmdSt'), '명령 목록을 못 받았습니다: ' + (e.message || e), 'bad'); }
 }
+// 데이터센터가 반영한 것 — 진행상태 '완료'(판매로 넘어감)면 그때 재고를 뺀다
+function cmdApplied(c) {
+  const ap = c.result && c.result.applied; if (!ap) return '';
+  if (c.kind === 'scan') return ' → 판매 완료 새로 ' + (ap.sold_new || 0) + ' · 진행중 ' + (ap.open || 0) + (ap.missing ? ' · 목록에 없음 ' + ap.missing : '') + (ap.ref_diff ? ' · 주문No. 다름 ' + ap.ref_diff : '');
+  return ap.sold ? (ap.new ? ' → 판매 완료 확인 · 재고 차감' : ' → 판매 완료(이미 반영)') : (ap.state ? ' → 이카운트 ' + ap.state : '');
+}
 function cmdRender() {
   const n = CMDS.filter(c => c.status === 'pending').length;
   $('cmdRun').textContent = CMD_BUSY ? '처리 중…' : '지금 처리' + (n ? ' (' + n + ')' : '');
@@ -360,10 +366,10 @@ function cmdRender() {
     const q = c.queue || {};
     const steps = (c.log || []).filter(l => !['add', 'claim'].includes(l.step)).map(l => (l.ok === false ? '실패 ' : '') + l.step).join(' → ');
     return '<tr><td>' + c.id + '</td><td>' + esc(KIND_NM[c.kind] || c.kind) + '</td><td>' + esc(c.slip) + '</td>' +
-      '<td>' + (c.queue_id ? '#' + c.queue_id + ' · ' + esc(q.channel || '') + ' · ' + esc(q.order_no || '') + ' · ' + EcCompare.fmt(q.amount || 0) + '원 · ' + esc(q.status || '') : '<span class="muted">없음</span>') + '</td>' +
+      '<td>' + (c.queue_id ? '#' + c.queue_id + ' · ' + esc(q.channel || '') + ' · ' + esc(q.order_no || '') + ' · ' + EcCompare.fmt(q.amount || 0) + '원 · ' + esc(q.status || '') : c.kind === 'scan' ? '<span class="muted">그날 보낸 주문서 전부</span>' : '<span class="muted">없음</span>') + '</td>' +
       '<td>' + esc(c.reason || '') + '</td><td><span class="cmd-st ' + c.status + '">' + esc(ST_NM[c.status] || c.status) + '</span></td>' +
       '<td>' + esc(c.by || '') + ' · ' + hm(c.at) + '</td>' +
-      '<td>' + esc(c.message || '') + (steps ? '<div class="cmdlog">' + esc(steps) + '</div>' : '') + '</td>' +
+      '<td>' + esc(c.message || '') + esc(cmdApplied(c)) + (steps ? '<div class="cmdlog">' + esc(steps) + '</div>' : '') + '</td>' +
       '<td>' + (c.status === 'pending' ? '<button data-cancel="' + c.id + '">취소</button>' : '') + '</td></tr>';
   }).join('') : '<tr><td colspan="9" class="muted">' + ($('cmdAll').checked ? '명령이 없습니다.' : '대기 중인 명령이 없습니다.') + '</td></tr>';
   $('cmdBody').querySelectorAll('[data-cancel]').forEach(b => b.onclick = async () => {
@@ -376,7 +382,12 @@ $('cmdAll').onchange = cmdLoad;
 $('cmdAdd').onclick = async () => {
   const st = $('cmdSt'), kind = $('cmdKind').value, t = $('cmdTarget').value.trim(), reason = $('cmdReason').value.trim();
   const data = { kind, reason };
-  if (/^#?\d+$/.test(t)) data.queue_id = Number(t.replace('#', ''));
+  if (kind === 'scan') { // 판매 확인은 날짜 하나 — 그날 보낸 주문서 전부
+    const d = t.replace(/[^0-9]/g, '').slice(0, 8);
+    if (!/^20\d{6}$/.test(d)) { setSt(st, '판매 확인은 날짜(2026-12-08)를 넣으세요.', 'bad'); return; }
+    data.slip = d + '-0'; if (!reason) data.reason = '판매 완료 확인';
+  }
+  else if (/^#?\d+$/.test(t)) data.queue_id = Number(t.replace('#', ''));
   else if (/^\d{8}-\d+$/.test(t)) data.slip = t;
   else { setSt(st, '전표 번호(20261216-27) 또는 주문서 번호(#42)를 넣으세요.', 'bad'); return; }
   const cust = $('cmdCust').value.trim(); if (cust) data.payload = { expect: { cust } };
