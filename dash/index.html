@@ -854,7 +854,7 @@ body{background:
   </section>
 
   <section class="step" data-title="사원" id="st-sec">
-    <div class="grid"><div class="card sp12 fold" data-fk="o_staff" data-open="0">
+    <div class="grid"><div class="card sp12 fold" data-fk="o_staff2" data-open="1">
       <div class="card-h"><h2>사원별 실적</h2><span class="note" id="st-note"></span></div>
       <div class="card-b"><div class="mx-scroll"><table class="tbl sttbl"><thead><tr>
         <th class="l">사원</th><th>실적</th><th>매장 일반</th><th>매장 구독</th><th>그 밖 채널</th><th class="hide-s">비중</th><th class="hide-s">전기</th><th>전기 대비</th>
@@ -991,7 +991,7 @@ function dashSrc(){ if(!GAS_READY){ try{ if(sessionStorage.getItem('dash_src')==
 const DC_URL_AUTH = 'https://wdahskrcpjooqhwwxjiu.supabase.co/rest/v1/rpc/fn_dash_payload';
 /* v516 — 판 번호. 관리자 콘솔(admin#dash)은 DASH_V 를 붙여 늘 새 판을 받지만, 따로 연 /dash/ 는 GitHub Pages 캐시(10분) 때문에 옛 판이 보일 수 있다.
    → 따로 열면 /dash/ver.txt(캐시 안 탐)를 보고 더 새 판이 있으면 ?v=판 을 붙여 다시 연다. 배포 때 DASH_BUILD · dash/ver.txt · admin 의 DASH_V 를 같은 수로 올린다 */
-const DASH_BUILD='516';
+const DASH_BUILD='529';
 (function(){ if(/[?&]embed=1/.test(location.search)) return;
   fetch('/dash/ver.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{ t=String(t||'').trim();
     if(!/^\d+$/.test(t)||+t<=+DASH_BUILD) return; const u=new URL(location.href); if(u.searchParams.get('v')===t) return;
@@ -1042,7 +1042,8 @@ naverLabel(DATA);
 const $=s=>document.querySelector(s);
 const DAYS=DATA.days, CH=DATA.channels, CELLS=DATA.cells, ND=DAYS.length, NC=CH.length;
 const PR=DATA.products||[], PC=DATA.pcells||[], NP=PR.length, PM=DATA.pmonths||[];
-const prLbl=i=>PR[i][1]?PR[i][0]+'  '+PR[i][1]:PR[i][0];   /* 상품 이름표 — 원장 기준은 모델번호만 (mvp_300 · 서버가 이름을 비워 보냄) */
+const prSame=i=>!PR[i][1]||PR[i][1]===PR[i][0]||String(PR[i][0]).indexOf(PR[i][1])>=0;
+const prLbl=i=>(PR[i][1]&&PR[i][1]!==PR[i][0]&&String(PR[i][0]).indexOf(PR[i][1])<0)?PR[i][0]+'  '+PR[i][1]:PR[i][0];   /* v529 — 이름과 모델번호가 같으면 한 번만 */   /* 상품 이름표 — 원장 기준은 모델번호만 (mvp_300 · 서버가 이름을 비워 보냄) */
 const PMODEL=DATA.mode==='ledger'&&PR.length>0&&PR.every(p=>!p[1]);
 const RT=DATA.rental||null, EV=DATA.events||[], SB=DATA.subs||null, OC=DATA.ocells||[];
 const KD=CH.findIndex(c=>!!c.kinds);   /* 일반·구독을 안에 가른 채널 = 매장(시흥) (storeMerge 가 표시) · 없으면 -1 */
@@ -2392,7 +2393,7 @@ function openPr(pid){
   h+='<div class="dw-s">판매 채널</div>'+hbars(chs.map(x=>({l:CH[x.ci].name,v:x.v,q:x.q.toLocaleString()+'개',note:'비중 '+pct(x.v,ctot).toFixed(0)+'%'})),
     i=>i<PAL.length?PAL[i]:GREY);
   h+='<div class="note" style="margin-top:16px">'+(PDAY?'샵링커 주문 · 선택한 기간 안의 주문만 집계합니다.':'샵링커 주문 · 상품 데이터는 <b>월 단위</b>라 기간을 월 중간으로 잘라도 해당 월 전체가 집계됩니다.')+'</div>';
-  openDrawer(m[1],m[0]+' · '+m[2],h);}
+  openDrawer(m[1]||m[0],(prSame(pid)?'':m[0]+' · ')+m[2],h);}
 
 /* ===== 상세 뷰 (지연 렌더) ===== */
 function drawFacts(){
@@ -2413,8 +2414,8 @@ function drawFacts(){
     F.push(['최고 매출일','<span class="v sm">'+DAYS[a+bestI].slice(5).replace('-','/')+'</span>',wonS(byDay[bestI])]);
     if(mc.pp){ const dd=Object.keys(mc.pa.byP).map(id=>({id:+id,d:mc.pa.byP[id][key]-((mc.pp.byP[id]||{})[key]||0)}))
         .concat(Object.keys(mc.pp.byP).filter(id=>!mc.pa.byP[id]).map(id=>({id:+id,d:-mc.pp.byP[id][key]}))).sort((x,y)=>y.d-x.d);
-      if(dd.length){ F.push(['최대 증가 상품','<span class="v sm up">'+esc(PR[dd[0].id][0])+'</span>','+'+wonS(dd[0].d)+' · '+esc(PR[dd[0].id][1]).slice(0,28)]);
-        const w=dd[dd.length-1]; F.push(['최대 감소 상품','<span class="v sm down">'+esc(PR[w.id][0])+'</span>','−'+wonS(Math.abs(w.d))+' · '+esc(PR[w.id][1]).slice(0,28)]); } }
+      if(dd.length){ F.push(['최대 증가 상품','<span class="v sm up">'+esc(PR[dd[0].id][0])+'</span>','+'+wonS(dd[0].d)+(prSame(dd[0].id)?'':' · '+esc(PR[dd[0].id][1]).slice(0,28))]);
+        const w=dd[dd.length-1]; F.push(['최대 감소 상품','<span class="v sm down">'+esc(PR[w.id][0])+'</span>','−'+wonS(Math.abs(w.d))+(prSame(w.id)?'':' · '+esc(PR[w.id][1]).slice(0,28))]); } }
     $('#facts').innerHTML=F.map(f=>'<div class="fact"><span class="k">'+f[0]+'</span>'+f[1]+'<span class="d">'+f[2]+'</span></div>').join('');
     $('#ft-note').textContent=(cmp?'비교 '+cmp.label+' ('+dot(DAYS[cmp.lo])+'–'+dot(DAYS[cmp.hi])+')':'비교 기간 없음')+' · '+CH[ci].name+'만';
     return; }
@@ -2519,7 +2520,7 @@ function drawPList(){
   $('#prows').innerHTML=items.slice(pst,pst+P_PER).map((x,i)=>{
     const m=PR[x.id];
     return '<tr data-p="'+x.id+'"><td class="c-num" style="text-align:left;color:#6B727C">'+(pst+i+1)+'</td>'
-      +'<td><span class="p-name"><span class="p-model" style="display:inline;margin:0 6px 0 0;color:var(--ink)">'+esc(m[0])+'</span>'+esc(m[1])+'</span></td>'
+      +'<td><span class="p-name"><span class="p-model" style="display:inline;margin:0 6px 0 0;color:var(--ink)">'+esc(m[0])+'</span>'+(prSame(x.id)?'':esc(m[1]))+'</span></td>'
       +'<td class="hide-s"><span class="catchip">'+esc(m[2])+'</span></td>'
       +'<td class="c-num hide-s">'+x.o.q.toLocaleString()+'</td>'
       +'<td class="c-num">'+wonS(x.o[key])+' <span class="pct" style="display:inline">'+pct(x.o[key],tot).toFixed(1)+'%</span></td></tr>';}).join('');
