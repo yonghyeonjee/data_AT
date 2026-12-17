@@ -1,5 +1,5 @@
 // 확장 배경 — 아이콘을 누르면 체크 화면을 열고, 1분마다 데이터센터 명령을 받아 저절로 처리한다
-importScripts('reader.js', 'relay.js');
+importScripts('reader.js', 'eclogin.js', 'relay.js');
 
 // 아이콘을 누르면 체크 화면을 연다 (이미 열려 있으면 그 탭으로)
 chrome.action.onClicked.addListener(async () => {

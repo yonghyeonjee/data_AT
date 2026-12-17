@@ -1,4 +1,4 @@
-/* global EcCompare, ecReadOrderList, dcReadStore, ecRunCmd */
+/* global EcCompare, ecReadOrderList, dcReadStore, ecRunCmd, ecLoggedTabs, ecProbe, ecTwoFaRun, ecAfterLogin, ecOtpUrlOk, ecSleep */
 'use strict';
 const SB_URL = 'https://wdahskrcpjooqhwwxjiu.supabase.co';
 const SB_KEY = 'sb_publishable_O74WxjCsacx4G7Dtemgvlw_M9_6VtlW'; // 공개 키 (관리자 화면에도 있는 값)
@@ -47,11 +47,15 @@ let EC_OK = false;
 function gate() { document.body.classList.toggle('locked', !(dcValid() && EC_OK)); }
 
 // ── 저장된 계정 (chrome.storage.sync = 크롬에 로그인한 구글 계정으로 동기화) ──
-const CRED = { dc: null, ec: null };
+const CRED = { dc: null, ec: null, otp: '' };
 async function credLoad() {
-  try { const r = await chrome.storage.sync.get(['dcCred', 'ecCred']); CRED.dc = r.dcCred || null; CRED.ec = r.ecCred || null; } catch (e) { /* 동기화 꺼짐 */ }
+  let how = 'mail';
+  try { const r = await chrome.storage.sync.get(['dcCred', 'ecCred', 'ecHow', 'ecOtpUrl']); CRED.dc = r.dcCred || null; CRED.ec = r.ecCred || null; CRED.otp = r.ecOtpUrl || ''; if (r.ecHow === 'sms') how = 'sms'; } catch (e) { /* 동기화 꺼짐 */ }
+  if (!CRED.otp) { try { CRED.otp = (await chrome.storage.session.get('ecOtpUrl')).ecOtpUrl || ''; } catch (e) { /* 없음 */ } }
+  $(how === 'sms' ? 'ecHowSms' : 'ecHowMail').checked = true; ecHowPaint();
   if (CRED.dc) { $('dcName').value = CRED.dc.id || ''; $('dcSave').checked = true; }
-  if (CRED.ec) { $('ecCom').value = CRED.ec.com || ''; $('ecId').value = CRED.ec.id || ''; $('ecSave').checked = true; }
+  if (CRED.ec || CRED.otp) $('ecSave').checked = true;
+  if (CRED.ec) { $('ecCom').value = CRED.ec.com || ''; $('ecId').value = CRED.ec.id || ''; }
 }
 async function credSet(k, v) { CRED[k] = v; try { if (v) await chrome.storage.sync.set({ [k + 'Cred']: v }); else await chrome.storage.sync.remove(k + 'Cred'); } catch (e) { /* 동기화 꺼짐 */ } }
 (async () => { await credLoad(); try { const r = await chrome.storage.session.get('dc'); if (r.dc) DC = r.dc; } catch (e) { /* 없음 */ } dcShow(); await ecCheck(); if (!dcValid() && CRED.dc) { try { await dcAutoLogin(); } catch (e) { /* 아래 안내 */ } } cmdLoad(); })();
@@ -113,46 +117,97 @@ $('dcLoginGo').onclick = async () => {
 };
 $('dcSave').onchange = async () => { if (!$('dcSave').checked && CRED.dc) { await credSet('dc', null); setSt($('dcSt'), '저장된 데이터센터 계정을 지웠습니다.', 'good'); dcShow(); } };
 
-// ── 이카운트 로그인 확인 — 열린 탭 주소만 본다 (새 로그인 창을 띄우지 않음) ──
-function ecTabLogged(t) { const u = t.url || ''; return /^https:\/\/[a-z0-9]+\.ecount\.com\/(ec\d|ECERP|view)/i.test(u) && !/login\.ecount\.com/i.test(u); }
-async function ecTabs() {
-  const tabs = (await chrome.tabs.query({ url: EC_ORIGIN })).filter(ecTabLogged);
-  tabs.sort((a, b) => (b.active - a.active) || (b.lastAccessed || 0) - (a.lastAccessed || 0));
-  return tabs;
-}
+// ── 이카운트 로그인 확인 — 로그인 화면·추가 인증 화면이 떠 있는 탭은 로그인된 탭으로 세지 않는다 (eclogin.js) ──
+async function ecTabs() { return ecLoggedTabs(); }
 async function ecCheck() {
   let tabs = []; try { tabs = await ecTabs(); } catch (e) { /* 권한 */ }
   EC_OK = tabs.length > 0;
   const st = $('ecLoginSt'); st.className = 'lst ' + (EC_OK ? 'ok' : 'no');
   st.textContent = EC_OK ? '로그인됨' : '로그인 필요';
-  $('ecLoginWho').textContent = EC_OK ? '로그인된 이카운트 탭 ' + tabs.length + '개 · ' + (tabs[0].title || '') : (CRED.ec ? '저장된 계정이 있습니다 — [계정 정보] › [이카운트 로그인 탭 열기]' : '크롬에서 이카운트에 로그인하거나 [계정 정보]에서 로그인하세요');
+  $('ecLoginWho').textContent = EC_OK ? '로그인된 이카운트 탭 ' + tabs.length + '개 · ' + (tabs[0].title || '') : (CRED.ec ? '저장된 계정이 있습니다 — [계정 정보] › [이카운트 로그인]' : '크롬에서 이카운트에 로그인하거나 [계정 정보]에서 로그인하세요');
   gate();
   return tabs;
 }
 $('ecCheck').onclick = ecCheck;
 $('ecLoginShow').onclick = () => $('ecLogin').classList.toggle('hidden');
-$('ecSave').onchange = async () => { if (!$('ecSave').checked && CRED.ec) { await credSet('ec', null); setSt($('dcSt'), '저장된 이카운트 계정을 지웠습니다.', 'good'); } };
-function ecFillLogin(c) { // 이카운트 로그인 화면 안에서 돈다
-  const set = (id, v) => { const el = document.getElementById(id); if (!el) return false; el.focus(); el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); return true; };
+$('ecSave').onchange = async () => {
+  if ($('ecSave').checked) return;
+  const had = CRED.ec || CRED.otp;
+  await credSet('ec', null);
+  try { await chrome.storage.sync.remove('ecOtpUrl'); } catch (e) { /* 동기화 꺼짐 */ }
+  if (had) setSt($('ecSt'), '구글 계정에 저장된 이카운트 계정·인증번호 주소를 지웠습니다.', 'good');
+};
+
+// 추가 인증 방식 (메일 | SMS) — 고른 값은 바로 기억한다 · Gmail 인증번호 주소는 [저장]을 켰을 때만 구글 계정에
+function ecHowNow() { return $('ecHowSms').checked ? 'sms' : 'mail'; }
+function ecHowPaint() {
+  const mail = ecHowNow() === 'mail';
+  $('ecOtpRow').classList.toggle('hidden', !mail); $('ecOtpHelp').classList.toggle('hidden', !mail);
+  $('ecOtpSt').textContent = CRED.otp ? '주소 저장됨 — 바꿀 때만 넣으세요' : '';
+}
+document.querySelectorAll('input[name=ecHow]').forEach(r => r.onchange = async () => { ecHowPaint(); try { await chrome.storage.sync.set({ ecHow: ecHowNow() }); } catch (e) { /* 동기화 꺼짐 */ } });
+async function ecOtpResolve(st) { // 새로 넣은 주소가 있으면 검사해 기억 · 돌려주는 값: 주소 | '' (없음) | null (잘못 넣음)
+  const typed = $('ecOtpUrl').value.trim();
+  if (typed) {
+    if (!ecOtpUrlOk(typed)) { setSt(st, 'Gmail 인증번호 주소가 맞지 않습니다 — https://script.google.com/macros/s/…/exec?key=… 모양이어야 합니다.', 'bad'); return null; }
+    CRED.otp = typed; $('ecOtpUrl').value = '';
+    try { if ($('ecSave').checked) await chrome.storage.sync.set({ ecOtpUrl: typed }); else await chrome.storage.session.set({ ecOtpUrl: typed }); } catch (e) { /* 저장 못 해도 이번엔 쓴다 */ }
+    ecHowPaint();
+  }
+  return CRED.otp || '';
+}
+function ecFillLogin(c) { // 이카운트 로그인 화면 안에서 돈다 — 화면이 값을 알아채도록 원래 setter 로 넣는다
+  const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
+  const set = (id, v) => { const el = document.getElementById(id); if (!el) return false; el.focus(); setter.call(el, v); el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); el.blur(); return true; };
   if (!set('com_code', c.com) || !set('id', c.id) || !set('passwd', c.pw)) return 'noform';
   const b = document.getElementById('save'); if (!b) return 'nobutton';
   b.click(); return 'clicked';
 }
+let EC_BUSY = false;
 $('ecLoginGo').onclick = async () => {
-  const st = $('dcSt');
-  const tabs = await ecCheck();
-  if (tabs.length) { await chrome.tabs.update(tabs[0].id, { active: true }); setSt(st, '이미 로그인된 이카운트 탭이 있어 그 탭을 씁니다.', 'good'); return; }
-  const c = { com: $('ecCom').value.trim(), id: $('ecId').value.trim(), pw: $('ecPw').value || (CRED.ec && CRED.ec.pw) || '' };
-  if (!c.com || !c.id || !c.pw) { setSt(st, '이카운트 회사코드·아이디·비밀번호를 넣으세요.', 'bad'); return; }
-  await credSet('ec', $('ecSave').checked ? c : null);
-  $('ecPw').value = '';
-  const tab = await chrome.tabs.create({ url: 'https://login.ecount.com/Login/', active: true });
-  await new Promise(res => { const f = (id, info) => { if (id === tab.id && info.status === 'complete') { chrome.tabs.onUpdated.removeListener(f); res(); } }; chrome.tabs.onUpdated.addListener(f); setTimeout(res, 15000); });
+  const st = $('ecSt');
+  if (EC_BUSY) return;
+  EC_BUSY = true; $('ecLoginGo').disabled = true;
+  const say = (m, k) => setSt(st, m, k || '');
+  const front = async id => { try { const t = await chrome.tabs.update(id, { active: true }); await chrome.windows.update(t.windowId, { focused: true }); } catch (e) { /* 닫힘 */ } };
   try {
-    const [r] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: ecFillLogin, args: [c] });
-    setSt(st, r && r.result === 'clicked' ? '이카운트 로그인을 눌렀습니다. 로그인되면 [다시 확인]을 누르세요.' : '이카운트 로그인 칸을 못 찾았습니다 — 그 탭에서 직접 로그인하세요.', r && r.result === 'clicked' ? 'good' : 'bad');
-  } catch (e) { setSt(st, '이카운트 로그인 화면에 넣지 못했습니다: ' + e.message, 'bad'); }
-  setTimeout(ecCheck, 6000);
+    const tabs = await ecCheck();
+    if (tabs.length) { await chrome.tabs.update(tabs[0].id, { active: true }); say('이미 로그인된 이카운트 탭이 있어 그 탭을 씁니다.', 'good'); return; }
+    const url = await ecOtpResolve(st); if (url === null) return;
+    const cfg = { how: ecHowNow(), url };
+    // 로그인 화면이나 추가 인증 화면이 이미 떠 있는 탭이 있으면 그 탭에서 이어 간다
+    let authTab = null, loginTab = null;
+    for (const t of await chrome.tabs.query({ url: EC_ORIGIN })) {
+      const s = await ecProbe(t.id);
+      if (s.twofa) { if (!authTab) authTab = t; } else if (s.login && !loginTab) loginTab = t;
+    }
+    let res, tabId;
+    if (authTab) {
+      tabId = authTab.id;
+      say('추가 인증 화면이 떠 있는 이카운트 탭에서 이어 갑니다…');
+      res = await ecTwoFaRun(tabId, cfg, say, Date.now());
+    } else {
+      const c = { com: $('ecCom').value.trim(), id: $('ecId').value.trim(), pw: $('ecPw').value || (CRED.ec && CRED.ec.pw) || '' };
+      if (!c.com || !c.id || !c.pw) { say('이카운트 회사코드·아이디·비밀번호를 넣으세요.', 'bad'); return; }
+      await credSet('ec', $('ecSave').checked ? c : null);
+      $('ecPw').value = '';
+      let tab = loginTab;
+      if (!tab) {
+        tab = await chrome.tabs.create({ url: 'https://login.ecount.com/Login/', active: true });
+        await new Promise(res2 => { const f = (id, info) => { if (id === tab.id && info.status === 'complete') { chrome.tabs.onUpdated.removeListener(f); res2(); } }; chrome.tabs.onUpdated.addListener(f); setTimeout(res2, 15000); });
+        await ecSleep(700);
+      }
+      tabId = tab.id;
+      let r; try { [r] = await chrome.scripting.executeScript({ target: { tabId }, func: ecFillLogin, args: [c] }); }
+      catch (e) { say('이카운트 로그인 화면에 넣지 못했습니다: ' + e.message, 'bad'); return; }
+      if (!(r && r.result === 'clicked')) { await front(tabId); say('이카운트 로그인 칸을 못 찾았습니다 — 그 탭에서 직접 로그인하세요.', 'bad'); return; }
+      say('이카운트 로그인을 눌렀습니다 — 화면을 확인하는 중…');
+      res = await ecAfterLogin(tabId, cfg, say);
+    }
+    say(res.msg, res.kind);
+    if (res.show) await front(tabId);
+  } catch (e) { say('이카운트 로그인 중 오류: ' + (e.message || e), 'bad'); }
+  finally { EC_BUSY = false; $('ecLoginGo').disabled = false; ecCheck(); }
 };
 
 async function dcRpc(fn, args, again) {

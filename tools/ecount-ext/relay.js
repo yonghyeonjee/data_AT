@@ -64,7 +64,7 @@ async function rlRpc(fn, args, again) {
 }
 
 // ── 이카운트 탭 — 로그인된 탭만 쓴다 (로그인 창을 새로 띄우지 않음) ──
-function rlLogged(t) { const u = t.url || ''; return /^https:\/\/[a-z0-9]+\.ecount\.com\/(ec\d|ECERP|view)/i.test(u) && !/login\.ecount\.com/i.test(u); }
+// 로그인 화면·추가 인증 화면이 떠 있는 탭은 뺀다 (eclogin.js 의 ecLoggedTabs)
 async function rlExec(tabId, func, args) { // 프레임마다 돌려 주문서조회 목록이 있는 프레임의 결과를 쓴다
   let res; try { res = await chrome.scripting.executeScript({ target: { tabId, allFrames: true }, func, args: args || [] }); }
   catch (e) { return { ok: false, message: '이카운트 탭에서 실행하지 못했습니다: ' + (e.message || e), steps: [] }; }
@@ -75,8 +75,8 @@ function rlHasList() {
   return Array.from(document.querySelectorAll('table.table-list')).some(t => Array.from(t.querySelectorAll('thead th')).some(th => (th.textContent || '').replace(/\s+/g, '') === '일자-No.'));
 }
 async function rlOrderTab() {
-  const tabs = (await chrome.tabs.query({ url: 'https://*.ecount.com/*' })).filter(rlLogged);
-  if (!tabs.length) return { err: '이카운트 로그인 필요 — 크롬에서 이카운트에 로그인해 두면 저절로 처리합니다' };
+  const tabs = await ecLoggedTabs();
+  if (!tabs.length) return { err: '이카운트 로그인 필요 — 확장 창 0번 [이카운트 로그인](추가 인증까지 진행)이나 크롬에서 로그인해 두면 저절로 처리합니다' };
   const order = tabs.filter(t => /prgId=E040204/.test(t.url || ''));
   for (const t of order) { const r = await rlExec(t.id, rlHasList); if (r === true) return { tab: t }; }
   // 주문서조회가 열린 탭이 없으면 로그인된 탭 주소로 뒤에 하나 연다 (보던 탭은 그대로)
