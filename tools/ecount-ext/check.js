@@ -52,12 +52,60 @@ async function credLoad() {
   let how = 'mail';
   try { const r = await chrome.storage.sync.get(['dcCred', 'ecCred', 'ecHow', 'ecOtpUrl']); CRED.dc = r.dcCred || null; CRED.ec = r.ecCred || null; CRED.otp = r.ecOtpUrl || ''; if (r.ecHow === 'sms') how = 'sms'; } catch (e) { /* 동기화 꺼짐 */ }
   if (!CRED.otp) { try { CRED.otp = (await chrome.storage.session.get('ecOtpUrl')).ecOtpUrl || ''; } catch (e) { /* 없음 */ } }
+  // 크롬 동기화 저장이 안 되는 PC 에서는 이 PC 에만 저장해 둔 것을 읽는다 (credSet 의 예비 자리)
+  try { const l = await chrome.storage.local.get(['dcCred', 'ecCred', 'ecOtpUrl']); if (!CRED.dc && l.dcCred) CRED.dc = l.dcCred; if (!CRED.ec && l.ecCred) CRED.ec = l.ecCred; if (!CRED.otp && l.ecOtpUrl) CRED.otp = l.ecOtpUrl; } catch (e) { /* 없음 */ }
   $(how === 'sms' ? 'ecHowSms' : 'ecHowMail').checked = true; ecHowPaint();
   if (CRED.dc) { $('dcName').value = CRED.dc.id || ''; $('dcSave').checked = true; }
   if (CRED.ec || CRED.otp) $('ecSave').checked = true;
   if (CRED.ec) { $('ecCom').value = CRED.ec.com || ''; $('ecId').value = CRED.ec.id || ''; }
+  credPaint();
 }
-async function credSet(k, v) { CRED[k] = v; try { if (v) await chrome.storage.sync.set({ [k + 'Cred']: v }); else await chrome.storage.sync.remove(k + 'Cred'); } catch (e) { /* 동기화 꺼짐 */ } }
+// 무엇이 저장돼 있는지 칸 위에 적는다 — 비밀번호·주소는 값 대신 "저장됨" 만
+function credPaint() {
+  const e = CRED.ec, d = CRED.dc;
+  const es = [e ? '회사코드 ' + e.com + ' · 아이디 ' + e.id + ' · 비밀번호 저장됨' : '', CRED.otp ? '인증 메일 주소 저장됨' : ''].filter(Boolean);
+  $('ecSaved').textContent = es.length ? '저장돼 있는 값: ' + es.join(' · ') : '저장된 계정이 없습니다. 칸을 채우고 [저장]을 누르면 로그인하지 않아도 저장됩니다.';
+  $('ecSaved').classList.toggle('on', es.length > 0);
+  $('ecPw').placeholder = e && e.pw ? '저장됨 · 바꿀 때만 입력' : '';
+  $('ecOtpUrl').placeholder = CRED.otp ? '저장됨 · 바꿀 때만 입력' : 'Apps Script 웹 앱 주소';
+  $('dcSaved').textContent = d && d.pw ? '저장돼 있는 값: 아이디 ' + d.id + ' · 비밀번호 저장됨 (끊기면 이 계정으로 다시 로그인)' : '저장된 계정이 없습니다. 아이디·비밀번호를 넣고 [로그인]하면 저장됩니다.';
+  $('dcSaved').classList.toggle('on', !!(d && d.pw));
+  $('dcPw').placeholder = d && d.pw ? '저장됨 · 바꿀 때만 입력' : '';
+}
+// 저장한 뒤 다시 읽어 확인한다 · 돌려주는 값: 'sync'(크롬 계정) | 'local'(이 PC 에만) | ''(저장 못 함)
+async function keep(key, v) {
+  try {
+    if (v) { await chrome.storage.sync.set({ [key]: v }); const b = await chrome.storage.sync.get(key); if (JSON.stringify(b[key]) !== JSON.stringify(v)) throw new Error('다시 읽은 값이 다름'); }
+    else await chrome.storage.sync.remove(key);
+    try { await chrome.storage.local.remove(key); } catch (e) { /* 없음 */ }
+    return 'sync';
+  } catch (e) {
+    try { if (v) await chrome.storage.local.set({ [key]: v }); else await chrome.storage.local.remove(key); return 'local'; } catch (e2) { return ''; }
+  }
+}
+async function credSet(k, v) { CRED[k] = v; const how = await keep(k + 'Cred', v); credPaint(); return how; }
+const KEEP_NM = { sync: '크롬 계정에 저장했습니다', local: '이 PC 에 저장했습니다 (크롬 동기화는 꺼져 있음)', '': '저장하지 못했습니다' };
+// 이카운트 칸에 넣은 값을 저장 — 로그인과 따로 (이미 로그인된 탭이 있어도 저장된다)
+async function ecCredSave(st, keepPw) {
+  const out = []; let bad = false;
+  const com = $('ecCom').value.trim(), id = $('ecId').value.trim(), pw = $('ecPw').value || (CRED.ec && CRED.ec.pw) || '';
+  if (com || id || $('ecPw').value) {
+    if (!com || !id || !pw) { if (st) setSt(st, '회사코드·아이디·비밀번호를 모두 넣어야 저장됩니다.', 'bad'); return false; }
+    const how = await credSet('ec', { com, id, pw }); if (!how) bad = true;
+    out.push('계정 — ' + KEEP_NM[how]); if (!keepPw) $('ecPw').value = '';
+  }
+  const typed = $('ecOtpUrl').value.trim();
+  if (typed) {
+    if (!ecOtpUrlOk(typed)) { if (st) setSt(st, '인증 메일 읽는 주소가 맞지 않습니다 — https://script.google.com/macros/s/…/exec?key=… 모양이어야 합니다.', 'bad'); return false; }
+    CRED.otp = typed; $('ecOtpUrl').value = '';
+    const how = await keep('ecOtpUrl', typed); if (!how) bad = true;
+    out.push('인증 메일 주소 — ' + KEEP_NM[how]);
+  }
+  await keep('ecHow', ecHowNow());
+  credPaint(); ecHowPaint();
+  if (st) setSt(st, out.length ? out.join('\n') : '새로 넣은 값이 없습니다. 추가 인증 방식만 기억했습니다.', bad ? 'bad' : 'good');
+  return out.length > 0 && !bad;
+}
 (async () => { await credLoad(); try { const r = await chrome.storage.session.get('dc'); if (r.dc) DC = r.dc; } catch (e) { /* 없음 */ } dcShow(); await ecCheck(); if (!dcValid() && CRED.dc) { try { await dcAutoLogin(); } catch (e) { /* 아래 안내 */ } } cmdLoad(); })();
 setInterval(() => { dcShow(); ecCheck(); }, 30000);
 
@@ -103,15 +151,15 @@ async function dcAutoLogin() {
 }
 $('dcLoginGo').onclick = async () => {
   const st = $('dcSt');
-  const name = $('dcName').value.trim(), pw = $('dcPw').value;
+  const name = $('dcName').value.trim(), pw = $('dcPw').value || (CRED.dc && CRED.dc.id === name && CRED.dc.pw) || '';
   if (!name || !pw) { setSt(st, '아이디와 비밀번호를 넣으세요.', 'bad'); return; }
   try {
     const j = await dcLoginWith(name, pw, '확장에서 로그인');
-    await credSet('dc', $('dcSave').checked ? { id: name, pw } : null);
+    const how = await credSet('dc', $('dcSave').checked ? { id: name, pw } : null);
     DC_AUTO_FAIL = 0;
     $('dcPw').value = '';
     $('dcLogin').classList.add('hidden');
-    setSt(st, j.me + ' 프로님으로 로그인했습니다.' + ($('dcSave').checked ? ' 계정을 구글 계정(크롬 동기화)에 저장했습니다.' : ''), 'good');
+    setSt(st, j.me + ' 프로님으로 로그인했습니다.' + ($('dcSave').checked ? ' 계정 — ' + KEEP_NM[how] + '.' : ''), 'good');
     cmdLoad();
   } catch (e) { $('dcPw').value = ''; setSt(st, String(e.message || e), 'bad'); }
 };
@@ -134,9 +182,11 @@ $('ecSave').onchange = async () => {
   if ($('ecSave').checked) return;
   const had = CRED.ec || CRED.otp;
   await credSet('ec', null);
-  try { await chrome.storage.sync.remove('ecOtpUrl'); } catch (e) { /* 동기화 꺼짐 */ }
-  if (had) setSt($('ecSt'), '구글 계정에 저장된 이카운트 계정·인증번호 주소를 지웠습니다.', 'good');
+  CRED.otp = ''; await keep('ecOtpUrl', null); try { await chrome.storage.session.remove('ecOtpUrl'); } catch (e) { /* 없음 */ }
+  credPaint(); ecHowPaint();
+  if (had) setSt($('ecSt'), '저장된 이카운트 계정·인증 메일 주소를 지웠습니다.', 'good');
 };
+$('ecSaveGo').onclick = async () => { $('ecSave').checked = true; await ecCredSave($('ecSt')); };
 
 // 추가 인증 방식 (메일 | SMS) — 고른 값은 바로 기억한다 · Gmail 인증번호 주소는 [저장]을 켰을 때만 구글 계정에
 function ecHowNow() { return $('ecHowSms').checked ? 'sms' : 'mail'; }
@@ -151,7 +201,7 @@ async function ecOtpResolve(st) { // 새로 넣은 주소가 있으면 검사해
   if (typed) {
     if (!ecOtpUrlOk(typed)) { setSt(st, 'Gmail 인증번호 주소가 맞지 않습니다 — https://script.google.com/macros/s/…/exec?key=… 모양이어야 합니다.', 'bad'); return null; }
     CRED.otp = typed; $('ecOtpUrl').value = '';
-    try { if ($('ecSave').checked) await chrome.storage.sync.set({ ecOtpUrl: typed }); else await chrome.storage.session.set({ ecOtpUrl: typed }); } catch (e) { /* 저장 못 해도 이번엔 쓴다 */ }
+    try { if ($('ecSave').checked) await keep('ecOtpUrl', typed); else await chrome.storage.session.set({ ecOtpUrl: typed }); } catch (e) { /* 저장 못 해도 이번엔 쓴다 */ }
     ecHowPaint();
   }
   return CRED.otp || '';
@@ -172,7 +222,8 @@ $('ecLoginGo').onclick = async () => {
   const front = async id => { try { const t = await chrome.tabs.update(id, { active: true }); await chrome.windows.update(t.windowId, { focused: true }); } catch (e) { /* 닫힘 */ } };
   try {
     const tabs = await ecCheck();
-    if (tabs.length) { await chrome.tabs.update(tabs[0].id, { active: true }); say('이미 로그인된 이카운트 탭이 있어 그 탭을 씁니다.', 'good'); return; }
+    let kept = false; if ($('ecSave').checked) kept = await ecCredSave(null, true); // 이미 로그인돼 있어도 넣은 값은 저장
+    if (tabs.length) { $('ecPw').value = ''; await chrome.tabs.update(tabs[0].id, { active: true }); say('이미 로그인된 이카운트 탭이 있어 그 탭을 씁니다.' + (kept ? ' 넣은 계정은 저장했습니다.' : ''), 'good'); return; }
     const url = await ecOtpResolve(st); if (url === null) return;
     const cfg = { how: ecHowNow(), url };
     // 로그인 화면이나 추가 인증 화면이 이미 떠 있는 탭이 있으면 그 탭에서 이어 간다
@@ -338,19 +389,30 @@ $('csv').onclick = () => {
   setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 };
 
-// ── 명령 중계 (mvp_377 · ec.slip_cmd) ─────────────────────
-// 데이터센터가 쌓은 확인·삭제·수정 명령을 로그인된 이카운트 탭에서 처리하고, 단계·결과를 데이터센터에 남긴다.
+// ── 주문서 현황 (mvp_377 · ec.slip_cmd · 0.7.0 화면) ─────────────────────
+// 위: 요청(확인·수정·삭제)이 몇 건 들어와 몇 건 끝났고 몇 건이 오류인지 — 아래: 보낸 주문서마다 이카운트 상태.
+// 요청은 데이터센터가 쌓고, 로그인된 이카운트 탭에서 처리한 단계·결과를 데이터센터에 남긴다.
 const KIND_NM = { check: '확인', remove: '삭제', edit: '수정', scan: '판매 확인' };
-const ST_NM = { pending: '대기', running: '처리 중', done: '끝남', failed: '실패', canceled: '취소' };
-let CMDS = [], CMD_BUSY = false;
+const KIND_LONG = { check: '이카운트에 있는지 확인', remove: '이카운트 전표 삭제', edit: '수정 (지우고 다시 보내기)', scan: '그날 판매 완료 확인' };
+const ST_NM = { pending: '대기', running: '처리 중', done: '완료', failed: '오류', canceled: '취소' };
+const STEP_NM = { add: '요청', claim: '받음', date: '날짜 맞춤', find: '전표 찾기', tick: '전표 선택', click_remove: '삭제 누름', verify: '지워졌는지 확인', read: '목록 읽기', wait_ec: '이카운트 로그인 기다림', finish: '끝' };
+const QST_NM = { ready: '보내기 전', sent: '보냄', failed: '전송 실패', void: '취소됨' };
+let CMDS = [], ORDS = [], CMD_BUSY = false, CMD_F = 'all', CMD_SPAN = 'today', ORD_F = 'all', ORD_ACT = null;
 const hm = t => { const d = new Date(t); return isNaN(d) ? '' : (d.getMonth() + 1) + '/' + d.getDate() + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
+const slipNm = s => { const m = /^(\d{4})(\d{2})(\d{2})-(\d+)$/.exec(s || ''); return m ? m[1] + '/' + m[2] + '/' + m[3] + ' -' + m[4] : (s || ''); }; // 이카운트 화면에 보이는 모양
+const won = n => EcCompare.fmt(n || 0) + '원';
 async function cmdLoad() {
   if (!dcValid() && !CRED.dc) return;
   try {
-    const j = await dcRpc('fn_store_ec_cmd_list', { p_open: !$('cmdAll').checked, p_limit: 50 });
+    const j = await dcRpc('fn_store_ec_cmd_list', { p_open: false, p_limit: 200 });
     CMDS = j.rows || [];
     cmdRender();
-  } catch (e) { setSt($('cmdSt'), '명령 목록을 못 받았습니다: ' + (e.message || e), 'bad'); }
+  } catch (e) { setSt($('cmdSt'), '요청 목록을 못 받았습니다: ' + (e.message || e), 'bad'); return; }
+  try {
+    const o = await dcRpc('fn_store_orders', { p_limit: 80 });
+    ORDS = o.rows || []; $('ordSt').classList.add('hidden');
+    ordRender();
+  } catch (e) { setSt($('ordSt'), '주문서 목록을 못 받았습니다: ' + (e.message || e), 'bad'); }
 }
 // 데이터센터가 반영한 것 — 진행상태 '완료'(판매로 넘어감)면 그때 재고를 뺀다
 function cmdApplied(c) {
@@ -358,27 +420,119 @@ function cmdApplied(c) {
   if (c.kind === 'scan') return ' → 판매 완료 새로 ' + (ap.sold_new || 0) + ' · 진행중 ' + (ap.open || 0) + (ap.missing ? ' · 목록에 없음 ' + ap.missing : '') + (ap.ref_diff ? ' · 주문No. 다름 ' + ap.ref_diff : '');
   return ap.sold ? (ap.new ? ' → 판매 완료 확인 · 재고 차감' : ' → 판매 완료(이미 반영)') : (ap.state ? ' → 이카운트 ' + ap.state : '');
 }
+const isOpen = c => c.status === 'pending' || c.status === 'running';
+function cmdInSpan(c) { // 대기·처리 중은 기간과 무관하게 늘 보인다
+  if (isOpen(c) || CMD_SPAN === 'all') return true;
+  const d = new Date(c.at); if (isNaN(d)) return true;
+  if (CMD_SPAN === 'today') return ymd(d) === ymd(new Date());
+  return Date.now() - d.getTime() < 7 * 864e5;
+}
 function cmdRender() {
+  const scans = CMDS.filter(c => c.kind === 'scan'), showScan = $('cmdScan').checked;
+  const base = CMDS.filter(c => (showScan || c.kind !== 'scan') && cmdInSpan(c));
+  const cnt = { all: base.length, done: base.filter(c => c.status === 'done').length, failed: base.filter(c => c.status === 'failed').length, open: base.filter(isOpen).length };
+  $('tAll').textContent = cnt.all; $('tDone').textContent = cnt.done; $('tFail').textContent = cnt.failed; $('tOpen').textContent = cnt.open;
+  document.querySelectorAll('#cmdTiles .tile').forEach(b => { const n = cnt[b.dataset.f]; b.classList.toggle('on', b.dataset.f === CMD_F); b.classList.toggle('zero', !n); b.classList.toggle('has', !!n); });
+  const canceled = base.filter(c => c.status === 'canceled').length, ls = scans.find(c => c.status === 'done');
+  $('cmdNote').textContent = [canceled ? '취소 ' + canceled + '건' : '', ls ? '자동 판매 확인: ' + hm(ls.finished_at || ls.at) + ' · ' + (ls.message || '') + cmdApplied(ls) : ''].filter(Boolean).join(' · ');
   const n = CMDS.filter(c => c.status === 'pending').length;
   $('cmdRun').textContent = CMD_BUSY ? '처리 중…' : '지금 처리' + (n ? ' (' + n + ')' : '');
   $('cmdRun').disabled = CMD_BUSY || !n;
-  $('cmdBody').innerHTML = CMDS.length ? CMDS.map(c => {
+  const list = base.filter(c => CMD_F === 'all' || (CMD_F === 'open' ? isOpen(c) : c.status === CMD_F));
+  const spanNm = CMD_SPAN === 'today' ? '오늘' : CMD_SPAN === '7' ? '최근 7일' : '전체 기간';
+  $('cmdBody').innerHTML = list.length ? list.map(c => {
     const q = c.queue || {};
-    const steps = (c.log || []).filter(l => !['add', 'claim'].includes(l.step)).map(l => (l.ok === false ? '실패 ' : '') + l.step).join(' → ');
-    return '<tr><td>' + c.id + '</td><td>' + esc(KIND_NM[c.kind] || c.kind) + '</td><td>' + esc(c.slip) + '</td>' +
-      '<td>' + (c.queue_id ? '#' + c.queue_id + ' · ' + esc(q.channel || '') + ' · ' + esc(q.order_no || '') + ' · ' + EcCompare.fmt(q.amount || 0) + '원 · ' + esc(q.status || '') : c.kind === 'scan' ? '<span class="muted">그날 보낸 주문서 전부</span>' : '<span class="muted">없음</span>') + '</td>' +
-      '<td>' + esc(c.reason || '') + '</td><td><span class="cmd-st ' + c.status + '">' + esc(ST_NM[c.status] || c.status) + '</span></td>' +
-      '<td>' + esc(c.by || '') + ' · ' + hm(c.at) + '</td>' +
-      '<td>' + esc(c.message || '') + esc(cmdApplied(c)) + (steps ? '<div class="cmdlog">' + esc(steps) + '</div>' : '') + '</td>' +
-      '<td>' + (c.status === 'pending' ? '<button data-cancel="' + c.id + '">취소</button>' : '') + '</td></tr>';
-  }).join('') : '<tr><td colspan="9" class="muted">' + ($('cmdAll').checked ? '명령이 없습니다.' : '대기 중인 명령이 없습니다.') + '</td></tr>';
+    const steps = (c.log || []).filter(l => !['add', 'claim', 'finish'].includes(l.step)).map(l => (l.ok === false ? '✕ ' : '') + (STEP_NM[l.step] || l.step)).join(' → ');
+    const after = c.queue_id && c.status === 'done' && c.kind !== 'check' && q.status ? '데이터센터 주문서: ' + (c.kind === 'edit' && q.status === 'ready' ? '다시 보낼 차례' : c.kind === 'edit' && q.status === 'sent' ? '다시 보냄 (' + slipNm(q.slip) + ')' : (QST_NM[q.status] || q.status)) : '';
+    return '<tr><td><span class="sv s-' + c.status + '">' + esc(ST_NM[c.status] || c.status) + '</span></td>' +
+      '<td><span class="k">' + esc(KIND_NM[c.kind] || c.kind) + '</span><span class="sub2">' + esc(c.reason || KIND_LONG[c.kind] || '') + '</span></td>' +
+      '<td>' + (c.kind === 'scan' ? esc(String(c.io_date || '').slice(0, 10)) + '<span class="sub2">그날 보낸 주문서 전부</span>'
+        : '전표 ' + esc(slipNm(c.slip)) + '<span class="sub2">' + (c.queue_id ? '#' + c.queue_id + ' · ' + esc(q.channel || '') + ' ' + esc(q.order_no || '') + ' · ' + won(q.amount) : '데이터센터 주문서에 없는 전표') + '</span>') + '</td>' +
+      '<td>' + (isOpen(c) ? '<span class="muted">' + (c.status === 'running' ? '이카운트 화면에서 처리하고 있습니다' : '1분 안에 처리합니다') + '</span>' : esc(c.message || '') + esc(cmdApplied(c))) +
+        (after ? '<span class="sub2">' + esc(after) + '</span>' : '') + (c.status === 'failed' && steps ? '<span class="sub2">진행: ' + esc(steps) + '</span>' : '') + '</td>' +
+      '<td>' + esc(c.by || '') + '<span class="sub2">' + hm(c.at) + '</span></td>' +
+      '<td>' + (c.status === 'pending' ? '<button data-cancel="' + c.id + '">취소</button>' : c.status === 'failed' && c.kind !== 'scan' ? '<button data-retry="' + c.id + '">다시 요청</button>' : '') + '</td></tr>';
+  }).join('') : '<tr><td colspan="6" class="muted">' + (CMD_F === 'all' ? spanNm + ' 들어온 요청이 없습니다.' : spanNm + ' ' + (CMD_F === 'open' ? '대기 · 처리 중인' : ST_NM[CMD_F]) + ' 요청이 없습니다.') + '</td></tr>';
   $('cmdBody').querySelectorAll('[data-cancel]').forEach(b => b.onclick = async () => {
-    try { await dcRpc('fn_store_ec_cmd_cancel', { p_id: Number(b.dataset.cancel), p_reason: '확장에서 취소' }); setSt($('cmdSt'), '명령 #' + b.dataset.cancel + ' 를 취소했습니다.', 'good'); cmdLoad(); }
+    try { await dcRpc('fn_store_ec_cmd_cancel', { p_id: Number(b.dataset.cancel), p_reason: '확장에서 취소' }); setSt($('cmdSt'), '요청을 취소했습니다.', 'good'); cmdLoad(); }
     catch (e) { setSt($('cmdSt'), String(e.message || e), 'bad'); }
   });
+  $('cmdBody').querySelectorAll('[data-retry]').forEach(b => b.onclick = () => {
+    const c = CMDS.find(x => x.id === Number(b.dataset.retry)); if (!c) return;
+    const data = { kind: c.kind, reason: c.reason || '' };
+    if (c.queue_id) data.queue_id = c.queue_id; else { data.slip = c.slip; if (c.payload && c.payload.expect) data.payload = { expect: c.payload.expect }; }
+    cmdReq(data, $('cmdSt'));
+  });
+}
+async function cmdReq(data, st) { // 요청 하나 넣기 — 처리는 배경이 1분 안에
+  try {
+    const j = await dcRpc('fn_store_ec_cmd_add', { p_data: data });
+    setSt(st, KIND_NM[data.kind] + ' 요청을 넣었습니다 (' + (data.kind === 'scan' ? String(j.cmd.io_date || '').slice(0, 10) : '전표 ' + slipNm(j.cmd.slip)) + '). 1분 안에 저절로 처리합니다 — 바로 하려면 [지금 처리].', 'good');
+    CMD_F = 'all'; await cmdLoad(); return true;
+  } catch (e) { setSt(st, String(e.message || e), 'bad'); return false; }
+}
+// 보낸 주문서 한 장의 이카운트 상태 — 마지막 요청 결과 · 판매 확인 결과로 정한다
+function ordState(o) {
+  const c = o.cmd;
+  if (c && (c.status === 'pending' || c.status === 'running')) return { k: 'wait', g: 'wait', t: (KIND_NM[c.kind] || '') + ' 요청 처리 중' };
+  if (o.status === 'void') return { k: 'off', g: 'off', t: '취소됨' };
+  if (o.status === 'ready') return { k: 'todo', g: 'todo', t: c && c.kind === 'edit' && c.status === 'done' ? '다시 보낼 차례' : '보내기 전', d: '상담센터 주문서 화면에서 전송' };
+  if (o.status === 'failed') return { k: 'bad', g: 'bad', t: '전송 실패', d: o.msg || '' };
+  if (o.status === 'sent') {
+    if (o.sold_at) return { k: 'ok', g: 'sold', t: '판매 완료', d: o.sold_at + ' 확인 · 재고 차감' };
+    if (c && c.kind === 'check' && c.status === 'done' && /이 없습니다/.test(c.message || '')) return { k: 'bad', g: 'bad', t: '이카운트에 없음', d: c.at + ' 확인' };
+    if (c && c.kind === 'check' && c.status === 'done' && /내용 다름/.test(c.message || '')) return { k: 'bad', g: 'bad', t: '내용 다름', d: c.message };
+    if (c && c.status === 'failed') return { k: 'warn', g: 'bad', t: (KIND_NM[c.kind] || '') + ' 요청 오류', d: c.message || '' };
+    if (o.ec_state) return { k: 'in', g: 'in', t: '이카운트에 있음', d: o.ec_state + (o.ec_state_at ? ' · ' + o.ec_state_at + ' 확인' : '') };
+    return { k: 'unk', g: 'unk', t: '확인 전', d: '보냈지만 아직 이카운트에서 확인하지 않음' };
+  }
+  return { k: 'unk', g: 'unk', t: o.status || '' };
+}
+const ORD_G = [['all', '전체'], ['bad', '문제 있음'], ['unk', '확인 전'], ['in', '이카운트에 있음'], ['sold', '판매 완료'], ['wait', '요청 처리 중'], ['todo', '보내기 전'], ['off', '취소됨']];
+function ordRender() {
+  const rows = ORDS.map(o => ({ o, s: ordState(o) }));
+  const cnt = {}; rows.forEach(r => { cnt[r.s.g] = (cnt[r.s.g] || 0) + 1; }); cnt.all = rows.length;
+  if (ORD_F !== 'all' && !cnt[ORD_F]) ORD_F = 'all';
+  const sent = rows.filter(r => r.o.status === 'sent').length;
+  $('ordSum').textContent = rows.length ? '최근 ' + rows.length + '장 · 이카운트로 보낸 것 ' + sent + '장' : '';
+  $('ordChips').innerHTML = ORD_G.filter(g => g[0] === 'all' || cnt[g[0]]).map(g => '<button class="chip s-' + (g[0] === 'bad' ? 'missing' : g[0] === 'sold' ? 'ok' : g[0] === 'unk' || g[0] === 'wait' ? 'diff' : 'x') + (ORD_F === g[0] ? ' on' : '') + '" data-g="' + g[0] + '">' + g[1] + '<b>' + (cnt[g[0]] || 0) + '</b></button>').join('');
+  $('ordChips').querySelectorAll('[data-g]').forEach(b => b.onclick = () => { ORD_F = b.dataset.g; ORD_ACT = null; ordRender(); });
+  const list = rows.filter(r => ORD_F === 'all' || r.s.g === ORD_F);
+  $('ordBody').innerHTML = list.length ? list.map(({ o, s }) => {
+    const can = o.status === 'sent' && o.slip && s.g !== 'wait';
+    let h = '<tr><td><span class="sv s-' + s.k + '">' + esc(s.t) + '</span>' + (s.d ? '<span class="sub2">' + esc(s.d) + '</span>' : '') + '</td>' +
+      '<td>' + esc(String(o.io_date || '').slice(0, 10)) + '</td><td>' + (o.slip ? esc(slipNm(o.slip)) : '<span class="muted">없음</span>') + '<span class="sub2">#' + o.id + '</span></td>' +
+      '<td>' + esc(o.channel || '') + '<span class="sub2">' + esc(o.order_no || '') + '</span></td><td class="n">' + won(o.amount) + '</td>' +
+      '<td>' + (can ? '<button data-oa="check" data-id="' + o.id + '">확인</button><button data-oa="edit" data-id="' + o.id + '">수정</button><button class="dng" data-oa="remove" data-id="' + o.id + '">삭제</button>' : '') + '</td></tr>';
+    if (ORD_ACT && ORD_ACT.id === o.id) h += '<tr class="act"><td colspan="6"><p>' + (ORD_ACT.kind === 'remove'
+      ? '이카운트에서 전표 <b>' + esc(slipNm(o.slip)) + '</b> 를 지우고, 데이터센터 주문서 #' + o.id + ' 도 취소합니다.'
+      : '이카운트에서 전표 <b>' + esc(slipNm(o.slip)) + '</b> 를 지우고, 데이터센터 주문서 #' + o.id + ' 를 다시 보낼 차례로 돌립니다. 고친 뒤 상담센터에서 다시 전송하세요.') +
+      '</p><div class="row"><input type="text" id="oaReason" placeholder="사유 (꼭 적어 주세요)" maxlength="200"><button class="go" id="oaGo">' + KIND_NM[ORD_ACT.kind] + ' 요청</button><button id="oaNo">그만</button></div></td></tr>';
+    return h;
+  }).join('') : '<tr><td colspan="6" class="muted">주문서가 없습니다.</td></tr>';
+  $('ordBody').querySelectorAll('[data-oa]').forEach(b => b.onclick = () => {
+    const id = Number(b.dataset.id), kind = b.dataset.oa;
+    if (kind === 'check') { ORD_ACT = null; cmdReq({ kind, queue_id: id, reason: '확장에서 확인' }, $('ordSt')); return; }
+    ORD_ACT = { id, kind }; ordRender(); const i = $('oaReason'); if (i) i.focus();
+  });
+  if ($('oaNo')) $('oaNo').onclick = () => { ORD_ACT = null; ordRender(); };
+  if ($('oaGo')) {
+    const go = async () => {
+      const reason = $('oaReason').value.trim();
+      if (!reason) { setSt($('ordSt'), '사유를 적어 주세요.', 'bad'); $('oaReason').focus(); return; }
+      const a = ORD_ACT; $('oaGo').disabled = true;
+      if (await cmdReq({ kind: a.kind, queue_id: a.id, reason }, $('ordSt'))) ORD_ACT = null;
+      ordRender();
+    };
+    $('oaGo').onclick = go; $('oaReason').onkeydown = e => { if (e.key === 'Enter') go(); };
+  }
 }
 $('cmdRefresh').onclick = cmdLoad;
-$('cmdAll').onchange = cmdLoad;
+$('cmdScan').onchange = cmdRender;
+document.querySelectorAll('#cmdTiles .tile').forEach(b => b.onclick = () => { CMD_F = b.dataset.f; cmdRender(); });
+document.querySelectorAll('#cmdSpan [data-span]').forEach(b => b.onclick = () => {
+  CMD_SPAN = b.dataset.span; document.querySelectorAll('#cmdSpan [data-span]').forEach(x => x.setAttribute('aria-checked', x === b ? 'true' : 'false')); cmdRender();
+});
 $('cmdAdd').onclick = async () => {
   const st = $('cmdSt'), kind = $('cmdKind').value, t = $('cmdTarget').value.trim(), reason = $('cmdReason').value.trim();
   const data = { kind, reason };
@@ -391,21 +545,19 @@ $('cmdAdd').onclick = async () => {
   else if (/^\d{8}-\d+$/.test(t)) data.slip = t;
   else { setSt(st, '전표 번호(20261216-27) 또는 주문서 번호(#42)를 넣으세요.', 'bad'); return; }
   const cust = $('cmdCust').value.trim(); if (cust) data.payload = { expect: { cust } };
-  try {
-    const j = await dcRpc('fn_store_ec_cmd_add', { p_data: data });
-    setSt(st, '명령 #' + j.cmd.id + ' (' + KIND_NM[kind] + ' · ' + j.cmd.slip + ') 를 넣었습니다. 1분 안에 저절로 처리합니다(바로 하려면 [지금 처리]).', 'good');
-    $('cmdTarget').value = ''; $('cmdReason').value = ''; $('cmdCust').value = '';
-    cmdLoad();
-  } catch (e) { setSt(st, String(e.message || e), 'bad'); }
+  if (await cmdReq(data, st)) { $('cmdTarget').value = ''; $('cmdReason').value = ''; $('cmdCust').value = ''; }
 };
-// [지금 처리] = 배경이 1분마다 도는 것과 같은 처리를 바로 한 번 (명령은 데이터센터가 정한 것 그대로)
+// [지금 처리] = 배경이 1분마다 도는 것과 같은 처리를 바로 한 번 (요청은 데이터센터가 정한 것 그대로)
 $('cmdRun').onclick = async () => {
   if (CMD_BUSY) return;
   CMD_BUSY = true; cmdRender(); $('cmdProg').textContent = '처리 중… (이카운트 주문서조회 탭을 건드리지 마세요)';
   try {
     const r = await chrome.runtime.sendMessage({ t: 'relayNow' });
     if (r && r.busy) setSt($('cmdSt'), '이미 처리 중입니다 — 잠시 뒤 새로 고침 하세요.', 'bad');
-    else if (r && r.last && r.lastAt && Date.now() - r.lastAt < 60000) setSt($('cmdSt'), r.last.map(x => '#' + x.id + ' ' + (x.ok ? '완료 · ' : '실패 · ') + x.message + (x.after ? ' · 데이터센터 주문서 → ' + (x.after === 'void' ? '취소(재고 되돌림)' : '다시 보낼 차례') : '')).join('\n'), r.kind === 'bad' ? 'bad' : 'good');
+    else if (r && r.last && r.lastAt && Date.now() - r.lastAt < 60000) {
+      const bad = r.last.filter(x => !x.ok).length;
+      setSt($('cmdSt'), r.last.length + '건 처리 · 완료 ' + (r.last.length - bad) + '건' + (bad ? ' · 오류 ' + bad + '건' : '') + '\n' + r.last.map(x => (x.ok ? '완료 · ' : '오류 · ') + (KIND_NM[x.kind] || '') + ' ' + slipNm(x.slip) + ' · ' + x.message).join('\n'), bad ? 'bad' : 'good');
+    }
     else if (r) setSt($('cmdSt'), r.msg || '끝', r.kind === 'bad' ? 'bad' : 'good');
   } catch (e) { setSt($('cmdSt'), String(e.message || e), 'bad'); }
   finally { CMD_BUSY = false; $('cmdProg').textContent = ''; cmdLoad(); }
@@ -416,14 +568,15 @@ async function relayShow() {
   $('relayAuto').checked = r.relayAuto !== false;
   const x = r.relay; if (!x) { setSt($('relaySt'), $('relayAuto').checked ? '자동 처리 켜짐 — 1분 안에 첫 확인을 합니다.' : '자동 처리 꺼짐 — [지금 처리]로만 처리합니다.'); return; }
   const when = hm(x.at);
-  setSt($('relaySt'), (r.relayAuto === false ? '자동 처리 꺼짐 · ' : '자동 처리 켜짐 · ') + '마지막 확인 ' + when + ' · ' + (x.msg || ''), x.kind === 'bad' ? 'bad' : (x.kind === 'ok' ? 'good' : ''));
+  if (x.kind === 'bad' || r.relayAuto === false) setSt($('relaySt'), (r.relayAuto === false ? '자동 처리 꺼짐 · ' : '') + '마지막 확인 ' + when + ' · ' + (x.msg || ''), x.kind === 'bad' ? 'bad' : '');
+  else { $('relaySt').classList.add('hidden'); $('cmdProg').textContent = CMD_BUSY ? $('cmdProg').textContent : '자동 처리 켜짐 · 마지막 확인 ' + when; }
 }
 $('relayAuto').onchange = async () => { await chrome.storage.local.set({ relayAuto: $('relayAuto').checked }); relayShow(); };
 chrome.storage.onChanged.addListener((ch, area) => { if (area === 'local' && (ch.relay || ch.relayAuto)) { relayShow(); if (ch.relay && !CMD_BUSY && dcValid()) cmdLoad(); } });
 relayShow();
 setInterval(() => { if (!CMD_BUSY && dcValid()) cmdLoad(); }, 60000);
 
-// ── 탭 (명령 처리 | 주문서 대조) — 마지막에 본 탭을 기억 ──
+// ── 탭 (주문서 현황 | 기간 전체 대조) — 마지막에 본 탭을 기억 ──
 function paneShow(k) {
   document.querySelectorAll('.tabs [data-pane]').forEach(b => b.setAttribute('aria-selected', b.dataset.pane === k ? 'true' : 'false'));
   ['relay', 'check'].forEach(x => $('pane-' + x).classList.toggle('hidden', x !== k));

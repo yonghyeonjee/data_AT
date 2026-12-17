@@ -155,7 +155,7 @@ async function relayTick(opt) {
     try { list = await rlRpc('fn_store_ec_cmd_list', { p_open: true, p_limit: 50 }); }
     catch (e) { return await rlState({ kind: 'bad', msg: String(e.message || e), pending: 0 }); }
     const todo = (list.rows || []).filter(c => c.status === 'pending').sort((a, b) => a.id - b.id);
-    if (!todo.length) return await rlState({ kind: 'ok', msg: '대기 명령 없음', pending: 0, me: list.me });
+    if (!todo.length) return await rlState({ kind: 'ok', msg: '대기 중인 요청 없음', pending: 0, me: list.me });
     const ot = await rlOrderTab();
     if (ot.err) { // 데이터센터에서도 보이게 명령마다 한 번만 남긴다
       for (const c of todo) if (!(c.log || []).some(l => l.step === 'wait_ec')) await rlRpc('fn_store_ec_cmd_log', { p_id: c.id, p_step: 'wait_ec', p_ok: false, p_detail: { message: ot.err } }).catch(() => null);
@@ -169,6 +169,6 @@ async function relayTick(opt) {
       catch (e) { out.push({ id: c.id, kind: c.kind, slip: c.slip, ok: false, message: String(e.message || e) }); }
     }
     const bad = out.filter(x => !x.ok).length;
-    return await rlState({ kind: bad ? 'bad' : 'ok', msg: out.length + '건 처리' + (bad ? ' · 실패 ' + bad + '건' : '') + (manual ? ' (손으로 실행)' : ''), pending: 0, me: list.me, last: out, lastAt: Date.now() });
+    return await rlState({ kind: bad ? 'bad' : 'ok', msg: out.length + '건 처리 · 완료 ' + (out.length - bad) + '건' + (bad ? ' · 오류 ' + bad + '건' : '') + (manual ? ' (손으로 실행)' : ''), pending: 0, me: list.me, last: out, lastAt: Date.now() });
   } finally { RL.busy = false; await chrome.storage.session.remove('relayLock'); }
 }
