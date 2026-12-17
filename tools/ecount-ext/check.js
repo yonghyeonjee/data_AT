@@ -39,7 +39,7 @@ function dcShow() {
     const left = DC.exp ? Math.round((DC.exp - Date.now()) / 60000) : null;
     st.textContent = '로그인됨';
     $('dcWho').textContent = (DC.me || '담당자') + ' 프로님' + (left != null ? ' · ' + left + '분 남음' : '') + ' · ' + DC.how;
-  } else { st.textContent = '로그인 필요'; $('dcWho').textContent = CRED.dc ? '저장된 계정이 있어 필요할 때 저절로 로그인합니다' : '아래에서 로그인하세요'; }
+  } else { st.textContent = '로그인 필요'; $('dcWho').textContent = CRED.dc ? '저장된 계정이 있어 필요할 때 저절로 로그인합니다' : '[계정 · 로그인]에서 로그인하세요'; }
   gate();
 }
 // 두 시스템 모두 로그인돼야 대조·명령 칸이 열린다
@@ -124,7 +124,7 @@ async function ecCheck() {
   EC_OK = tabs.length > 0;
   const st = $('ecLoginSt'); st.className = 'lst ' + (EC_OK ? 'ok' : 'no');
   st.textContent = EC_OK ? '로그인됨' : '로그인 필요';
-  $('ecLoginWho').textContent = EC_OK ? '로그인된 이카운트 탭 ' + tabs.length + '개 · ' + (tabs[0].title || '') : (CRED.ec ? '저장된 계정이 있습니다 — [계정 정보] › [이카운트 로그인]' : '크롬에서 이카운트에 로그인하거나 [계정 정보]에서 로그인하세요');
+  $('ecLoginWho').textContent = EC_OK ? '로그인된 이카운트 탭 ' + tabs.length + '개 · ' + (tabs[0].title || '') : (CRED.ec ? '저장된 계정이 있습니다. [계정 · 로그인]에서 로그인하세요' : '크롬에서 이카운트에 로그인하거나 [계정 · 로그인]에서 로그인하세요');
   gate();
   return tabs;
 }
@@ -212,7 +212,7 @@ $('ecLoginGo').onclick = async () => {
 
 async function dcRpc(fn, args, again) {
   if (!dcValid() && CRED.dc) { try { await dcAutoLogin(); } catch (e) { /* 아래 */ } }
-  if (!dcValid()) { await dcClear('데이터센터 로그인이 없거나 끝났습니다. 0번에서 다시 로그인하세요.'); throw new Error('데이터센터 로그인 필요'); }
+  if (!dcValid()) { await dcClear('데이터센터 로그인이 없거나 끝났습니다. 위 데이터센터 칸에서 다시 로그인하세요.'); throw new Error('데이터센터 로그인 필요'); }
   const h = { apikey: SB_KEY, 'Content-Type': 'application/json', 'x-dc-device': await devId() };
   if (DC.token) h['x-dc-session'] = DC.token;
   const r = await fetch(SB_URL + '/rest/v1/rpc/' + fn, {
@@ -225,7 +225,7 @@ async function dcRpc(fn, args, again) {
     const msg = (j && (j.message || j.msg)) || txt || ('HTTP ' + r.status);
     if (/RELOGIN|담당자 코드|잠겼/.test(msg)) {
       if (!again && CRED.dc && !/잠겼/.test(msg)) { DC = null; try { await dcAutoLogin(); return dcRpc(fn, args, true); } catch (e) { /* 아래 */ } }
-      const m = msg.replace('[RELOGIN] ', '') + ' — 0번에서 다시 로그인하세요.'; await dcClear(m); throw new Error(m);
+      const m = msg.replace('[RELOGIN] ', '') + ' — 위 데이터센터 칸에서 다시 로그인하세요.'; await dcClear(m); throw new Error(m);
     }
     throw new Error(msg);
   }
@@ -256,7 +256,7 @@ chrome.runtime.onMessage.addListener(m => {
 
 async function ecRead() {
   const tabs = await ecTabs();
-  if (!tabs.length) throw new Error('로그인된 이카운트 탭이 없습니다. 0번에서 이카운트 로그인을 확인하세요.');
+  if (!tabs.length) throw new Error('로그인된 이카운트 탭이 없습니다. 위 이카운트 칸에서 로그인을 확인하세요.');
   for (const t of tabs) {
     let res;
     try { res = await chrome.scripting.executeScript({ target: { tabId: t.id, allFrames: true }, func: ecReadOrderList, args: [{ maxPages: 80 }] }); }
@@ -269,10 +269,10 @@ async function ecRead() {
 
 let LAST = null, FILTER = null;
 $('ecRead').onclick = async () => {
-  const btn = $('ecRead'), st = $('ecSt');
+  const btn = $('ecRead'), st = $('readSt');
   const from = $('from').value, to = $('to').value;
   if (!from || !to || from > to) { setSt(st, '기간을 확인하세요.', 'bad'); return; }
-  if (!dcValid() && !CRED.dc) { setSt(st, '먼저 0번에서 데이터센터에 로그인하세요.', 'bad'); return; }
+  if (!dcValid() && !CRED.dc) { setSt(st, '먼저 데이터센터에 로그인하세요.', 'bad'); return; }
   btn.disabled = true; $('ecProg').textContent = '';
   try {
     setSt(st, '데이터센터 주문서 대기열을 받는 중…');
@@ -354,11 +354,11 @@ async function cmdLoad() {
 }
 function cmdRender() {
   const n = CMDS.filter(c => c.status === 'pending').length;
-  $('cmdRun').textContent = CMD_BUSY ? '처리 중…' : '▶ 지금 처리' + (n ? ' (' + n + ')' : '');
+  $('cmdRun').textContent = CMD_BUSY ? '처리 중…' : '지금 처리' + (n ? ' (' + n + ')' : '');
   $('cmdRun').disabled = CMD_BUSY || !n;
   $('cmdBody').innerHTML = CMDS.length ? CMDS.map(c => {
     const q = c.queue || {};
-    const steps = (c.log || []).filter(l => !['add', 'claim'].includes(l.step)).map(l => (l.ok === false ? '✗ ' : '') + l.step).join(' → ');
+    const steps = (c.log || []).filter(l => !['add', 'claim'].includes(l.step)).map(l => (l.ok === false ? '실패 ' : '') + l.step).join(' → ');
     return '<tr><td>' + c.id + '</td><td>' + esc(KIND_NM[c.kind] || c.kind) + '</td><td>' + esc(c.slip) + '</td>' +
       '<td>' + (c.queue_id ? '#' + c.queue_id + ' · ' + esc(q.channel || '') + ' · ' + esc(q.order_no || '') + ' · ' + EcCompare.fmt(q.amount || 0) + '원 · ' + esc(q.status || '') : '<span class="muted">없음</span>') + '</td>' +
       '<td>' + esc(c.reason || '') + '</td><td><span class="cmd-st ' + c.status + '">' + esc(ST_NM[c.status] || c.status) + '</span></td>' +
@@ -394,7 +394,7 @@ $('cmdRun').onclick = async () => {
   try {
     const r = await chrome.runtime.sendMessage({ t: 'relayNow' });
     if (r && r.busy) setSt($('cmdSt'), '이미 처리 중입니다 — 잠시 뒤 새로 고침 하세요.', 'bad');
-    else if (r && r.last && r.lastAt && Date.now() - r.lastAt < 60000) setSt($('cmdSt'), r.last.map(x => '#' + x.id + ' ' + (x.ok ? '✓ ' : '✗ ') + x.message + (x.after ? ' · 데이터센터 주문서 → ' + (x.after === 'void' ? '취소(재고 되돌림)' : '다시 보낼 차례') : '')).join('\n'), r.kind === 'bad' ? 'bad' : 'good');
+    else if (r && r.last && r.lastAt && Date.now() - r.lastAt < 60000) setSt($('cmdSt'), r.last.map(x => '#' + x.id + ' ' + (x.ok ? '완료 · ' : '실패 · ') + x.message + (x.after ? ' · 데이터센터 주문서 → ' + (x.after === 'void' ? '취소(재고 되돌림)' : '다시 보낼 차례') : '')).join('\n'), r.kind === 'bad' ? 'bad' : 'good');
     else if (r) setSt($('cmdSt'), r.msg || '끝', r.kind === 'bad' ? 'bad' : 'good');
   } catch (e) { setSt($('cmdSt'), String(e.message || e), 'bad'); }
   finally { CMD_BUSY = false; $('cmdProg').textContent = ''; cmdLoad(); }
@@ -411,3 +411,12 @@ $('relayAuto').onchange = async () => { await chrome.storage.local.set({ relayAu
 chrome.storage.onChanged.addListener((ch, area) => { if (area === 'local' && (ch.relay || ch.relayAuto)) { relayShow(); if (ch.relay && !CMD_BUSY && dcValid()) cmdLoad(); } });
 relayShow();
 setInterval(() => { if (!CMD_BUSY && dcValid()) cmdLoad(); }, 60000);
+
+// ── 탭 (명령 처리 | 주문서 대조) — 마지막에 본 탭을 기억 ──
+function paneShow(k) {
+  document.querySelectorAll('.tabs [data-pane]').forEach(b => b.setAttribute('aria-selected', b.dataset.pane === k ? 'true' : 'false'));
+  ['relay', 'check'].forEach(x => $('pane-' + x).classList.toggle('hidden', x !== k));
+  try { localStorage.setItem('pane', k); } catch (e) { /* 저장 못 해도 됨 */ }
+}
+document.querySelectorAll('.tabs [data-pane]').forEach(b => b.onclick = () => paneShow(b.dataset.pane));
+try { if (localStorage.getItem('pane') === 'check') paneShow('check'); } catch (e) { /* 기본 탭 */ }

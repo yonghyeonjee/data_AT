@@ -34,8 +34,8 @@ async function rlSession(force) {
   if (!force && s && ((s.token && (!s.exp || s.exp > Date.now() + 60000)) || (!s.token && s.code))) return s;
   const fail = (await chrome.storage.local.get('dcAutoFail')).dcAutoFail;
   const cred = (await chrome.storage.sync.get('dcCred')).dcCred;
-  if (!cred || !cred.pw) throw new Error('데이터센터 로그인 필요 — 확장 창 0번에서 로그인하거나 계정을 저장하세요');
-  if (fail) throw new Error('저장된 데이터센터 비밀번호로 로그인하지 못해 자동 로그인을 멈췄습니다 — 확장 창 0번에서 다시 로그인하세요');
+  if (!cred || !cred.pw) throw new Error('데이터센터 로그인 필요 — 확장 창 데이터센터 칸에서 로그인하거나 계정을 저장하세요');
+  if (fail) throw new Error('저장된 데이터센터 비밀번호로 로그인하지 못해 자동 로그인을 멈췄습니다 — 확장 창 데이터센터 칸에서 다시 로그인하세요');
   const r = await fetch(RL_SB_URL + '/rest/v1/rpc/fn_store_login', {
     method: 'POST', headers: { apikey: RL_SB_KEY, 'Content-Type': 'application/json', 'x-dc-device': await rlDevId() },
     body: JSON.stringify({ p_name: cred.id, p_pass: cred.pw })
@@ -76,7 +76,7 @@ function rlHasList() {
 }
 async function rlOrderTab() {
   const tabs = await ecLoggedTabs();
-  if (!tabs.length) return { err: '이카운트 로그인 필요 — 확장 창 0번 [이카운트 로그인](추가 인증까지 진행)이나 크롬에서 로그인해 두면 저절로 처리합니다' };
+  if (!tabs.length) return { err: '이카운트 로그인 필요 — 확장 창 이카운트 칸의 [로그인](추가 인증까지 진행)이나 크롬에서 로그인해 두면 저절로 처리합니다' };
   const order = tabs.filter(t => /prgId=E040204/.test(t.url || ''));
   for (const t of order) { const r = await rlExec(t.id, rlHasList); if (r === true) return { tab: t }; }
   // 주문서조회가 열린 탭이 없으면 로그인된 탭 주소로 뒤에 하나 연다 (보던 탭은 그대로)
