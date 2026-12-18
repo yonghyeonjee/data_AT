@@ -4531,7 +4531,7 @@ function renderSlList(){
 function slAllStore(on){ const all=slVisible(); all.slice(SL_PG*SL_PAGE(),(SL_PG+1)*SL_PAGE()).forEach(({r})=>{ if(r.ready){ on?SL_PICK.add(r.order_no):SL_PICK.delete(r.order_no); } }); renderSlList(); }
 function slRowStore(i,e){ if(e.target.tagName==='INPUT') return; const r=SL_ROWS[i]; if(!r||!r.ready) return; SL_PICK.has(r.order_no)?SL_PICK.delete(r.order_no):SL_PICK.add(r.order_no); renderSlList(); }
 /* ── 새 판 알림 — 열어 둔 화면이 옛 판이면 아래에 띠를 띄운다. 배포할 때 DC_BUILD 를 VERSION.txt 맨 위 번호로 ── */
-const DC_BUILD=559;
+const DC_BUILD=561;
 async function dcVerCheck(){ try{ if(document.hidden) return; const t=await (await fetch('/VERSION.txt?t='+Date.now(),{cache:'no-store'})).text(); const m=/^\uFEFF?\s*v(\d+)/.exec(t); if(!m) return; const n=Number(m[1]), seen=Number(sessionStorage.getItem('dc_seen_v')||0); if(n>Math.max(DC_BUILD,seen)) dcVerBar(n); }catch(e){} }
 function dcVerBar(n){ let b=document.getElementById('dcVerBar'); if(!b){ b=document.createElement('div'); b.id='dcVerBar'; b.setAttribute('role','status'); b.style.cssText='position:fixed;left:50%;bottom:84px;transform:translateX(-50%);z-index:9999;background:#14204F;color:#fff;padding:10px 12px 10px 16px;border-radius:14px;box-shadow:0 8px 28px rgba(0,0,0,.28);font-size:14px;display:flex;gap:10px;align-items:center;max-width:92vw'; document.body.appendChild(b); }
   b.innerHTML=`<span>화면이 새 판(v${n})으로 바뀌었습니다 — 입력 중인 것을 저장한 뒤 눌러 주세요</span><button type="button" onclick="dcVerGo(${n})" style="min-height:40px;padding:0 14px;border-radius:10px;border:0;background:#fff;color:#14204F;font-weight:800;white-space:nowrap;cursor:pointer">새로 고침</button><button type="button" aria-label="닫기" onclick="sessionStorage.setItem('dc_seen_v',${n});this.parentNode.remove()" style="min-width:40px;min-height:40px;border:0;background:transparent;color:#fff;font-size:18px;cursor:pointer">✕</button>`; }
@@ -4608,10 +4608,10 @@ let OX_NEW=null, OX_NEW_AT=0;
 function oxNewSl(){ const m=new Map(); for(const r of (typeof SL_ROWS!=='undefined'?SL_ROWS:[])) for(const l of (r.lines||[])){ if(l.item_code||l.split) continue; const k=String(l.model||l.model_code||l.product||'').trim(); if(!k) continue; const o=m.get(k)||{model:String(l.model||l.model_code||''),product:String(l.product||''),option:String(l.option||''),channel:new Set(),n:0,qty:0}; o.n++; o.qty+=Number(l.qty)||0; if(r.channel) o.channel.add(r.channel); m.set(k,o); } return [...m.values()]; }
 async function oxNewLoad(force){ const e=$('sl_newNote'); if(!e) return;
   if(force||!OX_NEW||Date.now()-OX_NEW_AT>10*60*1000){ try{ OX_NEW=await rpc('fn_store_new_items',{p_code:CODE,p_days:30}); OX_NEW_AT=Date.now(); }catch(err){ OX_NEW=OX_NEW||{ec_only:[]}; } }
-  const ec=(OX_NEW&&OX_NEW.ec_only)||[], sl=oxNewSl();
+  const ec=[] /* 이카운트에만 있는 품목은 샵링커 주문이 없으면 할 일이 없어 알리지 않는다 (v560) */, sl=oxNewSl();
   if(!ec.length&&!sl.length){ e.classList.add('hidden'); e.innerHTML=''; return; }
   e.classList.remove('hidden');
-  e.innerHTML=`<b>신규 상품 알림</b> — 한쪽에만 있는 상품입니다.`
+  e.innerHTML=`<b>신규 상품 알림</b> — 샵링커 주문은 들어왔는데 이카운트에 품목이 없는 상품입니다.`
     +(ec.length?`<div style="margin-top:6px"><b>이카운트에만 있음 ${ec.length}개</b> <small>(최근 30일 새로 등록 · 샵링커에 같은 모델 없음)</small> · ${ec.slice(0,4).map(x=>esc(x.code)+' '+esc(x.model||x.name||'')).join(' · ')}${ec.length>4?' 외 '+(ec.length-4)+'개':''} <button class="btn sm" onclick="oxNewXls('ec')">샵링커 등록용 엑셀</button></div>`:'')
     +(sl.length?`<div style="margin-top:6px"><b>샵링커에만 있음 ${sl.length}개</b> <small>(주문은 들어왔는데 이카운트 코드 없음)</small> · ${sl.slice(0,3).map(x=>esc((x.model||x.product).slice(0,28))).join(' · ')}${sl.length>3?' 외 '+(sl.length-3)+'개':''} <button class="btn sm" onclick="oxNewXls('sl')">이카운트 등록용 엑셀</button> <button class="btn sm pri" onclick="oxCodeHere()">여기서 맞추기</button></div>`:'')
     +`<small style="display:block;margin-top:6px;color:#566074">이카운트 품목은 하루 두 번 저절로 읽습니다${OX_NEW&&OX_NEW.ec_sync?' (마지막 '+esc(OX_NEW.ec_sync)+')':''} · 샵링커 상품은 주문이 들어올 때 알게 됩니다${OX_NEW&&OX_NEW.sl_list?' (상품 목록은 '+esc(OX_NEW.sl_list)+' 에 올린 것)':''}.</small>`; }
