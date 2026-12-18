@@ -2484,7 +2484,7 @@ button[role=radio][aria-checked=true]::before,button[role=radio].on::before{bord
             <label><input type="checkbox" data-k="marketing"> 마케팅 정보 수신 동의</label>
           </div>
           <h4 style="margin:14px 0 6px">행운권 부여 규칙 <span class="note">같은 항목은 한 달에 한 번 · 12월에 받은 고객도 1월에 다시 · 코드 = 영문 소문자 (등록 join 은 빼지 못함)</span></h4>
-          <div class="tw"><table class="lka-pz lka-rules"><thead><tr><th>코드</th><th>항목 이름</th><th>장수</th><th>사용</th><th></th></tr></thead><tbody id="lka_rules"></tbody></table></div>
+          <div class="tw"><table class="lka-pz lka-rules"><thead><tr><th>코드</th><th>항목 이름</th><th>장수</th><th>시작 월</th><th>사용</th><th></th></tr></thead><tbody id="lka_rules"></tbody></table></div>
           <div class="filters" style="margin-top:6px"><button class="btn sm ghost" onclick="lkaAddRule()">+ 부여 항목 추가</button><span class="note">상담 완료(consult)·구매 완료(buy)는 상담 입력 상태(상담완료·판매 완료)로도 저절로 부여 · 새 항목은 매장 행운권 탭 [부여 항목]에 바로 생김</span></div>
           <h4 style="margin:14px 0 6px">행운권 경품 <span class="note">등수마다 당첨 인원</span></h4>
           <div class="tw"><table class="lka-pz"><thead><tr><th>등수</th><th>경품</th><th>설명</th><th>인원</th><th>단가(원)</th><th>이미지 주소</th></tr></thead><tbody id="lka_dp"></tbody></table></div>
@@ -6410,7 +6410,7 @@ function lkaRender(){
     +kpi('행운권',`${lkaWon(s.tickets)}장`,`오늘 +${s.tickets_today||0} · 추첨 대상 ${lkaWon(s.tickets_eligible)}장 · `+(Object.entries(bm).sort().map(([k,v])=>`${esc(String(k).slice(5).replace(/^0/,''))}월 ${Object.values(v||{}).reduce((x,y)=>x+Number(y||0),0)}장`).join(' · ')||'-'),e.expect_tickets?(s.tickets||0)/e.expect_tickets*100:null)
     +kpi('멤버십 · 구독 문의',`${lkaWon(s.dps_need)} 명`,`DPS 등록 필요 · 처리함 ${s.dps_done||0} · 구독 문의 (행운권) ${s.consult_req||0}`)
     +kpi('예상 경품 비용',`${lkaWon(cost)}원`,`예산 ${lkaWon(bud)}원${bud?` · ${Math.round(cost/bud*100)}%`:''}`,bud?cost/bud*100:null);
-  $('lkaCost').innerHTML=`부여 규칙 ${(e.rules||[]).filter(r=>r.on!==false).map(r=>`${esc(r.label)} ${r.n}장`).join(' · ')} (한 달에 한 번) · 사은품 ${lkaWon(giftCost)} (참여 ${lkaWon(s.entrants)}명 × ${lkaWon(g.gift_unit)}) · 행운권 경품 ${lkaWon(drawCost)} · 추가 기대 매출 목표 ${lkaWon(g.sales)}원`;
+  $('lkaCost').innerHTML=`부여 규칙 ${(e.rules||[]).filter(r=>r.on!==false).map(r=>`${esc(r.label)} ${r.n}장${r.from?` (${Number(String(r.from).slice(5,7))}월부터)`:''}`).join(' · ')} (한 달에 한 번) · 사은품 ${lkaWon(giftCost)} (참여 ${lkaWon(s.entrants)}명 × ${lkaWon(g.gift_unit)}) · 행운권 경품 ${lkaWon(drawCost)} · 추가 기대 매출 목표 ${lkaWon(g.sales)}원`;
   /* 추첨 */
   const ws=P.winners||[];
   $('lkaDrawSub').textContent=e.draw_date?`${e.draw_date} 추첨 예정`:'추첨일 미정';
@@ -6447,17 +6447,17 @@ function lkaCons(r){ const d=r.dps||{}, need=(r.member_consent||r.member_answer=
     +(r.self_reg?'<span class="lka-chip">고객 직접 등록</span>':''); }
 function lkaNeedTxt(n){ n=n||{detail:true,member:true,marketing:true}; return [n.detail!==false?'세부 내용':'',n.member!==false?'삼성멤버십':'',n.marketing!==false?'마케팅 동의':''].filter(Boolean).join(' + ')||'조건 없음'; }
 function lkaRuleRow(r){ const v=k=>esc(r[k]==null?'':r[k]), j=r.code==='join';
-  return `<tr><td><input class="in" data-k="code" value="${v('code')}" maxlength="20" placeholder="예: jan_visit" ${j?'readonly':''}></td><td><input class="in" data-k="label" value="${v('label')}" maxlength="20" placeholder="예: 1월 방문"></td><td class="n"><input class="in" type="number" min="0" max="20" data-k="n" value="${v('n')}"></td><td class="n"><input type="checkbox" data-k="on" ${r.on!==false?'checked':''} ${j?'disabled':''} style="width:18px;height:18px"></td><td>${j?'<span class="note">필수</span>':'<button class="btn sm ghost" onclick="this.closest(\'tr\').remove()">빼기</button>'}</td></tr>`; }
+  return `<tr><td><input class="in" data-k="code" value="${v('code')}" maxlength="20" placeholder="예: jan_visit" ${j?'readonly':''}></td><td><input class="in" data-k="label" value="${v('label')}" maxlength="20" placeholder="예: 1월 방문"></td><td class="n"><input class="in" type="number" min="0" max="20" data-k="n" value="${v('n')}"></td><td><input class="in" type="month" data-k="from" value="${v('from')}" ${j?'disabled title="등록은 처음부터"':'title="비우면 처음부터 · 예: 2027-01 = 1월부터"'} style="min-width:130px"></td><td class="n"><input type="checkbox" data-k="on" ${r.on!==false?'checked':''} ${j?'disabled':''} style="width:18px;height:18px"></td><td>${j?'<span class="note">필수</span>':'<button class="btn sm ghost" onclick="this.closest(\'tr\').remove()">빼기</button>'}</td></tr>`; }
 function lkaAddRule(){ $('lka_rules').insertAdjacentHTML('beforeend',lkaRuleRow({code:'',label:'',n:1,on:true})); }
 function lkaReadRules(){ return [...$('lka_rules').querySelectorAll('tr')].map(tr=>{ const q=k=>tr.querySelector(`[data-k="${k}"]`);
-  return {code:q('code').value.trim(),label:q('label').value.trim(),n:Number(q('n').value)||0,on:q('code').value.trim()==='join'?true:q('on').checked}; }).filter(r=>r.code||r.label); }
+  const c=q('code').value.trim(), f=c==='join'?'':(q('from').value||''); return Object.assign({code:c,label:q('label').value.trim(),n:Number(q('n').value)||0,on:c==='join'?true:q('on').checked},f?{from:f}:{}); }).filter(r=>r.code||r.label); }
 function lkaPzRow(p,kind){ const v=k=>esc(p[k]==null?'':p[k]);
   return `<tr><td class="n"><input class="in" type="number" min="0" data-k="rank" value="${v('rank')}"></td><td><input class="in" data-k="label" value="${v('label')}"></td><td><input class="in" data-k="sub" value="${v('sub')}"></td>`
     +`<td class="n"><input class="in" type="number" min="1" data-k="qty" value="${v('qty')}"></td>`
     +`<td class="n"><input class="in" type="number" min="0" data-k="value" value="${v('value')}"></td><td><input class="in" data-k="img" value="${v('img')}" placeholder="img/파일.jpg"></td></tr>`; }
 function lkaFill(e){
   const ok=!!(LKA&&LKA.can_edit);
-  e=e||{name:'',draw_prizes:[{rank:1,qty:1}],goal:{},expect_tickets:400,rules:[{code:'join',label:'등록',n:1,on:true},{code:'consult',label:'상담 완료',n:2,on:true},{code:'reserve',label:'구매 예약',n:2,on:true},{code:'buy',label:'구매 완료',n:3,on:true}],need:{detail:true,member:true,marketing:true}};
+  e=e||{name:'',draw_prizes:[{rank:1,qty:1}],goal:{},expect_tickets:400,rules:[{code:'join',label:'등록',n:1,on:true},{code:'consult',label:'상담 완료',n:2,on:true},{code:'reserve',label:'구매 예약',n:2,on:true},{code:'buy',label:'구매 완료',n:3,on:true,from:'2027-01'}],need:{detail:true,member:true,marketing:true}};
   $('lka_name').value=e.name||''; $('lka_from').value=e.start_date||''; $('lka_to').value=e.end_date||''; $('lka_draw').value=e.draw_date||''; $('lka_expect').value=e.expect_tickets||400; $('lka_keep').checked=!!e.keep_open;
   const g=e.goal||{}; $('lka_budget').value=g.budget||''; $('lka_sales').value=g.sales||''; $('lka_visitors').value=g.visitors||''; $('lka_gift').value=g.gift_unit||'';
   const nd=e.need||{detail:true,member:true,marketing:true}; $('lka_need').querySelectorAll('input').forEach(i=>{ i.checked=nd[i.dataset.k]!==false; });
