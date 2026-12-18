@@ -902,6 +902,18 @@ details.salebox>summary .hint{margin-left:0;flex-basis:100%;padding-left:18px}
 .ox-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin-bottom:12px}
 .ox-tiles button{border:1px solid var(--ox-line,#D6DAF2);background:#fff;border-radius:12px;padding:10px 12px;text-align:left;cursor:pointer;font-family:inherit}
 .ox-tiles button small{display:block;font-size:calc(11.5px * var(--font-scale));font-weight:700;color:#6B7390} .ox-tiles button b{font-size:calc(20px * var(--font-scale));font-weight:800;color:var(--ox-ink,#141A44);font-variant-numeric:tabular-nums}
+.ox-stf{display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:var(--ox-soft,#EEF0FB);border:1px solid var(--ox-line,#D6DAF2);border-radius:12px;padding:10px 12px;margin-bottom:12px}
+.ox-stf .lb{font-size:calc(12px * var(--font-scale));font-weight:800;color:var(--ox-ink,#141A44)} .ox-stf input{height:38px;border:1px solid var(--ox-line,#D6DAF2);border-radius:9px;padding:0 10px;font:inherit;background:#fff;min-width:0}
+.ox-stf input[type=search]{flex:1 1 180px} .ox-stf .chips{display:flex;gap:6px;flex-wrap:wrap}
+.ox-stf .chips button{height:34px;padding:0 12px;border-radius:999px;border:1px solid var(--ox-line,#D6DAF2);background:#fff;font:inherit;font-size:calc(12.5px * var(--font-scale));font-weight:700;color:#3A4372;cursor:pointer}
+.ox-stf .chips button.on{background:var(--ox,#2B3A9E);border-color:var(--ox,#2B3A9E);color:#fff}
+.ox-prog{background:#141A44;color:#fff;border-radius:12px;padding:12px 14px;margin-bottom:12px}
+.ox-prog b{display:block;font-size:calc(13.5px * var(--font-scale))} .ox-prog small{display:block;margin-top:2px;color:#C9CFF2;font-size:calc(11.5px * var(--font-scale))}
+.ox-prog .bar{height:8px;border-radius:999px;background:rgba(255,255,255,.18);overflow:hidden;margin:8px 0 2px} .ox-prog .bar i{display:block;height:100%;border-radius:999px;background:#7FE3B4;transition:width .5s}
+.ox-prog .bar.ind i{width:35%;animation:oxInd 1.2s ease-in-out infinite} @keyframes oxInd{0%{margin-left:-35%}100%{margin-left:100%}}
+.ox-load{height:3px;border-radius:999px;background:var(--ox-soft,#EEF0FB);overflow:hidden;margin:0 0 8px;visibility:hidden} .ox-load.on{visibility:visible} .ox-load i{display:block;height:100%;width:35%;background:var(--ox,#2B3A9E);animation:oxInd 1.1s ease-in-out infinite}
+.ox-err{border:1px solid #F3C4C0;background:#FFF5F4;border-radius:12px;padding:12px 14px;margin-bottom:12px;font-size:calc(12.5px * var(--font-scale));color:#4A1512}
+.ox-err b{display:block;font-size:calc(13.5px * var(--font-scale));color:#8E1C16;margin-bottom:6px} .ox-err li{margin:4px 0 4px 16px} .ox-err li small{display:block;color:#7A3A35}
 .ox-tiles button.on{border-color:var(--ox,#2B3A9E);box-shadow:inset 0 0 0 1px var(--ox,#2B3A9E)} .ox-tiles button.warn b{color:#B45309} .ox-tiles button.bad b{color:#B91C1C} .ox-tiles button.ok b{color:#0F7B4F}
 .ox-codebar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px} .ox-codebar .in{flex:1 1 220px} .ox-codebar a.btn{width:auto;margin:0;padding:10px 16px;font-size:calc(13.5px * var(--font-scale));text-decoration:none;display:inline-block}
 .ox-codet{width:100%;border-collapse:collapse;font-size:calc(13px * var(--font-scale))}
@@ -2878,6 +2890,13 @@ try{ if(localStorage.getItem('staff_code') && (sessionStorage.getItem('st_open')
     <div id="ox-status" class="hidden">
     <div class="card" id="orRecentCard">
       <h2>발송 현황 <span>이카운트에서 읽어 온 상태 · 확인 · 수정 · 삭제는 확장 프로그램이 처리합니다</span></h2>
+      <div class="ox-load" id="ox_load"><i></i></div>
+      <div class="ox-stf">
+        <span class="lb">일자</span>
+        <input type="date" id="or_from" aria-label="시작일" onchange="orFltDay('')"> <span>~</span> <input type="date" id="or_to" aria-label="끝일" onchange="orFltDay('')">
+        <span class="chips" id="or_days"><button type="button" data-k="today" onclick="orFltDay('today')">오늘</button><button type="button" data-k="yday" onclick="orFltDay('yday')">어제</button><button type="button" data-k="week" onclick="orFltDay('week')">지난 1주일</button><button type="button" data-k="month" onclick="orFltDay('month')">지난 한 달</button><button type="button" data-k="all" class="on" onclick="orFltDay('all')">전체</button></span>
+        <input type="search" id="or_q" placeholder="주문번호 · 전표 번호 · 채널" oninput="orFltQ()">
+      </div>
       <div id="or_recent"></div>
     </div>
     </div>
@@ -4555,7 +4574,32 @@ async function submitOrder(){
 /* 최근 주문서 — 이카운트 전표 번호 · 판매 완료 여부를 같이 보이고, 여기서 [확인]·[수정]·[삭제] 명령을 낸다 (mvp_384).
    명령은 데이터센터에 쌓이고, 이카운트에 로그인된 PC 의 확장 프로그램이 1분 안에 받아 처리한 뒤 결과를 돌려준다.
    재고는 이카운트 진행상태가 '완료'(판매로 넘어감)로 확인될 때 빠진다. */
-let OR_CAN_SEND=false, OR_PENDING=[], OR_LIMIT=60, OR_FLT='all', OR_ROWS=[], OR_POLL=null, OR_POLL_N=0;
+let OR_CAN_SEND=false, OR_PENDING=[], OR_LIMIT=60, OR_FLT='all', OR_ROWS=[], OR_POLL=null, OR_POLL_N=0, OR_BUSY_MAX=0, OR_QT=null, OX_BUSY=0;
+function oxBusy(d){ OX_BUSY=Math.max(0,OX_BUSY+d); const e=$('ox_load'); if(e) e.classList.toggle('on',OX_BUSY>0); }
+function orYmd(d){ return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+/* 일자 거르개 — 주문서 일자(이카운트 전표 일자) 기준. 기간을 고르면 최근 300건에서 찾는다 */
+function orFltDay(k){
+  const f=$('or_from'), t=$('or_to'); if(!f||!t) return;
+  if(k){ const now=new Date(), a=new Date(now), b=new Date(now);
+    if(k==='yday'){ a.setDate(a.getDate()-1); b.setDate(b.getDate()-1); }
+    if(k==='week') a.setDate(a.getDate()-6);
+    if(k==='month') a.setDate(a.getDate()-29);
+    f.value = k==='all' ? '' : orYmd(a); t.value = k==='all' ? '' : orYmd(b); }
+  document.querySelectorAll('#or_days button').forEach(b=>b.classList.toggle('on', b.dataset.k===(k||'')));
+  if(f.value||t.value) OR_LIMIT=300;
+  loadOrRecent();
+}
+function orFltQ(){ clearTimeout(OR_QT); OR_QT=setTimeout(()=>{ if(($('or_q').value||'').trim()) OR_LIMIT=300; loadOrRecent(); },250); }
+/* 오류 이유를 사람이 할 일로 풀어 준다 */
+function orErrHint(m){
+  m=String(m||'');
+  if(/목록에 .*없습니다/.test(m)) return '확장 프로그램이 이카운트 목록을 새로 읽지 못했습니다 — 크롬 확장 프로그램을 새로고침(0.7.1 이상)하거나 이카운트 주문서조회에서 [검색]을 한 번 누른 뒤 다시 [삭제]·[확인]을 누르세요';
+  if(/삭제 뒤에도/.test(m)) return '삭제 직후 확인이 일렀습니다 — [이카운트 확인]을 눌러 실제로 지워졌는지 보세요';
+  if(/로그인|세션|인증/.test(m)) return '이카운트 로그인이 풀렸습니다 — 확장 프로그램이 깔린 PC 에서 이카운트에 다시 로그인하세요';
+  if(/주문서조회/.test(m)) return '이카운트에서 주문서조회 화면을 열어 두세요';
+  if(/같지 않|다릅니다|불일치/.test(m)) return '이카운트 전표 내용이 데이터센터 기록과 달라 손대지 않았습니다 — 이카운트에서 전표를 확인하세요';
+  return '';
+}
 const OR_KN={check:'확인',remove:'삭제',edit:'수정',scan:'판매 확인'};
 function orEcLine(r){   /* 전송 완료 줄의 이카운트 상태 */
   if(r.status!=='sent') return '';
@@ -4581,14 +4625,29 @@ function orCmdBtns(r){
 }
 async function loadOrRecent(){
   OR_LAST=null;
+  oxBusy(1);
   try{ const d = await rpc('fn_store_orders',{p_code:CODE, p_limit:OR_LIMIT});
-    const all=OR_ROWS=d.rows||[]; OR_CAN_SEND=!!d.can_send; OR_PENDING=d.pending_ids||[];
-    const cat=r=> r.status==='void'?'void' : r.status==='ready'?'ready' : (r.status==='failed'||(r.cmd&&r.cmd.status==='failed'))?'bad' : r.sold_at?'sold':'open';
-    const cnt={all:all.length,ready:0,open:0,sold:0,bad:0,void:0}; all.forEach(r=>cnt[cat(r)]++);
-    const busy=all.filter(r=>r.cmd&&['pending','running'].includes(r.cmd.status)).length;
+    const every=OR_ROWS=d.rows||[]; OR_CAN_SEND=!!d.can_send; OR_PENDING=d.pending_ids||[];
+    const fF=($('or_from')||{}).value||'', fT=($('or_to')||{}).value||'', fQ=(($('or_q')||{}).value||'').trim().toLowerCase();
+    const all=every.filter(r=>{ const day=String(r.io_date||'').slice(0,10);
+      if(fF && day<fF) return false; if(fT && day>fT) return false;
+      if(fQ && !(String(r.order_no||'')+' '+String(r.slip||'')+' '+String(r.channel||'')+' '+String(r.cust||'')).toLowerCase().includes(fQ)) return false;
+      return true; });
+    const isBusy=r=>r.cmd&&['pending','running'].includes(r.cmd.status);
+    const cat=r=> r.status==='void'?'void'
+      : ((r.cmd&&r.cmd.kind==='edit'&&isBusy(r)) || (r.status==='ready'&&/다시 보낼 차례/.test(String(r.msg||''))))?'edit'
+      : (r.status==='failed'||(r.cmd&&r.cmd.status==='failed'))?'bad' : r.sold_at?'sold':'open';
+    const cnt={all:all.length,open:0,sold:0,void:0,edit:0,bad:0}; all.forEach(r=>cnt[cat(r)]++);
+    const busy=every.filter(isBusy).length, running=every.filter(r=>r.cmd&&r.cmd.status==='running').length;
+    if(busy>OR_BUSY_MAX) OR_BUSY_MAX=busy; if(!busy) OR_BUSY_MAX=0;
     const rows=all.filter(r=>OR_FLT==='all'||cat(r)===OR_FLT);
-    const tiles=`<div class="ox-tiles">${[['all','전체',''],['ready','전송 대기','warn'],['open','이카운트 진행중',''],['sold','판매 완료','ok'],['bad','오류','bad'],['void','취소 · 삭제','']].map(([k,l,c])=>`<button type="button" class="${c}${OR_FLT===k?' on':''}" onclick="OR_FLT='${k}';loadOrRecent()"><small>${l}</small><b>${cnt[k]}</b></button>`).join('')}</div>${busy?`<div class="orcl wait" style="margin-bottom:10px">확장 프로그램이 처리할 명령 ${busy}건 — 1분 안에 처리됩니다</div>`:''}`;
-    const nst=$('ox_n_status'); if(nst) nst.textContent=(cnt.ready+cnt.bad+busy)||'';
+    const fails=all.filter(r=>r.cmd&&r.cmd.status==='failed'&&r.status!=='void').concat(all.filter(r=>r.status==='failed'));
+    const grp={}; fails.forEach(r=>{ const m=String(r.status==='failed'?(r.msg||'전송 실패'):(r.cmd.message||'이유 없음')).replace(/\d{4}\/\d{2}\/\d{2}\s*-\d+/g,'그 전표').replace(/\d{8}-\d+/g,'그 전표'); (grp[m]=grp[m]||[]).push(r.slip||r.order_no||''); });
+    const errBox = fails.length ? `<div class="ox-err"><b>오류 ${fails.length}건 — 이유</b><ul>${Object.entries(grp).slice(0,5).map(([m,l])=>{ const h=orErrHint(m); return `<li>${esc(m)} <b style="display:inline;font-size:inherit">· ${l.length}건</b>${h?`<small>→ ${esc(h)}</small>`:''}</li>`; }).join('')}</ul>${OR_FLT!=='bad'?`<button class="btn sm ghost" onclick="OR_FLT='bad';loadOrRecent()">오류만 보기</button>`:''}</div>` : '';
+    const done=Math.max(0,OR_BUSY_MAX-busy);
+    const prog = busy ? `<div class="ox-prog" role="status"><b>확장 프로그램이 처리하는 중 · ${done} / ${OR_BUSY_MAX}건 완료${running?' · 지금 1건 처리 중':' · 대기 중'}</b><div class="bar${done||running?'':' ind'}"><i style="width:${OR_BUSY_MAX?Math.max(4,Math.round(100*done/OR_BUSY_MAX)):0}%"></i></div><small>남은 ${busy}건 · 한 건에 10초쯤 걸립니다 · 이 화면은 10초마다 저절로 새로 읽습니다 · 이카운트에 로그인된 PC 의 크롬이 켜져 있어야 합니다</small></div>` : '';
+    const tiles=`<div class="ox-tiles">${[['all','전체',''],['open','진행중',''],['sold','완료','ok'],['void','취소',''],['edit','수정','warn'],['bad','오류','bad']].map(([k,l,c])=>`<button type="button" class="${c}${OR_FLT===k?' on':''}" onclick="OR_FLT='${k}';loadOrRecent()"><small>${l}</small><b>${cnt[k]}</b></button>`).join('')}</div>${prog}${errBox}`;
+    const nst=$('ox_n_status'); if(nst) nst.textContent=(every.filter(r=>r.status==='ready').length+fails.length+busy)||'';
     const ST={ready:['전송 대기','warn'],sent:['전송 완료','ok'],failed:['전송 실패','bad'],void:['취소','']};
     const bulk = OR_CAN_SEND && OR_PENDING.length
       ? `<div class="sendbar"><div><b>전송 대기 ${OR_PENDING.length}건</b><small>이카운트에 아직 안 올라간 주문서 · 재고는 이카운트에서 판매 완료가 확인되면 빠집니다</small></div>
@@ -4597,16 +4656,17 @@ async function loadOrRecent(){
     const scan = open.length
       ? `<div class="sendbar sold"><div><b>판매 확인 전 ${open.length}건</b><small>이카운트에서 판매까지 올라가면 재고가 빠집니다 · 확장 프로그램이 2시간마다 저절로 확인합니다</small></div>
            <button class="btn ghost" onclick="orScan()">지금 판매 확인</button></div>` : '';
-    $('or_recent').innerHTML = tiles + ((rows.length||bulk) ? bulk + scan + (rows.length?`<div class="lbl">주문서 ${rows.length}건 · 최근 만든 순</div>`:'<div class="empty">해당하는 주문서가 없습니다</div>') + rows.map(r=>{ const st=ST[r.status]||[r.status,'']; const ec=orEcLine(r);
+    $('or_recent').innerHTML = tiles + ((rows.length||bulk) ? bulk + scan + (rows.length?`<div class="lbl">주문서 ${rows.length}건 · 최근 만든 순${(fF||fT)?` · 일자 ${esc(fF||'처음')} ~ ${esc(fT||'오늘')}`:''}${rows.length?` · 합계 ${rows.filter(r=>r.status!=='void').reduce((a,r)=>a+Number(r.amount||0),0).toLocaleString()}원(취소 제외)`:''}</div>`:'<div class="empty">해당하는 주문서가 없습니다</div>') + rows.map(r=>{ const st=ST[r.status]||[r.status,'']; const ec=orEcLine(r);
       return `<div class="item">
         <div class="t">${esc(r.io_date||'')}</div>
         <div class="p">${esc(r.channel||'')} ${esc(r.order_no||'')}${r.cust?` · ${esc(r.cust)}`:''}
           <small style="display:block;color:var(--faint)"><span class="st ${st[1]}">${esc(st[0])}</span> · ${esc(r.by||'')}${r.slip?` · 전표 <b class="orslip">${esc(r.slip)}</b>`:''}${r.status==='failed'&&r.msg?`<br><span style="color:var(--bad)">${esc(r.msg)}</span>`:''}${ec?`<br>${ec}`:''}</small>
           ${orCmdLine(r)}${orCmdBtns(r)}</div>
         <div class="a">${Number(r.qty||0).toLocaleString()}개<small style="display:block;color:var(--muted);font-variant-numeric:tabular-nums">${Number(r.amount||0).toLocaleString()}원</small>${OR_CAN_SEND&&['ready','failed'].includes(r.status)?`<button class="btn sm ghost" style="display:block;margin-top:6px" onclick="orSend([${r.id}])">전송</button>`:''}</div></div>`; }).join('')
-      + (all.length>=OR_LIMIT && OR_LIMIT<300 ? `<button class="btn sm ghost ormore" onclick="OR_LIMIT=300;loadOrRecent()">더 보기 (최근 300건)</button>` : '') : '<div class="empty">아직 만든 주문서가 없습니다</div>');
+      + (every.length>=OR_LIMIT && OR_LIMIT<300 ? `<button class="btn sm ghost ormore" onclick="OR_LIMIT=300;loadOrRecent()">더 보기 (최근 300건)</button>` : '') : '<div class="empty">아직 만든 주문서가 없습니다</div>');
     orPollSync();
   }catch(e){ $('or_recent').innerHTML=''; }
+  finally{ oxBusy(-1); }
 }
 /* 명령이 처리되는 동안만 10초마다 다시 읽는다 (최대 5분 · 숨은 탭은 쉼) */
 function orPollSync(){
@@ -8528,7 +8588,7 @@ async function loadRequests(){
   let r; try{ r=await rpc('fn_store_requests',{p_code:CODE}); }catch(e){ return; }
   REQ=r; renderRequests(); inboxCheck(r.inbox);
   /* 새 요청이 늘어나면 알림 (처리 담당자만) */
-  if(r.can_process){ if(REQ_SEEN!==null && r.n_open>REQ_SEEN){ toast(`새 주문서 요청 ${r.n_open-REQ_SEEN}건 — 주문서 탭에서 처리하세요`,'ok'); try{ navigator.vibrate&&navigator.vibrate(120); }catch(e){} } REQ_SEEN=r.n_open; }
+  if(false && r.can_process){ if(REQ_SEEN!==null && r.n_open>REQ_SEEN){ toast(`새 주문서 요청 ${r.n_open-REQ_SEEN}건 — 주문서 탭에서 처리하세요`,'ok'); try{ navigator.vibrate&&navigator.vibrate(120); }catch(e){} } REQ_SEEN=r.n_open; }
 }
 function reqPoll(){
   clearInterval(REQ_T);
@@ -8704,7 +8764,7 @@ function renderRequests(){
   syncNav();
   document.title=(r.can_process && r.n_open>0?`(${r.n_open}) `:'')+document.title.replace(/^\(\d+\) /,'');
   /* 처리 담당자 카드 */
-  const card=$('reqCard'); if(card){ card.classList.toggle('hidden', !r.can_process);
+  const card=$('reqCard'); if(card){ card.classList.add('hidden'); /* 판매 요청 카드 뺌 (2026-12-18) */
     if(r.can_process){ const open=r.open||[];
       segCount('rq_flt',{all:open.length, open:open.filter(x=>x.status==='open').length, taken:open.filter(x=>x.status==='taken').length, mine:open.filter(x=>x.mine).length});
       const rqRows=open.filter(x=>RQ_FLT==='all'||(RQ_FLT==='mine'?!!x.mine:x.status===RQ_FLT));
