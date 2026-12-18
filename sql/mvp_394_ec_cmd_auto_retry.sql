@@ -1,0 +1,8 @@
+-- mvp_394 (2026-12-18) 이카운트 전표 명령 — 실패하면 저절로 다시 시도 (적용됨 · 기록용)
+-- public.fn_store_ec_cmd_finish 를 부분 치환(지점 3곳 · 원문 core.fn_src_backup tag 'before mvp_394').
+--  · 실패(p_ok=false)한 확인·삭제·수정 명령은 같은 내용의 새 명령을 저절로 넣는다 — payload.retry 1 → 2, 두 번까지.
+--  · 다시 안 넣는 때: 내용이 달라 멈춘 것(result.mismatch 있음) · 주문서가 이미 '전송됨'이 아님 · 그 주문서에 대기·실행 중 명령이 이미 있음.
+--  · 실패한 명령의 message 끝에 ' · 저절로 다시 시도합니다 (n/2)' · 응답에 retry(새 명령 id) · slip_cmd_log 'add' 에 auto_retry.
+--  · 확장은 고칠 것 없음 — 1분마다 대기 명령을 받아 처리한다.
+-- 같이: 이카운트에서 지워진 것을 확인하고 주문서를 손으로 취소 처리했던 실패 명령 2건(#44 · #110)을 done 으로 정리.
+-- 되돌리기: core.fn_src_backup 의 tag 'before mvp_394' 원문으로 create or replace.
