@@ -1,0 +1,9 @@
+-- mvp_398 (2026-12-18) 발송 목록 속도 · 직원이 직접 올린 전표 기록 — DB 에는 이미 적용됨 (기록용)
+-- 원본은 core.fn_src_backup tag 'before mvp_398 speed' · 'before mvp_398 plpgsql' · 'before mvp_398'
+-- 1) core.f_model_in_option(p_option) : sql → plpgsql · 5자 이상 이어진 영숫자 조각이 없는 옵션 글은 바로 null
+--    (발송 목록이 줄마다 여러 번 불러 11일치 1.1초 → 0.75초 · 최근 400일 옵션 글 1,102가지 결과 같음 확인)
+-- 2) core.f_sl_noorder_line · core.f_sl_issue_line : sql → plpgsql, x.k = (select core.f_mkey_k(core.f_sl_model(p_model, p_option)))
+--    (결과 같음 · 속도 차이는 거의 없음)
+-- 3) core.f_order_scan_apply : origin = 'manual' 줄은 대조·자동 취소 대상에서 뺌
+-- 4) ec.order_queue 한 줄 : origin 'manual' · status 'sent' · ec_slip_no 20261208-22 (직원이 이카운트에 직접 올린 S몰 주문 · 품목 줄 없음)
+-- 5) public.fn_store_ec_days : 응답에 done { 'YYYY-MM-DD': { n, l, amt } } — 그 수집일 주문 중 발송 기록이 있는 주문 (날짜 카드의 '이미 올림')
