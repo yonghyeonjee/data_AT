@@ -836,6 +836,18 @@ details.salebox>summary .hint{margin-left:0;flex-basis:100%;padding-left:18px}
 .sendbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 14px;border:1px solid #F0C9A8;border-left:3px solid #C88A0E;border-radius:12px;background:#FFFBF5;margin-bottom:12px;font-size:calc(13px * var(--font-scale))}
 .sendbar>div{flex:1 1 200px;min-width:0} .sendbar .btn{width:auto;flex:none;margin:0;padding:10px 16px} .sendbar small{display:block;color:var(--muted);font-size:calc(11.5px * var(--font-scale));margin-top:2px}
 .item .st{font-weight:700} .item .st.ok{color:#0F7B6C} .item .st.warn{color:#C88A0E} .item .st.bad{color:#B3261E}
+/* 주문서 줄의 이카운트 명령 (mvp_384) — 삭제·수정은 [이카운트 확인] 과 떨어뜨린다 */
+.orcmd{display:flex;flex-wrap:wrap;align-items:center;gap:8px 28px;margin-top:8px}
+.orcmd .btn{min-height:40px;font-weight:600} .orcmd .dz{display:inline-flex;gap:8px;padding-left:14px;border-left:1px dashed var(--line-2)}
+.orcmd .btn.danger{color:var(--bad);border-color:var(--bad)}
+.orcl{margin-top:6px;padding:7px 10px;border-radius:8px;background:#F4F6FA;color:#3A4352;font-size:calc(12px * var(--font-scale));font-weight:500;line-height:1.5;display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center}
+.orcl.wait{background:#FFF7E8;color:#7A5200} .orcl.bad{background:var(--bad-soft);color:#8E1C16} .orcl .btn{min-height:40px}
+.item .orslip{color:var(--ink);font-variant-numeric:tabular-nums}
+.sendbar.sold{border-color:#BFD8D2;border-left-color:#0F7B6C;background:#F4FBF9}
+.ormore{display:block;margin:10px auto 0}
+.ecdlg .orrs{display:flex;align-items:center;gap:10px;margin:12px 0 4px;font-weight:700;font-size:calc(12.5px * var(--font-scale))}
+.ecdlg .orrs input{flex:1;min-width:0;height:42px;padding:0 12px;border:1.5px solid #CDD3DE;border-radius:9px;font-size:16px}
+.ecdlg .ft .btn.danger{background:#B3261E;border-color:#B3261E}
 .st.n{background:#EEF1F6;color:#3A4252}
 .envtag{display:inline-block;margin-left:8px;vertical-align:middle;font-size:calc(9.5px * var(--font-scale));font-weight:800;letter-spacing:.1em;color:#7A4FB0;background:#F1EBFA;border:1px solid #D9C7F0;padding:1px 6px;border-radius:6px}
 .rq{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--line)} .rq:first-child{border-top:0}
@@ -2732,7 +2744,7 @@ try{ if(localStorage.getItem('staff_code') && (sessionStorage.getItem('st_open')
       <p class="note-in" style="margin-top:0"><b>송장이 등록된(발송된) 주문</b> 중 아직 이카운트에 올리지 않은 것만 나옵니다. 기간은 아래에서 직접 고르며 기본은 <b>발송일 기준 최근 3일</b>입니다. 고르면 재고가 빠지고 이카운트 전송 대기가 됩니다. <b>택배비는 운송장 1개당 1건</b>으로 붙습니다 — 한 주문에 운송장이 둘이면 두 건, 상품이 여러 개라도 운송장이 하나면 한 건입니다.
         <a href="#" onclick="event.preventDefault();$('slQuickFile').click()" style="color:var(--brand,#0F766E);font-weight:600;white-space:nowrap;display:inline-block;padding:12px 0">샵링커 엑셀 올리기 ↑</a><input type="file" id="slQuickFile" accept=".xlsx,.xls,.csv" class="hidden" onchange="slQuickUpload(this)"></p>
       <div class="daterow">
-        <select class="in" id="sl_basis" onchange="loadSlList()" title="어느 날짜로 기간을 자를지"><option value="ship" selected>발송일 기준</option><option value="order">주문일 기준</option><option value="collect">수집일 기준</option></select>
+        <select class="in" id="sl_basis" onchange="loadSlList()" title="어느 날짜로 기간을 자를지"><option value="collect" selected>수집일 기준</option><option value="ship">발송일 기준</option><option value="order">주문일 기준</option></select>
         <input class="in" type="date" id="sl_from" onchange="loadSlList()" title="시작일">
         <input class="in" type="date" id="sl_to" onchange="loadSlList()" title="종료일">
         <select class="in" id="sl_quick" onchange="slQuick(this.value)" title="기간 빠르게 고르기"><option value="">기간 고르기</option><option value="0">오늘</option><option value="1">어제부터</option><option value="3" selected>최근 3일</option><option value="7">최근 7일</option><option value="14">최근 14일</option><option value="30">최근 30일</option><option value="m">이번 달</option><option value="pm">지난 달</option></select>
@@ -3757,7 +3769,7 @@ function wizMount(host, cfg){
       <div class="wiz-form">
         <div><label>시작일 <i>*</i></label><input class="in" type="date" id="wzFrom" aria-label="시작일" value="${esc(S.from||ago(7))}"></div>
         <div><label>종료일 <i>*</i></label><input class="in" type="date" id="wzTo" value="${esc(S.to||today())}"></div>
-        <div><label>날짜 기준</label><select class="in" id="wzBasis" aria-label="날짜 기준"><option value="ship" ${!S.basis||S.basis==='ship'?'selected':''}>발송일 (송장 등록)</option><option value="order" ${S.basis==='order'?'selected':''}>주문일</option><option value="collect" ${S.basis==='collect'?'selected':''}>주문 수집일</option></select></div>
+        <div><label>날짜 기준</label><select class="in" id="wzBasis" aria-label="날짜 기준"><option value="collect" ${!S.basis||S.basis==='collect'?'selected':''}>샵링커 수집일 (직원 집계 기준)</option><option value="ship" ${S.basis==='ship'?'selected':''}>발송일 (송장 등록)</option><option value="order" ${S.basis==='order'?'selected':''}>주문일</option></select></div>
         <div><label>채널</label><select class="in" id="wzCh" aria-label="채널"><option value="">전체 채널</option>${(S.channels||[]).map(c=>`<option ${S.ch===c?'selected':''}>${esc(c)}</option>`).join('')}</select></div>
         <div><label>검색</label><input class="in" id="wzQ" value="${esc(S.q||'')}" placeholder="주문번호 · 구매자 · 상품 · 옵션"></div>
         <div style="display:flex;align-items:flex-end"><label style="display:flex;align-items:center;gap:6px;margin:0 0 9px;font-weight:500;color:#2E3542;font-size:calc(12.5px * var(--font-scale))"><input type="checkbox" id="wzDone" ${S.incDone?'checked':''}> 이미 만든 주문도 보기</label></div>
@@ -3805,7 +3817,7 @@ function wizMount(host, cfg){
   async function load(quiet){
     const b=$('wzLoad'); if(b){ b.disabled=true; b.textContent='불러오는 중…'; }
     if(!quiet){ S.from=$('wzFrom').value; S.to=$('wzTo').value; S.basis=$('wzBasis').value; S.ch=$('wzCh').value; S.q=$('wzQ').value.trim(); S.incDone=$('wzDone').checked; }
-    try{ S.data=await cfg.rpc(cfg.fn.orders,{p_from:S.from||null,p_to:S.to||null,p_basis:S.basis,p_q:S.q||null,p_channel:S.ch||null,p_limit:3000,p_include_done:S.incDone});
+    try{ S.data=await cfg.rpc(cfg.fn.orders,{p_from:S.from||null,p_to:S.to||null,p_basis:S.basis||'collect',p_q:S.q||null,p_channel:S.ch||null,p_limit:3000,p_include_done:S.incDone});
       S.channels=S.data.channels&&S.data.channels.length?S.data.channels:S.channels; S.sel=new Set(); S.picks={}; S.remember=new Set(); S.pv=null;
       if(!quiet) toast(`${n(S.data.total)}건 불러왔습니다`,'ok');
     }catch(e){ toast(e.message,'bad'); S.data=null; }
@@ -4003,8 +4015,8 @@ function ecSend(o){
     <div class="bd">
       <ul>
         <li>이카운트에 <b>실제 전표</b>가 생깁니다. 회계·출고 담당이 바로 보게 됩니다.</li>
-        <li>전송된 뒤에는 <b>이 화면에서 되돌릴 수 없습니다.</b> 잘못 보냈으면 이카운트에서 전표를 먼저 지우고, 여기서 개별 취소해야 재고가 돌아옵니다.</li>
-        <li class="ok">실패한 전표는 "전송 실패"로 남고 재고는 그대로입니다. 사유를 고친 뒤 다시 누르면 재시도됩니다.</li>
+        <li>잘못 보냈으면 아래 주문서 목록의 <b>[수정]·[삭제]</b>로 이카운트 전표를 지울 수 있습니다 (이카운트에 로그인된 PC 의 확장 프로그램이 처리).</li>
+        <li class="ok">재고는 전송할 때가 아니라 <b>이카운트에서 판매 완료가 확인될 때</b> 빠집니다. 실패한 전표는 "전송 실패"로 남고, 사유를 고친 뒤 다시 누르면 재시도됩니다.</li>
       </ul>
       <label class="ack"><input type="checkbox" id="ecAck"> 전표 내용을 확인했고, 이카운트에 올리는 것이 맞습니다</label>
     </div>
@@ -4068,8 +4080,8 @@ function ecSend(o){
     <div class="bd">
       <ul>
         <li>이카운트에 <b>실제 전표</b>가 생깁니다. 회계·출고 담당이 바로 보게 됩니다.</li>
-        <li>전송된 뒤에는 <b>이 화면에서 되돌릴 수 없습니다.</b> 잘못 보냈으면 이카운트에서 전표를 먼저 지우고, 여기서 개별 취소해야 재고가 돌아옵니다.</li>
-        <li class="ok">실패한 전표는 "전송 실패"로 남고 재고는 그대로입니다. 사유를 고친 뒤 다시 누르면 재시도됩니다.</li>
+        <li>잘못 보냈으면 아래 주문서 목록의 <b>[수정]·[삭제]</b>로 이카운트 전표를 지울 수 있습니다 (이카운트에 로그인된 PC 의 확장 프로그램이 처리).</li>
+        <li class="ok">재고는 전송할 때가 아니라 <b>이카운트에서 판매 완료가 확인될 때</b> 빠집니다. 실패한 전표는 "전송 실패"로 남고, 사유를 고친 뒤 다시 누르면 재시도됩니다.</li>
       </ul>
       <label class="ack"><input type="checkbox" id="ecAck"> 전표 내용을 확인했고, 이카운트에 올리는 것이 맞습니다</label>
     </div>
@@ -4211,7 +4223,7 @@ async function loadSlList(){
   if($('sl_from').value > $('sl_to').value){ box.innerHTML='<div class="empty">시작일이 종료일보다 뒤입니다</div>'; return; }
   box.innerHTML='<div class="empty">불러오는 중…</div>';
   let d; try{ d=await rpc('fn_store_sl_list',{p_code:CODE,
-    p_from:$('sl_from').value||null, p_to:$('sl_to').value||null, p_basis:$('sl_basis').value||'ship',
+    p_from:$('sl_from').value||null, p_to:$('sl_to').value||null, p_basis:$('sl_basis').value||'collect',
     p_q:$('sl_q').value.trim()||null,p_channel:$('sl_ch').value||null,p_limit:1000}); }
   catch(e){ box.innerHTML=`<div class="empty">${esc(e.message)}</div>`; return; }
   SL_ROWS=d.rows||[]; SL_META=d; SL_PG=0;
@@ -4349,22 +4361,109 @@ async function submitOrder(){
 function slSplitCell(sp,qty){ const e=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])), ps=(sp&&sp.parts)||[];
   return `<div style="background:#EEF2FF;border-radius:6px;padding:3px 7px;margin:1px 0;line-height:1.5"><span style="display:inline-block;padding:1px 7px;border-radius:6px;background:#E0E7FF;color:#3730A3;font-weight:700;font-size:11px">낱개 ${ps.length}줄 · 금액 1/${ps.length}</span> <span style="color:#646D7C;font-size:11.5px">${e(sp&&sp.model)}${qty!=null?' ×'+Number(qty).toLocaleString():''} · 이카운트에 패키지 코드 없음</span>`
     + ps.map(p=>`<div style="font-size:11.5px"><span style="font-family:ui-monospace,monospace;color:${p.code?'#0F7B6C':'#B3261E'}">${e(p.code||'코드 없음')}</span> ${e(p.name||p.part||'')}</div>`).join('')+'</div>'; }
+/* 최근 주문서 — 이카운트 전표 번호 · 판매 완료 여부를 같이 보이고, 여기서 [확인]·[수정]·[삭제] 명령을 낸다 (mvp_384).
+   명령은 데이터센터에 쌓이고, 이카운트에 로그인된 PC 의 확장 프로그램이 1분 안에 받아 처리한 뒤 결과를 돌려준다.
+   재고는 이카운트 진행상태가 '완료'(판매로 넘어감)로 확인될 때 빠진다. */
+let OR_CAN_SEND=false, OR_PENDING=[], OR_LIMIT=12, OR_ROWS=[], OR_POLL=null, OR_POLL_N=0;
+const OR_KN={check:'확인',remove:'삭제',edit:'수정',scan:'판매 확인'};
+function orEcLine(r){   /* 전송 완료 줄의 이카운트 상태 */
+  if(r.status!=='sent') return '';
+  if(r.sold_at) return `<span class="st ok">판매 완료</span> ${esc(r.sold_at)} 확인 · 재고 차감됨`;
+  const tail = r.stock ? ' · 재고는 주문서 만들 때 이미 빠짐' : ' · 재고는 판매 완료 때 빠짐';
+  if(r.ec_state==='진행중') return `<span class="st warn">이카운트 진행중</span> ${esc(r.ec_state_at||'')} 확인${tail}`;
+  if(r.ec_state) return `<span class="st bad">이카운트 ${esc(r.ec_state)}</span> ${esc(r.ec_state_at||'')} 확인 — 전표를 확인하세요`;
+  return `<span class="st">판매 확인 전</span>${tail}`;
+}
+function orCmdLine(r){   /* 마지막 명령 한 줄 */
+  const c=r.cmd; if(!c) return '';
+  const k=OR_KN[c.kind]||c.kind;
+  if(c.status==='pending') return `<div class="orcl wait">${esc(k)} 명령 대기 중 — 확장 프로그램이 1분 안에 처리합니다 <button class="btn sm ghost" onclick="orCmdCancel(${c.id})">명령 취소</button></div>`;
+  if(c.status==='running') return `<div class="orcl wait">${esc(k)} 처리 중…</div>`;
+  if(c.status==='canceled') return '';
+  return `<div class="orcl ${c.status==='failed'?'bad':''}">${esc(k)} ${c.status==='failed'?'실패':'결과'} (${esc(c.at||'')}) · ${esc(c.message||'')}</div>`;
+}
+function orCmdBtns(r){
+  if(r.status!=='sent' || !r.slip) return '';
+  if(r.cmd && ['pending','running'].includes(r.cmd.status)) return '';
+  return `<div class="orcmd"><button class="btn sm ghost" onclick="orCmd('check',${r.id})">이카운트 확인</button>`
+    + (OR_CAN_SEND ? `<span class="dz"><button class="btn sm ghost" onclick="orCmd('edit',${r.id})">수정</button><button class="btn sm ghost danger" onclick="orCmd('remove',${r.id})">삭제</button></span>` : '') + `</div>`;
+}
 async function loadOrRecent(){
-  try{ const d = await rpc('fn_store_orders',{p_code:CODE, p_limit:12});
-    const rows=d.rows||[]; OR_CAN_SEND=!!d.can_send; OR_PENDING=d.pending_ids||[];
+  try{ const d = await rpc('fn_store_orders',{p_code:CODE, p_limit:OR_LIMIT});
+    const rows=OR_ROWS=d.rows||[]; OR_CAN_SEND=!!d.can_send; OR_PENDING=d.pending_ids||[];
     const ST={ready:['전송 대기','warn'],sent:['전송 완료','ok'],failed:['전송 실패','bad'],void:['취소','']};
     const bulk = OR_CAN_SEND && OR_PENDING.length
-      ? `<div class="sendbar"><div><b>전송 대기 ${OR_PENDING.length}건</b><small>재고는 이미 빠졌고 이카운트에는 아직 안 올라간 주문서</small></div>
+      ? `<div class="sendbar"><div><b>전송 대기 ${OR_PENDING.length}건</b><small>이카운트에 아직 안 올라간 주문서 · 재고는 이카운트에서 판매 완료가 확인되면 빠집니다</small></div>
            <button class="btn" onclick="orSend(null)">이카운트로 전송</button></div>` : '';
-    $('or_recent').innerHTML = (rows.length||bulk) ? bulk + (rows.length?`<div class="lbl">최근 등록</div>`:'') + rows.map(r=>{ const st=ST[r.status]||[r.status,''];
+    const open = rows.filter(r=>r.status==='sent' && r.slip && !r.sold_at);
+    const scan = open.length
+      ? `<div class="sendbar sold"><div><b>판매 확인 전 ${open.length}건</b><small>이카운트에서 판매까지 올라가면 재고가 빠집니다 · 확장 프로그램이 2시간마다 저절로 확인합니다</small></div>
+           <button class="btn ghost" onclick="orScan()">지금 판매 확인</button></div>` : '';
+    $('or_recent').innerHTML = (rows.length||bulk) ? bulk + scan + (rows.length?`<div class="lbl">최근 등록</div>`:'') + rows.map(r=>{ const st=ST[r.status]||[r.status,'']; const ec=orEcLine(r);
       return `<div class="item">
         <div class="t">${esc(r.io_date||'')}</div>
         <div class="p">${esc(r.channel||'')} ${esc(r.order_no||'')}${r.cust?` · ${esc(r.cust)}`:''}
-          <small style="display:block;color:var(--faint)"><span class="st ${st[1]}">${esc(st[0])}</span> · ${esc(r.by||'')}${r.slip?` · 전표 ${esc(r.slip)}`:''}${r.status==='failed'&&r.msg?`<br><span style="color:var(--bad)">${esc(r.msg)}</span>`:''}</small></div>
-        <div class="a">${Number(r.qty||0).toLocaleString()}개${OR_CAN_SEND&&['ready','failed'].includes(r.status)?`<button class="btn sm ghost" style="display:block;margin-top:6px" onclick="orSend([${r.id}])">전송</button>`:''}</div></div>`; }).join('') : '';
+          <small style="display:block;color:var(--faint)"><span class="st ${st[1]}">${esc(st[0])}</span> · ${esc(r.by||'')}${r.slip?` · 전표 <b class="orslip">${esc(r.slip)}</b>`:''}${r.status==='failed'&&r.msg?`<br><span style="color:var(--bad)">${esc(r.msg)}</span>`:''}${ec?`<br>${ec}`:''}</small>
+          ${orCmdLine(r)}${orCmdBtns(r)}</div>
+        <div class="a">${Number(r.qty||0).toLocaleString()}개${OR_CAN_SEND&&['ready','failed'].includes(r.status)?`<button class="btn sm ghost" style="display:block;margin-top:6px" onclick="orSend([${r.id}])">전송</button>`:''}</div></div>`; }).join('')
+      + (rows.length>=OR_LIMIT && OR_LIMIT<60 ? `<button class="btn sm ghost ormore" onclick="OR_LIMIT=60;loadOrRecent()">더 보기 (최근 60건)</button>` : '') : '';
+    orPollSync();
   }catch(e){ $('or_recent').innerHTML=''; }
 }
-let OR_CAN_SEND=false, OR_PENDING=[];
+/* 명령이 처리되는 동안만 10초마다 다시 읽는다 (최대 5분 · 숨은 탭은 쉼) */
+function orPollSync(){
+  const busy = OR_ROWS.some(r=>r.cmd && ['pending','running'].includes(r.cmd.status)) || OR_POLL_N>0;
+  if(!busy){ clearTimeout(OR_POLL); OR_POLL=null; return; }
+  clearTimeout(OR_POLL);
+  OR_POLL=setTimeout(()=>{ OR_POLL=null; if(OR_POLL_N>0) OR_POLL_N--; if(document.hidden || !$('or_recent') || !$('or_recent').offsetParent){ orPollSync(); return; } loadOrRecent(); }, 10000);
+}
+async function orCmdAdd(data, okMsg){
+  try{ const j=await rpc('fn_store_ec_cmd_add',{p_code:CODE,p_data:data}); toast(okMsg||`명령 #${j.cmd.id} 을 넣었습니다 — 확장 프로그램이 1분 안에 처리합니다`,'ok'); OR_POLL_N=30; loadOrRecent(); return true; }
+  catch(e){ toast(String(e.message||e),'bad'); return false; }
+}
+async function orCmdCancel(id){
+  try{ await rpc('fn_store_ec_cmd_cancel',{p_code:CODE,p_id:id,p_reason:'상담센터에서 취소'}); toast('명령을 취소했습니다','ok'); }catch(e){ toast(String(e.message||e),'bad'); }
+  loadOrRecent();
+}
+/* 판매 확인 — 화면에 보이는 '판매 확인 전' 전표의 날짜마다 한 번씩 (그날 이카운트 목록을 통째로 읽는다) */
+async function orScan(){
+  const days=[...new Set(OR_ROWS.filter(r=>r.status==='sent'&&r.slip&&!r.sold_at).map(r=>String(r.slip).slice(0,8)))].filter(d=>/^\d{8}$/.test(d)).slice(0,7);
+  if(!days.length) return toast('판매 확인할 전표가 없습니다','bad');
+  let ok=0, msg='';
+  for(const d of days){ try{ await rpc('fn_store_ec_cmd_add',{p_code:CODE,p_data:{kind:'scan',slip:d+'-0',reason:'판매 완료 확인 (상담센터)'}}); ok++; }catch(e){ msg=String(e.message||e); } }
+  toast(ok?`${ok}일치 판매 확인을 넣었습니다 — 확장 프로그램이 1분 안에 읽어 옵니다`:(msg||'넣지 못했습니다'), ok?'ok':'bad');
+  OR_POLL_N=30; loadOrRecent();
+}
+/* 확인은 바로, 수정·삭제는 사유를 받는 창을 거친다 (브라우저 기본 확인창은 쓰지 않는다) */
+function orCmd(kind, id){
+  const r=OR_ROWS.find(x=>x.id===id); if(!r) return;
+  if(kind==='check') return orCmdAdd({kind:'check',queue_id:id});
+  const edit = kind==='edit';
+  const mask=document.createElement('div'); mask.className='ecdlg-mask';
+  const close=()=>{ mask.remove(); document.removeEventListener('keydown',onKey,true); };
+  const onKey=e=>{ if(e.key==='Escape' && !mask.dataset.busy){ e.stopPropagation(); close(); } };
+  document.addEventListener('keydown',onKey,true);
+  mask.innerHTML=`<div class="ecdlg" role="dialog" aria-modal="true">
+    <div class="hd"><div class="ic"><svg viewBox="0 0 24 24"><path d="M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg></div>
+      <div><h4>${edit?'이카운트 전표를 지우고 다시 보냅니다':'이카운트 전표를 삭제합니다'}</h4><p>전표 <b>${esc(r.slip)}</b> · ${esc(r.channel||'')} ${esc(r.order_no||'')} · ${Number(r.qty||0).toLocaleString()}개</p></div></div>
+    <div class="bd">
+      <ul>
+        <li>이카운트 주문서조회에서 이 전표가 <b>실제로 삭제</b>됩니다. 확장 프로그램이 거래처·수량·금액이 데이터센터 기록과 같은지 본 뒤에만 지웁니다.</li>
+        ${edit?'<li class="ok">지운 뒤 이 주문서는 <b>전송 대기</b>로 돌아옵니다. 내용을 고쳐 다시 [전송]하세요.</li>'
+              :'<li>지운 뒤 이 주문서는 <b>취소</b>가 되고, 이미 빠진 재고가 있으면 되돌립니다.</li>'}
+        <li>이카운트에 로그인된 PC 의 확장 프로그램이 1분 안에 처리합니다. 결과는 이 줄에 표시됩니다.</li>
+      </ul>
+      <label class="orrs">사유 <input type="text" id="orWhy" maxlength="120" placeholder="예: 수량 잘못 입력 · 고객 취소"></label>
+    </div>
+    <div class="ft"><button class="btn ghost" id="orNo">닫기</button><button class="btn ${edit?'':'danger'}" id="orGo" disabled>${edit?'지우고 다시 보내기':'전표 삭제'} 명령</button></div></div>`;
+  document.body.appendChild(mask);
+  const why=mask.querySelector('#orWhy'), go=mask.querySelector('#orGo');
+  why.oninput=()=>{ go.disabled = why.value.trim().length<2; };
+  mask.querySelector('#orNo').onclick=close;
+  mask.addEventListener('click',e=>{ if(e.target===mask && !mask.dataset.busy) close(); });
+  go.onclick=async()=>{ mask.dataset.busy='1'; go.disabled=true; const ok=await orCmdAdd({kind,queue_id:id,reason:why.value.trim()}); delete mask.dataset.busy; if(ok) close(); else go.disabled=false; };
+  setTimeout(()=>why.focus(),50);
+}
 /* 담당자 전송 — 확인창(ecSend)을 거친다. 전송 후엔 이 화면에서 못 되돌린다는 걸 창에서 말해 준다 */
 function orSend(ids){
   const list = ids || OR_PENDING; if(!list.length) return toast('전송할 주문서가 없습니다','bad');
