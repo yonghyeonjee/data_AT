@@ -1161,6 +1161,21 @@ html.fs-big .card h2{flex-direction:column;align-items:flex-start;gap:4px}
 .lk-badges{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:6px}
 .lk-badges button{min-height:40px;border-radius:8px;border:1px solid var(--accent);background:var(--accent);color:#fff;font-weight:700;padding:0 10px;cursor:pointer;font-size:calc(12.5px * var(--font-scale))}
 .lk-badges button.ghost{background:#fff;color:var(--ink-2);border-color:var(--line-2)}
+/* 행운권 등록·부여 (mvp_389) */
+.lk-ichips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.lk-ichips button{min-height:40px;border-radius:999px;border:1px solid var(--line-2);background:#fff;font-weight:700;padding:0 12px;cursor:pointer;color:var(--ink-2)}
+.lk-ichips button.on{border-color:var(--accent);background:var(--accent-soft,#E8EEFB);color:var(--accent)}
+.lk-memnote{margin-top:6px;font-size:calc(12.5px * var(--font-scale));color:#8A5D00;background:var(--warn-soft);border-radius:10px;padding:6px 10px}
+.lk-st button.got{opacity:.5}
+.lk-cs{display:flex;align-items:center;gap:10px;min-height:44px;margin-top:10px;font-weight:700;cursor:pointer}
+.lk-cs input{width:20px;height:20px;accent-color:var(--accent)}
+.lk-adr{font-size:calc(12.5px * var(--font-scale));color:var(--ink-2);margin-top:4px}
+.lk-done .btn{margin-top:8px;width:auto;min-height:40px}
+.csv-lk{margin-top:14px;border:1px solid var(--warn);background:var(--warn-soft);border-radius:12px;padding:10px 12px}
+.csv-lk b{display:block}
+.csv-lk small{color:var(--ink-2)}
+.csv-lk .btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.csv-lk .btn{width:auto;min-height:40px}
 /* 상담 목록 ↔ 상담 입력 전환 · 잔디 문의 카드 (2026-11-18) */
 .iswitch{margin-bottom:12px;max-width:420px}
 .iswitch button{font-weight:700}
@@ -1611,6 +1626,7 @@ try{ if(localStorage.getItem('staff_code') && (sessionStorage.getItem('st_open')
     <p class="csv-state" id="cDoneState"></p>
     <div class="csv-l">어디서 다시 보나요</div>
     <ul class="csv-where" id="cDoneList"></ul>
+    <div class="csv-lk hidden" id="cDoneLucky"></div>
     <div class="btns" style="display:flex;gap:8px;margin-top:16px"><button type="button" class="btn ghost" style="width:auto;min-width:112px" onclick="cDoneClose()">새 상담 이어서 입력</button><button type="button" class="btn" id="cDoneGo" style="width:auto;min-width:112px;margin-left:auto" onclick="cDoneClose(true)">상담 목록에서 보기</button></div>
   </div>
 </div>
@@ -1688,7 +1704,7 @@ try{ if(localStorage.getItem('staff_code') && (sessionStorage.getItem('st_open')
       <button class="tab" data-tab="stats" data-perm="consult">상담 현황</button>
       <button class="tab" data-tab="leave" data-mgr="1">일정(휴가)</button>
       <button class="tab" data-tab="display" data-perm="shop">디스플레이 관리</button>
-      <button class="tab" data-tab="lucky" data-perm="shop">행운 이벤트</button>
+      <button class="tab" data-tab="lucky" data-perm="shop">행운권</button>
       <button class="tab" data-tab="report" data-perm="report">판매현황</button>
       <button class="tab" data-tab="online" data-perm="channel">온라인</button>
       <button class="tab" data-tab="assign" data-mgr="1">배정</button>
@@ -2206,8 +2222,8 @@ try{ if(localStorage.getItem('staff_code') && (sessionStorage.getItem('st_open')
   </section>
   <section class="panel hidden" id="tab-lucky">
     <div class="card" id="lkCard">
-      <h2>행운 이벤트 <span id="lkSub"></span></h2>
-      <p class="note-in" style="margin-top:0"><b>행운권만 진행</b> · <b>마케팅 정보 수신 동의 고객만</b> 행운권을 받습니다. 단계마다 <b>총 장수</b>까지 채워 줍니다 — <b>참여 등록 총 1장</b>(온라인 등록과 같음) · <b>상담 완료 총 2장</b>(온라인 등록 고객은 1장 더) · <b>구매 예약 총 5장</b>. 이미 받은 장수는 빼고 나가며, 같은 단계를 또 눌러도 더 나가지 않습니다. 고객은 휴대폰으로 <b>고객 화면</b>을 열어 <b>이름 + 휴대폰 번호</b>로 행운권 번호를 확인합니다. <b>추첨은 1월 31일</b> — 관리자 화면에서 [추첨하기]를 누르면 발표 화면에 나오고, 당첨 고객에게 경품을 드리면 아래 목록에서 <b>[지급 완료]</b>를 누르세요.</p>
+      <h2>행운권 <span id="lkSub"></span></h2>
+      <p class="note-in" style="margin-top:0"><b>행운권</b> = 마케팅 정보 수신 동의 고객 누구나 · 단계마다 받는 장수 <b id="lkRuleTxt">등록 1장 · 상담 완료 2장 · 구매 예약 2장 · 구매 완료 3장</b> · 같은 단계는 <b>한 달에 한 번</b>(12월에 받은 고객도 1월에 다시). <b>추첨 대상</b> = 세부 내용(관심 상품군 · 주소) + <b>삼성멤버십 회원</b>(DPS 확인 또는 [DPS 등록 완료]) + 마케팅 동의. 상담 입력에서 상태를 <b>상담완료</b>로 저장하면 상담 완료 행운권, <b>판매 완료</b>면 구매 완료 행운권까지 저절로 나갑니다(같은 번호로 등록된 고객). 추첨 <b>1월 31일</b> — 관리자 화면 › 프로모션 관리 [추첨하기].</p>
       <div class="lk-stats" id="lkStats"></div>
       <div class="lk-links">
         <button type="button" class="btn sm ghost" onclick="window.open(LK_URL,'sat_lucky','noopener')">고객 화면 ↗</button>
@@ -2216,26 +2232,33 @@ try{ if(localStorage.getItem('staff_code') && (sessionStorage.getItem('st_open')
       </div>
     </div>
     <div class="card" id="lkGive">
-      <h2>행운권 주기 <span>참여 등록 · 상담 완료</span></h2>
-      <div class="two">
+      <h2>행운권 등록 · 부여 <span>온라인 · 전화 · 카카오 · 방문 고객 모두</span></h2>
+      <div class="lk-q" style="margin-top:0">등록 경로</div>
+      <div class="seg sm" id="lk_ch" role="radiogroup" aria-label="등록 경로" style="margin-top:6px"><button type="button" role="radio" aria-checked="false" data-v="온라인" onclick="lkPick('lk_ch',this);lkChSync()">온라인</button><button type="button" role="radio" aria-checked="false" data-v="전화" onclick="lkPick('lk_ch',this);lkChSync()">전화</button><button type="button" role="radio" aria-checked="false" data-v="카카오" onclick="lkPick('lk_ch',this);lkChSync()">카카오(테스트)</button><button type="button" role="radio" aria-checked="true" class="on" data-v="방문" onclick="lkPick('lk_ch',this);lkChSync()">방문</button></div>
+      <div class="two" style="margin-top:10px">
         <div><label for="lk_name">고객 이름</label><input class="in" id="lk_name" maxlength="20" autocomplete="off" placeholder="홍길동"></div>
         <div><label for="lk_phone">휴대폰 번호</label><input class="in" id="lk_phone" type="tel" inputmode="numeric" maxlength="13" autocomplete="off" placeholder="010-0000-0000" oninput="this.value=lkPh(this.value);lkChkSoon()"></div>
       </div>
       <div class="lk-chk hidden" id="lk_chk" aria-live="polite"></div>
-      <div class="lk-q">삼성멤버십 (DPS 고객 등록)</div>
+      <div class="lk-q">삼성멤버십 (DPS 고객 등록) <small style="font-weight:500;color:var(--muted)">추첨 필수</small></div>
       <div class="seg sm" id="lk_mem" role="radiogroup" aria-label="삼성멤버십 가입" style="margin-top:6px"><button type="button" role="radio" aria-checked="false" data-v="member" onclick="lkMem(this)">이미 회원</button><button type="button" role="radio" aria-checked="false" data-v="join" onclick="lkMem(this)">오늘 가입</button><button type="button" role="radio" aria-checked="false" data-v="no" onclick="lkMem(this)">가입 안 함</button></div>
+      <div class="lk-memnote">삼성멤버십 가입 시 휴대폰 인증이 필요하여 통화나 방문이 필요할 수 있습니다.</div>
+      <div class="lk-q">세부 내용 <small style="font-weight:500;color:var(--muted)">추첨 필수 · 이미 등록한 고객은 비워 두면 그대로</small></div>
+      <div class="lk-ichips" id="lk_int" role="group" aria-label="관심 상품군"></div>
+      <input class="in" id="lk_adr" maxlength="200" style="margin-top:8px" placeholder="주소 (동 · 호수까지 · 삼성멤버십 등록에 필요)" aria-label="주소" autocomplete="off">
       <div class="lk-cons" id="lk_cons">
-        <label><input type="checkbox" id="lk_pv"><span><b style="color:var(--bad)">[필수]</b> 개인정보 수집·이용 동의 <small>이름·번호 · 이벤트 진행·경품 지급 · 종료 후 6개월</small></span></label>
-        <label><input type="checkbox" id="lk_mk"><span><b style="color:var(--bad)">[행운권 필수]</b> 마케팅 정보 수신 동의 <small>문자·전화 · CRM 수신 동의로 저장 · 동의 없으면 행운권 0장</small></span></label>
-        <label><input type="checkbox" id="lk_mc"><span>[선택] 삼성멤버십 가입 동의 <small>삼성전자㈜ 제공 · DPS 고객 등록</small></span></label>
+        <label><input type="checkbox" id="lk_pv"><span><b style="color:var(--bad)">[필수]</b> 개인정보 수집·이용 동의 <small>이름 · 번호 · 주소 · 관심 상품군 · 이벤트 진행 · 경품 지급 · 종료 후 6개월</small></span></label>
+        <label><input type="checkbox" id="lk_mk"><span><b style="color:var(--bad)">[행운권 · 추첨 필수]</b> 마케팅 정보 수신 동의 <small>문자 · 전화 · CRM 수신 동의로 저장 · 동의 없으면 행운권 0장</small></span></label>
+        <label><input type="checkbox" id="lk_mc"><span>[선택] 삼성멤버십 가입 동의 <small>삼성전자㈜ 제공 · 이름 · 번호 · 주소 · DPS 고객 등록</small></span></label>
       </div>
-      <div class="lk-q">행운권 단계 <small style="font-weight:500;color:var(--muted)">총 장수까지 채움 · 이미 받은 장수는 뺌</small></div>
-      <div class="seg sm" id="lk_st" role="radiogroup" aria-label="행운권 단계" style="margin-top:6px"><button type="button" role="radio" aria-checked="true" class="on" data-v="join" onclick="lkSt(this)">참여 등록 · 총 1장</button><button type="button" role="radio" aria-checked="false" data-v="consult" onclick="lkSt(this)">상담 완료 · 총 2장</button><button type="button" role="radio" aria-checked="false" data-v="reserve" onclick="lkSt(this)">구매 예약 · 총 5장</button></div>
+      <div class="lk-q">부여 항목 <small style="font-weight:500;color:var(--muted)">등록 1장은 항상 같이 · 이번 달에 받은 항목은 흐리게</small></div>
+      <div class="seg sm lk-st" id="lk_st" role="radiogroup" aria-label="부여 항목" style="margin-top:6px"></div>
       <div id="lk_tkOpt" class="hidden" style="margin-top:10px">
-        <div class="seg sm" id="lk_rs" role="radiogroup" aria-label="행운권 사유"><button type="button" role="radio" aria-checked="true" class="on" data-v="구독 상담 완료" onclick="lkRs(this)">구독 상담 완료</button><button type="button" role="radio" aria-checked="false" data-v="혼수·입주·이사 상담 완료" onclick="lkRs(this)">혼수·입주·이사 상담 완료</button></div>
+        <div class="seg sm" id="lk_rs" role="radiogroup" aria-label="상담 종류"><button type="button" role="radio" aria-checked="true" class="on" data-v="구독 상담 완료" onclick="lkRs(this)">구독 상담 완료</button><button type="button" role="radio" aria-checked="false" data-v="혼수·입주·이사 상담 완료" onclick="lkRs(this)">혼수·입주·이사 상담 완료</button></div>
         <input class="in" id="lk_ref" maxlength="80" style="margin-top:8px" placeholder="메모 (선택 · 예: 냉장고 구독 상담 · 예약 품목)" aria-label="메모">
       </div>
-      <button type="button" class="btn" id="lkGo" style="margin-top:12px" onclick="lkIssue()">주기</button>
+      <label class="lk-cs hidden" id="lk_csRow"><input type="checkbox" id="lk_cs"><span>구독 문의 (행운권)으로 넘기기 <small style="font-weight:500;color:var(--muted)">전화 · 카카오 · 온라인 고객 중 상담이 필요한 고객만 · 순번 배정 · 잔디 알림 (방문 고객은 응대한 직원이 바로 상담)</small></span></label>
+      <button type="button" class="btn" id="lkGo" style="margin-top:12px" onclick="lkIssue()">저장</button>
       <div id="lkDone"></div>
     </div>
     <div class="card" id="lkListCard">
@@ -5351,13 +5374,54 @@ function lvRenderList(){
 }
 /* ── 행운 이벤트 (mvp_290 · mvp_380 행운권만) — 행운권 주기 · 지급 완료 표시 · 잘못 준 것 취소. 당첨은 1/31 추첨 ── */
 const LK_URL=location.origin+'/lucky/';
-let LK=null, LK_SP=0, LK_TK=0, LK_ST='join';
+let LK=null, LK_ST='join', LK_GOT=[];
 const lkNo=n=>'No.'+String(n).padStart(4,'0');
 function lkPh(v){ const d=String(v||'').replace(/\D/g,'').slice(0,11); if(d.length<4) return d; if(d.length<8) return d.slice(0,3)+'-'+d.slice(3); return d.slice(0,3)+'-'+d.slice(3,d.length-4)+'-'+d.slice(-4); }
-/* 행운권 단계 — 참여 등록 총 1장 · 상담 완료 총 2장 · 구매 예약 총 5장 (DB 가 이미 받은 장수를 빼고 채움 · 마케팅 동의 고객만) */
-function lkStep(){}
-function lkSt(b){ if(!b) b=document.querySelector('#lk_st button'); LK_ST=b.dataset.v;
-  document.querySelectorAll('#lk_st button').forEach(x=>{ x.classList.toggle('on',x===b); x.setAttribute('aria-checked',x===b); });
+/* 부여 항목 — 회차 규칙(LK.event.rules) 단추 · 등록 경로 · 관심 상품군 (mvp_389) */
+const LK_ICATS=['TV','냉장고','김치냉장고','세탁기·건조기','에어컨','식기세척기','청소기','공기청정기','정수기','에어드레서','인덕션·오븐','휴대폰·PC','기타'];
+const lkRules=()=>(LK&&LK.event&&LK.event.rules)||[{code:'join',label:'등록',n:1},{code:'consult',label:'상담 완료',n:2},{code:'reserve',label:'구매 예약',n:2},{code:'buy',label:'구매 완료',n:3}];
+function lkPick(id,b){ document.querySelectorAll('#'+id+' button').forEach(x=>{ x.classList.toggle('on',x===b); x.setAttribute('aria-checked',x===b); }); }
+/* 행운권 확인 링크 문자 — 내 폰 문자앱 (템플릿 lucky_link · 관리자 문자 템플릿에서 고침) */
+const LK_SMS_BODY=n=>`[삼성스토어 시흥]\n${n||''} 고객님, 행운권 등록 완료\n\n▶ 내 행운권 확인\n${LK_URL}\n(이름 · 휴대폰 번호로 확인)\n\n· 1월 31일 추첨\n· 추첨 대상: 세부 내용(관심 상품군 · 주소) + 삼성멤버십 회원 + 마케팅 동의\n· 삼성멤버십 가입 시 휴대폰 인증이 필요하여 통화나 방문이 필요할 수 있습니다.`;
+function lkSms(name, phone){ smsCompose({name:name||'', phone:/\*/.test(phone||'')?'':String(phone||'').replace(/\D/g,''), template:'lucky_link', body:LK_SMS_BODY(name)}); }
+/* 상담 저장 후 [행운권 등록 · 지급] — 상담 입력 값으로 행운권 탭을 채운다 (동의 · 삼성멤버십은 고객 확인 후 직원이 체크) */
+const LK_CH_MAP={store_visit:'방문',kakao:'카카오',naver:'온라인',homepage:'온라인',gas_subscribe:'온라인',gas_b2b_subscribe:'온라인',vms:'전화',rental:'전화',lucky:'온라인'};
+const LK_CAT_MAP=c=>{ c=String(c||''); if(/김치/.test(c)) return '김치냉장고'; if(/냉장|냉동|페어킷/.test(c)) return '냉장고'; if(/세탁|건조/.test(c)) return '세탁기·건조기';
+  if(/TV|사운드|벽걸이/.test(c)) return 'TV'; if(/에어컨/.test(c)) return '에어컨'; if(/식기/.test(c)) return '식기세척기'; if(/청소/.test(c)) return '청소기'; if(/공기/.test(c)) return '공기청정기';
+  if(/정수/.test(c)) return '정수기'; if(/드레서/.test(c)) return '에어드레서'; if(/인덕션|오븐|후드|큐커/.test(c)) return '인덕션·오븐'; if(/폰|PC|갤럭시|노트북|탭/.test(c)) return '휴대폰·PC'; return '기타'; };
+let LK_FROM=null;
+function lkCanTab(){ const b=document.querySelector('.tab[data-tab="lucky"]'); return !!(b&&!b.classList.contains('hidden')); }
+function lkDoneBox(p){
+  const box=$('cDoneLucky'); if(!box) return; LK_FROM=null;
+  if(!lkCanTab()){ box.classList.add('hidden'); return; }
+  const ph=String(p.customer_phone||'').replace(/\D/g,''), st=p.result==='구매완료'?'buy':p.result==='상담완료'?'consult':'join';
+  LK_FROM={name:p.customer_name||'', phone:ph, ch:LK_CH_MAP[p.channel_code]||'온라인', st, cats:String(p.interest_category||'').split(',').map(x=>x.trim()).filter(Boolean)};
+  const lbl={buy:'구매 완료',consult:'상담 완료',join:'등록'}[st];
+  box.innerHTML=`<b>🎟️ 행운권 · ${esc(LK_FROM.name||'고객')}</b><small>${st==='join'?'등록 1장':`등록 + ${lbl}`} · 이미 등록된 고객은 상담 상태(상담완료 · 판매 완료)로 저절로 지급 · 처음인 고객은 아래 [행운권 등록 · 지급]에서 동의 · 삼성멤버십 확인 후 저장</small>`
+    +`<div class="btns"><button type="button" class="btn" onclick="lkFromConsult()">행운권 등록 · 지급</button>${ph?`<button type="button" class="btn ghost" onclick="lkSms(LK_FROM.name,LK_FROM.phone)">행운권 확인 링크 문자</button>`:''}</div>`;
+  box.classList.remove('hidden');
+}
+function lkFromConsult(){
+  const f=LK_FROM; if(!f) return; $('cDoneDlg').classList.add('hidden');
+  goTab('lucky');
+  setTimeout(()=>{
+    $('lk_name').value=f.name; $('lk_phone').value=lkPh(f.phone);
+    const cb=document.querySelector(`#lk_ch button[data-v="${f.ch}"]`); if(cb){ lkPick('lk_ch',cb); lkChSync(); }
+    LK_ST=f.st; lkStDraw(); const sb=document.querySelector(`#lk_st button[data-v="${f.st}"]`); if(sb) lkSt(sb);
+    const want=new Set(f.cats.map(LK_CAT_MAP)); document.querySelectorAll('#lk_int button').forEach(b=>b.classList.toggle('on',want.has(b.dataset.v)));
+    if(f.phone) lkChkSoon();
+    $('lkGive').scrollIntoView({behavior:'smooth',block:'start'});
+    toast('상담 내용으로 채웠습니다 — 동의 · 삼성멤버십 · 주소 확인 후 [저장]','ok');
+  },350);
+}
+function lkChSync(){ const b=document.querySelector('#lk_ch button.on'), v=b?b.dataset.v:'방문'; $('lk_csRow').classList.toggle('hidden',v==='방문'); if(v==='방문') $('lk_cs').checked=false; }
+function lkStDraw(){
+  $('lk_st').innerHTML=lkRules().map(r=>`<button type="button" role="radio" data-v="${esc(r.code)}" class="${r.code===LK_ST?'on':''}${LK_GOT.includes(r.code)?' got':''}" aria-checked="${r.code===LK_ST}" onclick="lkSt(this)" title="${LK_GOT.includes(r.code)?'이번 달에 이미 받음':''}">${esc(r.label)} · ${r.n}장${LK_GOT.includes(r.code)?' ✓':''}</button>`).join('');
+  $('lkRuleTxt').textContent=lkRules().map(r=>`${r.label} ${r.n}장`).join(' · ');
+  if(!$('lk_int').children.length) $('lk_int').innerHTML=LK_ICATS.map(c=>`<button type="button" data-v="${esc(c)}" onclick="this.classList.toggle('on')">${esc(c)}</button>`).join('');
+}
+function lkSt(b){ if(!b){ LK_ST='join'; lkStDraw(); b=document.querySelector('#lk_st button'); } LK_ST=b.dataset.v;
+  lkPick('lk_st',b);
   $('lk_tkOpt').classList.toggle('hidden',LK_ST==='join'); $('lk_rs').classList.toggle('hidden',LK_ST!=='consult'); }
 function lkRs(b){ document.querySelectorAll('#lk_rs button').forEach(x=>{ x.classList.toggle('on',x===b); x.setAttribute('aria-checked',x===b); }); }
 function lkCopy(){ try{ navigator.clipboard.writeText(LK_URL).then(()=>toast('고객 화면 주소를 복사했습니다','ok'),()=>toast(LK_URL)); }catch(e){ toast(LK_URL); } }
@@ -5369,36 +5433,30 @@ async function loadLucky(){
   lkRender();
 }
 function lkRender(){
-  if(!LK||!LK.event){ $('lkSub').textContent='진행 중인 회차가 없습니다'; $('lkStats').innerHTML=''; $('lkList').innerHTML='<div class="empty">관리자 화면 › 행운 이벤트에서 회차를 만들어 주세요.</div>'; $('lkGo').disabled=true; return; }
-  const e=LK.event, s=LK.stats||{}, sr=s.spin_ranks||{};
-  $('lkGo').disabled=false;
+  if(!LK||!LK.event){ $('lkSub').textContent='진행 중인 회차가 없습니다'; $('lkStats').innerHTML=''; $('lkList').innerHTML='<div class="empty">관리자 화면 › 프로모션 관리에서 회차를 만들어 주세요.</div>'; $('lkGo').disabled=true; return; }
+  const e=LK.event, s=LK.stats||{};
+  $('lkGo').disabled=false; lkStDraw();
   $('lkSub').textContent=`${e.name} · ${lkMd(e.start_date)} ~ ${lkMd(e.end_date)} · 럭키드로우 추첨 ${lkMd(e.draw_date)||'미정'}${e.drawn?' · 추첨 끝':''}`;
   $('lkStats').innerHTML=[
     [s.entrants||0,`참여 고객${s.entrants_today?' · 오늘 +'+s.entrants_today:''}`],
     [e.drawn?'추첨 끝':(e.draw_date?lkDday(e.draw_date):'-'),`럭키드로우 추첨${e.draw_date?' · '+lkMd(e.draw_date):''}`],
-    [`${s.tickets||0}장`,`행운권${s.tickets_today?' · 오늘 +'+s.tickets_today:''} · 목표 ${e.expect_tickets||'-'}장`],
-    [s.dps_need||0,`DPS 등록 필요 · 마케팅 동의 ${s.marketing_ok||0} · 고객 직접 등록 ${s.self_reg||0}`]].map(([b,t])=>`<div><b>${esc(b)}</b><span>${esc(t)}</span></div>`).join('');
+    [`${s.tickets||0}장`,`행운권${s.tickets_today?' · 오늘 +'+s.tickets_today:''} · 추첨 대상 고객 행운권 ${s.tickets_eligible||0}장`],
+    [`${s.eligible||0}명`,`추첨 대상 · 세부 내용 ${s.detail||0} · 멤버십 확인 ${s.member||0} · DPS 등록 필요 ${s.dps_need||0} · 구독 문의 ${s.consult_req||0}`]].map(([b,t])=>`<div><b>${esc(b)}</b><span>${esc(t)}</span></div>`).join('');
   const rows=LK.rows||[];
   $('lkCnt').textContent=($('lk_q').value.trim()?'찾은 결과 ':'최근 순 ')+rows.length+'명';
-  $('lkList').innerHTML=rows.length?rows.map(lkRow).join(''):'<div class="empty">아직 참여 고객이 없습니다. 위 [주기]로 첫 고객을 넣어 보세요.</div>';
+  $('lkList').innerHTML=rows.length?rows.map(lkRow).join(''):'<div class="empty">아직 참여 고객이 없습니다. 위 [저장]으로 첫 고객을 넣어 보세요.</div>';
 }
 function lkRow(r){
-  const sp=(r.spins||[]).map(x=>{
-    if(x.void) return `<span class="lk-chip off">즉석뽑기 취소</span>`;
-    if(!x.used_at) return `<span class="lk-chip"><span class="st">즉석뽑기 미사용</span><button type="button" class="x" onclick="lkMark('spin',${x.id},'void')">취소</button></span>`;
-    return `<span class="lk-chip${x.rank>0?' win':''}"><span class="st">${x.rank>0?x.rank+'등 ':''}${esc(x.label||'')}</span><span class="no">${esc(x.coupon||'')}</span>`
-      +(x.redeemed_at?`<button type="button" onclick="lkMark('spin',${x.id},'unredeem')" title="지급 완료 되돌리기">지급 완료 ✓</button>`:`<button type="button" class="go" onclick="lkMark('spin',${x.id},'redeem')">지급 완료</button>`)+`</span>`; }).join('');
   const tk=(r.tickets||[]).map(t=>{
     if(t.void) return `<span class="lk-chip off"><span class="no">${lkNo(t.no)}</span>취소</span>`;
-    let st='', act='';
-    if(t.mode==='instant') st=t.revealed?(t.rank>0?`${t.rank}등 ${esc(t.label||'')}`:'미당첨'):'고객 미확인';
-    else st=LK.event.drawn?(t.rank>0?`${t.rank}등 ${esc(t.label||'')}`:'미당첨'):'추첨 대기';
-    const win=t.rank>0;
+    const win=t.rank>0, st=LK.event.drawn?(win?`${t.rank}등 ${esc(t.label||'')}`:'미당첨'):esc(t.reason||'행운권');
+    let act='';
     if(win) act=t.redeemed_at?`<button type="button" onclick="lkMark('ticket',${t.id},'unredeem')">지급 완료 ✓</button>`:`<button type="button" class="go" onclick="lkMark('ticket',${t.id},'redeem')">지급 완료</button>`;
-    else if(!t.revealed && !(t.mode==='draw'&&LK.event.drawn)) act=`<button type="button" class="x" onclick="lkMark('ticket',${t.id},'void')">취소</button>`;
-    return `<span class="lk-chip${win?' win':''}" title="${esc((t.reason||'')+(t.ref?' · '+t.ref:'')+(t.issued_by?' · '+t.issued_by:''))}"><span class="no">${lkNo(t.no)}</span><span class="st">${st}</span>${act}</span>`; }).join('');
-  return `<div class="lk-it"><div class="lk-hd"><b>${esc(r.name)}</b><span>${esc(r.phone||'')}</span><small>${esc(r.created_by||'')} · ${esc(fmtWhen(r.created_at).join(' '))}</small></div>`
-    +lkBadges(r)+`<div class="lk-chips">${sp}${tk}${!sp&&!tk?'<span class="lk-chip">등록만 됨</span>':''}</div></div>`;
+    else if(!LK.event.drawn) act=`<button type="button" class="x" onclick="lkMark('ticket',${t.id},'void')">취소</button>`;
+    return `<span class="lk-chip${win?' win':''}" title="${esc((t.ym||'')+' · '+(t.reason||'')+(t.ref?' · '+t.ref:'')+(t.issued_by?' · '+t.issued_by:''))}"><span class="no">${lkNo(t.no)}</span><span class="st">${st}${t.ym?` <small style="font-weight:500;color:var(--muted)">${esc(String(t.ym).slice(5).replace(/^0/,''))}월</small>`:''}</span>${act}</span>`; }).join('');
+  return `<div class="lk-it"><div class="lk-hd"><b>${esc(r.name)}</b><span>${esc(r.phone||'')}</span><small>${esc(r.channel||(r.self_reg?'온라인':'방문'))} · ${esc(r.created_by||'')} · ${esc(fmtWhen(r.created_at).join(' '))}</small></div>`
+    +lkBadges(r)+(r.interest||r.address?`<div class="lk-adr">${r.interest?'관심 '+esc(r.interest):''}${r.interest&&r.address?' · ':''}${r.address?'주소 '+esc(r.address):''}</div>`:'')
+    +`<div class="lk-chips">${tk||'<span class="lk-chip">등록만 됨</span>'}</div></div>`;
 }
 /* 멤버십·동의 (mvp_292) — 번호를 적으면 DPS 등록 여부(현재 수집 데이터)와 이 회차 등록·동의를 보여 주고, 멤버십 답·동의를 같이 저장한다 */
 let LK_CHK_T=null, LK_CHK_PV=false;
@@ -5406,7 +5464,7 @@ function lkMem(b){ document.querySelectorAll('#lk_mem button').forEach(x=>{ cons
   if(b&&b.dataset.v==='join') $('lk_mc').checked=true; }
 function lkCons(){ const b=document.querySelector('#lk_mem button.on');
   return {privacy:$('lk_pv').checked, marketing:$('lk_mk').checked, member_consent:$('lk_mc').checked, member_answer:b?b.dataset.v:null}; }
-function lkConsReset(){ ['lk_pv','lk_mk','lk_mc'].forEach(i=>{ $(i).checked=false; }); document.querySelectorAll('#lk_mem button').forEach(x=>{ x.classList.remove('on'); x.setAttribute('aria-checked',false); });
+function lkConsReset(){ LK_GOT=[]; ['lk_pv','lk_mk','lk_mc'].forEach(i=>{ $(i).checked=false; }); document.querySelectorAll('#lk_mem button').forEach(x=>{ x.classList.remove('on'); x.setAttribute('aria-checked',false); });
   LK_CHK_PV=false; $('lk_chk').classList.add('hidden'); $('lk_chk').innerHTML=''; }
 function lkDpsTxt(d){ if(!d) return ''; if(!d.reg) return '<b class="no">DPS 미등록</b>';
   return `<b class="ok">DPS 등록</b> · ${d.member?`삼성멤버십 <b>${esc(d.grade||'회원')}</b>`:'멤버십 미가입'}${d.marketing?` · DPS 마케팅 ${esc(d.marketing)}`:''}${d.checked?` <span style="color:var(--muted)">(${esc(String(d.checked).slice(5).replace('-','/'))} DPS 기준)</span>`:''}`; }
@@ -5417,9 +5475,12 @@ async function lkChk(ph){
   const d=r.dps||{}, en=r.entrant;
   LK_CHK_PV=!!(en&&en.privacy);
   let h=lkDpsTxt(d)+(d.crm_mkt?' · CRM 마케팅 동의 ✓':'');
-  if(en) h+=`<br>이 행사에 ${en.self_reg?'<b>고객이 직접 등록</b>':'등록됨'} (${esc(en.name)}) · 행운권 ${en.tickets}장`
-    +` · 동의: 개인정보 ${en.privacy?'✓':'✗'} · 마케팅 ${en.marketing_ok?'✓':'✗'} · 멤버십 가입 ${en.member_consent?'✓':'✗'}`;
+  const nd=(en&&en.need)||{};
+  if(en) h+=`<br>이 행사에 ${en.self_reg?'<b>고객이 직접 등록</b>':'등록됨'} (${esc(en.name)}${en.channel?' · '+esc(en.channel):''}) · 행운권 ${en.tickets}장`
+    +` · 동의: 개인정보 ${en.privacy?'✓':'✗'} · 마케팅 ${en.marketing_ok?'✓':'✗'} · 멤버십 가입 ${en.member_consent?'✓':'✗'}`
+    +`<br>추첨 대상 ${nd.ok?'<b class="ok">✓</b>':'<b class="no">아직</b>'} · 세부 내용 ${nd.detail?'✓':'✗'}${en.interest?' ('+esc(en.interest)+')':''} · 삼성멤버십 ${nd.member?'✓':'✗'} · 마케팅 ${nd.marketing?'✓':'✗'}${en.consult_id?` · 구독 문의 #${en.consult_id}`:''}`;
   else h+='<br>이 행사에 처음 오신 고객입니다';
+  LK_GOT=(en&&en.got)||[]; lkStDraw();
   $('lk_chk').innerHTML=h; $('lk_chk').classList.remove('hidden');
   /* 고른 적 없으면 DPS·고객 답으로 미리 고른다 */
   if(!document.querySelector('#lk_mem button.on')){
@@ -5438,6 +5499,11 @@ function lkBadges(r){
   h+=`<span class="lk-badge${r.marketing_ok?' ok':''}">마케팅 ${r.marketing_ok?'동의':'미동의'}</span>`;
   if(!r.privacy) h+='<span class="lk-badge warn">개인정보 동의 없음</span>';
   if(r.self_reg) h+='<span class="lk-badge">고객 직접 등록</span>';
+  const nd=r.need||{};
+  h=`<span class="lk-badge ${nd.ok?'ok':'warn'}" title="세부 내용 ${nd.detail?'✓':'✗'} · 삼성멤버십 ${nd.member?'✓':'✗'} · 마케팅 ${nd.marketing?'✓':'✗'}">${nd.ok?'추첨 대상 ✓':'추첨 대상 아님 · '+[nd.detail?'':'세부 내용',nd.member?'':'멤버십',nd.marketing?'':'마케팅'].filter(Boolean).join(' · ')}</span>`+h;
+  h+=r.consult_id?`<a class="lk-badge ok" href="?c=${r.consult_id}" title="구독 문의 (행운권) 상담 열기">구독 문의 #${r.consult_id}</a>`
+    :(r.channel==='방문'?'':`<button type="button" class="ghost" onclick="lkMark('entrant',${r.id},'consult')" title="전화 · 카카오 · 온라인 고객 → 순번 배정 · 잔디 알림">구독 문의로 넘기기</button>`);   /* 방문 고객은 응대 직원이 바로 상담 */
+  h+=`<button type="button" class="ghost" onclick="lkSms('${esc(r.name)}','${esc(r.phone||'')}')" title="내 폰 문자앱 · 번호가 가려져 있으면 받는 사람은 직접">링크 문자</button>`;
   return `<div class="lk-badges">${h}</div>`;
 }
 async function lkIssue(){
@@ -5446,29 +5512,40 @@ async function lkIssue(){
   if(!/^01\d{8,9}$/.test(ph)) return toast('휴대폰 번호를 확인해 주세요','err');
   const cons=lkCons(); if(!cons.privacy && !LK_CHK_PV) return toast('[필수] 개인정보 수집·이용 동의를 받아 주세요','err');
   if(!cons.member_answer) return toast('삼성멤버십 가입 여부(이미 회원 · 오늘 가입 · 가입 안 함)를 골라 주세요','err');
+  const chB=document.querySelector('#lk_ch button.on'), ch=chB?chB.dataset.v:'방문';
+  const interest=[...document.querySelectorAll('#lk_int button.on')].map(b=>b.dataset.v), adr=$('lk_adr').value.trim();
+  if((interest.length||adr) && !(interest.length && adr.length>=6)) return toast('세부 내용은 관심 상품군과 주소(동 · 호수까지)를 같이 적어 주세요','err');
   if(!cons.marketing && !confirm('[행운권 필수] 마케팅 정보 수신 동의가 없습니다.\n이대로 저장하면 등록·동의만 저장되고 행운권은 0장입니다.\n\n계속할까요?')) return;
-  const st=LK_ST, ob=document.querySelector('#lk_rs button.on'), rs=st==='consult'?(ob?ob.dataset.v:'상담 완료'):st==='reserve'?'구매 예약':'';
-  const what={join:'참여 등록 · 행운권 총 1장',consult:`상담 완료 (${rs}) · 행운권 총 2장`,reserve:'구매 예약 · 행운권 총 5장'}[st];
-  if(!confirm(`${name} · ${lkPh(ph)}\n${what}\n(이미 받은 장수는 빼고 채움${cons.marketing?'':' · 마케팅 동의 없음 → 0장'})\n\n이대로 저장할까요?`)) return;
+  const st=LK_ST, ob=document.querySelector('#lk_rs button.on'), rs=st==='consult'?(ob?ob.dataset.v:'상담 완료'):'';
+  const rl=lkRules().find(r=>r.code===st)||{label:st,n:0}, j=lkRules().find(r=>r.code==='join')||{n:1};
+  const cs=ch!=='방문'&&$('lk_cs').checked;
+  const what=st==='join'?`등록 · 행운권 ${j.n}장`:`등록 ${j.n}장 + ${rl.label}${rs?' ('+rs+')':''} ${rl.n}장`;
+  if(!confirm(`${name} · ${lkPh(ph)} · ${ch}\n${what}\n(이번 달에 이미 받은 항목은 다시 안 나감${cons.marketing?'':' · 마케팅 동의 없음 → 0장'})${interest.length?'\n세부 내용: '+interest.join(', ')+' · '+adr:''}${cs?'\n구독 문의 (행운권)로 넘김 → 순번 배정 · 잔디 알림':''}\n\n이대로 저장할까요?`)) return;
   $('lkGo').disabled=true;
   try{
-    const r=await rpc('fn_store_lucky_issue',{p_code:CODE,p_data:Object.assign({name,phone:ph,spins:0,stage:st,reason:rs,ref:st!=='join'?$('lk_ref').value.trim():''},cons,{privacy:cons.privacy||LK_CHK_PV})},0);
-    const nos=(r.new_tickets||[]).map(lkNo);
-    const msg=nos.length?`행운권 <span class="no">${nos.join(', ')}</span> 을(를) 드렸습니다 (총 ${r.have}장)`:r.no_marketing?'마케팅 정보 수신 동의가 없어 <b>행운권 0장</b> — 등록·동의만 저장했습니다':`이미 총 ${r.have}장 · 이 단계에서 더 드릴 행운권 없음`;
-    $('lkDone').innerHTML=`<div class="lk-done">${esc(name)} 고객님 · ${msg}.<br><span style="font-weight:500">고객 휴대폰에서 <b>${esc(LK_URL.replace(/^https?:\/\//,''))}</b> 을 열고 이름·번호로 확인합니다.</span></div>`;
-    $('lk_name').value=''; $('lk_phone').value=''; $('lk_ref').value=''; LK_SP=0; LK_TK=0; lkSt(); lkConsReset();
+    const data=Object.assign({name,phone:ph,spins:0,stage:st,reason:rs,ref:st!=='join'?$('lk_ref').value.trim():'',channel:ch,consult:cs},cons,{privacy:cons.privacy||LK_CHK_PV});
+    if(interest.length){ data.interest=interest; data.address=adr; }
+    const r=await rpc('fn_store_lucky_issue',{p_code:CODE,p_data:data},0);
+    const nos=(r.new_tickets||[]).map(lkNo), nd=(r.row&&r.row.need)||{};
+    const msg=nos.length?`행운권 <span class="no">${nos.join(', ')}</span> 드림 (총 ${r.have}장)`:r.no_marketing?'마케팅 정보 수신 동의가 없어 <b>행운권 0장</b> — 등록·동의만 저장':`이번 달에 이미 받은 항목 · 총 ${r.have}장`;
+    const cmsg=r.consult?(r.consult.already?` · 진행 중인 구독 문의 #${r.consult.id} 있음`:` · 구독 문의 #${r.consult.id} 접수 (담당 ${esc(r.consult.handler||'미배정')})`):'';
+    window.LK_LAST={name,ph};
+    $('lkDone').innerHTML=`<div class="lk-done">${esc(name)} 고객님 · ${msg}${cmsg}.<br><span style="font-weight:500">추첨 대상 ${nd.ok?'✓':'아님 — '+[nd.detail?'':'세부 내용',nd.member?'':'삼성멤버십',nd.marketing?'':'마케팅 동의'].filter(Boolean).join(' · ')+' 필요'} · 고객 휴대폰에서 <b>${esc(LK_URL.replace(/^https?:\/\//,''))}</b> 열고 이름·번호로 확인</span><br><button type="button" class="btn ghost" onclick="lkSms(LK_LAST.name,LK_LAST.ph)">행운권 확인 링크 문자 보내기</button></div>`;
+    $('lk_name').value=''; $('lk_phone').value=''; $('lk_ref').value=''; $('lk_adr').value=''; $('lk_cs').checked=false;
+    document.querySelectorAll('#lk_int button.on').forEach(b=>b.classList.remove('on')); LK_GOT=[]; lkSt(); lkConsReset(); lkChSync();
     toast('저장했습니다','ok'); await loadLucky();
   }catch(e){ toast(e.message,'err'); }
   finally{ $('lkGo').disabled=false; }
 }
 async function lkMark(kind,id,op){
   let reason='';
-  if(op==='void'){ reason=prompt(`${kind==='spin'?'즉석뽑기':'행운권'}을 취소합니다. 사유를 적어 주세요 (예: 잘못 입력)`,'잘못 입력'); if(reason==null) return; }
+  if(op==='void'){ reason=prompt('행운권을 취소합니다. 사유를 적어 주세요 (예: 잘못 입력)','잘못 입력'); if(reason==null) return; }
+  if(op==='consult'){ reason=prompt('구독 문의 (행운권)로 넘깁니다 — 순번 배정 · 잔디 알림.\n담당자에게 남길 메모 (선택)',''); if(reason==null) return; }
   if(op==='unredeem' && !confirm('지급 완료 표시를 되돌릴까요?')) return;
   if(op==='dps_undo' && !confirm('DPS 등록 완료 표시를 되돌릴까요?')) return;
   try{ const r=await rpc('fn_store_lucky_mark',{p_code:CODE,p_data:{kind,id,op,reason}},0);
     const i=(LK.rows||[]).findIndex(x=>x.id===r.row.id); if(i>=0) LK.rows[i]=r.row;
-    lkRender(); toast({redeem:'지급 완료로 표시했습니다',void:'취소했습니다',dps_done:'DPS 등록 완료로 표시했습니다',give_spin:'즉석뽑기 1회를 줬습니다 — 고객 화면에 바로 열립니다'}[op]||'되돌렸습니다','ok');
+    lkRender(); toast({redeem:'지급 완료로 표시했습니다',void:'취소했습니다',dps_done:'DPS 등록 완료로 표시했습니다',consult:'구독 문의 (행운권)로 넘겼습니다'}[op]||'되돌렸습니다','ok');
   }catch(e){ toast(e.message,'err'); }
 }
 /* ── 디스플레이 관리 (mvp_278) — 매장 사이니지에 뜨는 그날 고객 이름 · 방문 예약은 저절로 · 이름 고치기·숨기기·직접 추가 ── */
@@ -6920,7 +6997,7 @@ function cDoneShow(r,p){
               : '<li>판매는 DPS 에만 넣으면 됩니다 — 전표가 들어오면 이 상담이 저절로 <b>판매완료</b>로 바뀝니다.</li>');
   if(typeof STATUS!=='undefined' && STATUS && STATUS.is_mgr) W.push('<li><b>상담 현황 › 입력 내역</b> — 담당자 전체가 입력한 상담을 한 줄씩 봅니다.</li>');
   $('cDoneRef').textContent=r.ref||''; $('cDoneState').innerHTML=`<span class="tag ${(RES_UI[p.result]||['open'])[0]}">${esc(lab)}</span> 로 저장했습니다${(r.closed||[]).length?` · 같은 고객의 이전 진행 중 상담 ${r.closed.length}건은 상담완료로 정리`:''}`;
-  $('cDoneList').innerHTML=W.join(''); $('cDoneDlg').classList.remove('hidden'); setTimeout(()=>{ const b=$('cDoneGo'); if(b) b.focus(); },50);
+  $('cDoneList').innerHTML=W.join(''); try{ lkDoneBox(p); }catch(e){} $('cDoneDlg').classList.remove('hidden'); setTimeout(()=>{ const b=$('cDoneGo'); if(b) b.focus(); },50);
 }
 async function consultSubmitGo(x){
   const p=x.p;
