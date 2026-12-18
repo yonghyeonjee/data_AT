@@ -1088,6 +1088,26 @@ window.SUB_SHOP_READY = true;
     if (at && at.parentNode) at.parentNode.insertBefore(bar, at.nextSibling);
     else if (root && root.parentNode) root.parentNode.insertBefore(bar, root);
   }
+  /* 행운권 알림 (2026-12-18) — 구독센터 어느 화면이든 위에서 슬며시 내려왔다가 12초 뒤 다시 올라간다(마우스·손가락이 닿아 있으면 그대로) · 한 번 본 뒤에는 이 브라우저 세션 동안, × 는 오늘 하루 안 뜬다 · 1월 1일 0시 새해 문구, 1월 31일까지 */
+  var LUCKY = { until: '2027-01-31', href: 'https://www.samsungsh.co.kr/data/r.html?gudok3', img: 'https://db.samsungat.co.kr/deploy/banner/lucky_drop_vac.png' };
+  function drawLuckyDrop() {
+    if (CFG.luckyDrop === false || document.getElementById('ssLuckyDrop')) return;
+    var d = new Date(), today = d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
+    if (today > LUCKY.until) return;
+    try { if (sessionStorage.getItem('ss_lucky_seen') || localStorage.getItem('ss_lucky_off') === today) return; } catch (e) {}
+    var w = document.createElement('div'); w.id = 'ssLuckyDrop'; w.className = 'ss-lucky'; w.setAttribute('role', 'complementary'); w.setAttribute('aria-label', '행운권 이벤트 안내');
+    w.innerHTML = '<a href="' + esc(LUCKY.href) + '" data-cta="lucky_drop"><span class="ss-lucky-pic"><img src="' + esc(LUCKY.img) + '" alt="" width="138" height="240"></span>' +
+      '<span class="ss-lucky-tx"><small>삼성스토어 시흥 ' + (today >= '2027-01-01' ? '새해' : '사전예약') + ' 이벤트</small><b>행운권 받으세요!</b><em>참여만 해도 혜택이! · <i>1등 삼성 무선청소기</i></em></span>' +
+      '<span class="ss-lucky-go">행운권 받기</span></a><button type="button" aria-label="행운권 안내 오늘 하루 닫기">×</button>';
+    document.body.appendChild(w);
+    var t = 0, hide = function () { w.classList.remove('is-on'); setTimeout(function () { if (w.parentNode) w.parentNode.removeChild(w); }, 900); };
+    var arm = function (ms) { clearTimeout(t); t = setTimeout(hide, ms); };
+    w.querySelector('a').addEventListener('click', function () { track('ss_lucky_click'); });
+    w.querySelector('button').addEventListener('click', function () { try { localStorage.setItem('ss_lucky_off', today); } catch (e) {} clearTimeout(t); track('ss_lucky_close'); hide(); });
+    w.addEventListener('pointerenter', function () { clearTimeout(t); }); w.addEventListener('pointerleave', function () { arm(4000); });
+    w.addEventListener('focusin', function () { clearTimeout(t); }); w.addEventListener('focusout', function () { arm(4000); });
+    setTimeout(function () { w.classList.add('is-on'); try { sessionStorage.setItem('ss_lucky_seen', '1'); } catch (e) {} arm(12000); }, 1500);
+  }
   function drawBubble() {
     if (CFG.bubble === false || document.getElementById('ssBubble')) return;
     chatFab();
@@ -1293,6 +1313,7 @@ window.SUB_SHOP_READY = true;
   function start() {
     drawTrustBar();
     drawYearBar();
+    drawLuckyDrop();
     try { document.documentElement.classList.add('ss-lux'); } catch (e) {}
     if (navOnly) {
       drawNav(root);
