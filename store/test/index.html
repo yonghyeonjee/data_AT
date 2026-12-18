@@ -2895,9 +2895,9 @@ try{ if(localStorage.getItem('staff_code') && (sessionStorage.getItem('st_open')
       <h2>발송 현황 <span>이카운트에서 읽어 온 상태 · 확인 · 수정 · 삭제는 확장 프로그램이 처리합니다</span></h2>
       <div class="ox-load" id="ox_load"><i></i></div>
       <div class="ox-stf">
-        <span class="lb">일자</span>
-        <input type="date" id="or_from" aria-label="시작일" onchange="orFltDay('')"> <span>~</span> <input type="date" id="or_to" aria-label="끝일" onchange="orFltDay('')">
-        <span class="chips" id="or_days"><button type="button" data-k="today" onclick="orFltDay('today')">오늘</button><button type="button" data-k="yday" onclick="orFltDay('yday')">어제</button><button type="button" data-k="week" onclick="orFltDay('week')">지난 1주일</button><button type="button" data-k="month" onclick="orFltDay('month')">지난 한 달</button><button type="button" data-k="all" class="on" onclick="orFltDay('all')">전체</button></span>
+        <span class="lb" title="데이터센터에서 올린(요청한) 날 기준 — 전표 일자가 아닙니다">올린 날</span>
+        <input type="date" id="or_from" aria-label="올린 날 시작" onchange="orFltDay('')"> <span>~</span> <input type="date" id="or_to" aria-label="끝일" onchange="orFltDay('')">
+        <span class="chips" id="or_days"><button type="button" data-k="today" class="on" onclick="orFltDay('today')">오늘</button><button type="button" data-k="yday" onclick="orFltDay('yday')">어제</button><button type="button" data-k="week" onclick="orFltDay('week')">지난 1주일</button><button type="button" data-k="month" onclick="orFltDay('month')">지난 한 달</button><button type="button" data-k="all" onclick="orFltDay('all')">전체</button></span>
         <input type="search" id="or_q" placeholder="주문번호 · 전표 번호 · 채널" oninput="orFltQ()">
       </div>
       <div id="or_recent"></div>
@@ -4591,7 +4591,9 @@ async function submitOrder(){
 let OR_CAN_SEND=false, OR_PENDING=[], OR_LIMIT=60, OR_FLT='all', OR_ROWS=[], OR_POLL=null, OR_POLL_N=0, OR_BUSY_MAX=0, OR_QT=null, OX_BUSY=0;
 function oxBusy(d){ OX_BUSY=Math.max(0,OX_BUSY+d); const e=$('ox_load'); if(e) e.classList.toggle('on',OX_BUSY>0); }
 function orYmd(d){ return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
-/* 일자 거르개 — 주문서 일자(이카운트 전표 일자) 기준. 기간을 고르면 최근 300건에서 찾는다 */
+/* 일자 거르개 — 데이터센터에서 올린(요청한) 날 기준. 전표 일자가 12/8 이어도 오늘 올렸으면 오늘에 나온다. 기본 = 오늘 */
+function orReqDay(r){ const m=/^(\d{2})-(\d{2})/.exec(String(r.at||'')); if(!m) return String(r.io_date||'').slice(0,10); const n=new Date(); let y=n.getFullYear(); if(Number(m[1])>n.getMonth()+2) y--; return y+'-'+m[1]+'-'+m[2]; }
+let OR_DAY_INIT=false;
 function orFltDay(k){
   const f=$('or_from'), t=$('or_to'); if(!f||!t) return;
   if(k){ const now=new Date(), a=new Date(now), b=new Date(now);
@@ -4639,11 +4641,12 @@ function orCmdBtns(r){
 }
 async function loadOrRecent(){
   OR_LAST=null;
+  if(!OR_DAY_INIT){ OR_DAY_INIT=true; const tf=$('or_from'), tt=$('or_to'); if(tf&&tt&&!tf.value&&!tt.value){ tf.value=tt.value=orYmd(new Date()); OR_LIMIT=300; } }
   oxBusy(1);
   try{ const d = await rpc('fn_store_orders',{p_code:CODE, p_limit:OR_LIMIT});
     const every=OR_ROWS=d.rows||[]; OR_CAN_SEND=!!d.can_send; OR_PENDING=d.pending_ids||[];
     const fF=($('or_from')||{}).value||'', fT=($('or_to')||{}).value||'', fQ=(($('or_q')||{}).value||'').trim().toLowerCase();
-    const all=every.filter(r=>{ const day=String(r.io_date||'').slice(0,10);
+    const all=every.filter(r=>{ const day=orReqDay(r);
       if(fF && day<fF) return false; if(fT && day>fT) return false;
       if(fQ && !(String(r.order_no||'')+' '+String(r.slip||'')+' '+String(r.channel||'')+' '+String(r.cust||'')).toLowerCase().includes(fQ)) return false;
       return true; });
@@ -4670,14 +4673,14 @@ async function loadOrRecent(){
     const scan = open.length
       ? `<div class="sendbar sold"><div><b>판매 확인 전 ${open.length}건</b><small>이카운트에서 판매까지 올라가면 재고가 빠집니다 · 확장 프로그램이 2시간마다 저절로 확인합니다</small></div>
            <button class="btn ghost" onclick="orScan()">지금 판매 확인</button></div>` : '';
-    $('or_recent').innerHTML = tiles + ((rows.length||bulk) ? bulk + scan + (rows.length?`<div class="lbl">주문서 ${rows.length}건 · 최근 만든 순${(fF||fT)?` · 일자 ${esc(fF||'처음')} ~ ${esc(fT||'오늘')}`:''}${rows.length?` · 합계 ${rows.filter(r=>r.status!=='void').reduce((a,r)=>a+Number(r.amount||0),0).toLocaleString()}원(취소 제외)`:''}</div>`:'<div class="empty">해당하는 주문서가 없습니다</div>') + rows.map(r=>{ const st=ST[r.status]||[r.status,'']; const ec=orEcLine(r);
+    $('or_recent').innerHTML = tiles + ((rows.length||bulk) ? bulk + scan + (rows.length?`<div class="lbl">주문서 ${rows.length}건 · 최근 만든 순${(fF||fT)?` · 올린 날 ${esc(fF||'처음')} ~ ${esc(fT||'오늘')}`:''}${rows.length?` · 합계 ${rows.filter(r=>r.status!=='void').reduce((a,r)=>a+Number(r.amount||0),0).toLocaleString()}원(취소 제외)`:''}</div>`:`<div class="empty">${(fF||fT)?'이 기간에 올린 주문서가 없습니다 — 다른 날은 위에서 기간을 바꾸거나 [전체]':'해당하는 주문서가 없습니다'}</div>`) + rows.map(r=>{ const st=ST[r.status]||[r.status,'']; const ec=orEcLine(r);
       return `<div class="item">
         <div class="t">${esc(r.io_date||'')}</div>
         <div class="p">${esc(r.channel||'')} ${esc(r.order_no||'')}${r.cust?` · ${esc(r.cust)}`:''}
           <small style="display:block;color:var(--faint)"><span class="st ${st[1]}">${esc(st[0])}</span> · ${esc(r.by||'')}${r.slip?` · 전표 <b class="orslip">${esc(r.slip)}</b>`:''}${r.status==='failed'&&r.msg?`<br><span style="color:var(--bad)">${esc(r.msg)}</span>`:''}${ec?`<br>${ec}`:''}</small>
           ${orCmdLine(r)}${orCmdBtns(r)}</div>
         <div class="a">${Number(r.qty||0).toLocaleString()}개<small style="display:block;color:var(--muted);font-variant-numeric:tabular-nums">${Number(r.amount||0).toLocaleString()}원</small>${OR_CAN_SEND&&['ready','failed'].includes(r.status)?`<button class="btn sm ghost" style="display:block;margin-top:6px" onclick="orSend([${r.id}])">전송</button>`:''}</div></div>`; }).join('')
-      + (every.length>=OR_LIMIT && OR_LIMIT<300 ? `<button class="btn sm ghost ormore" onclick="OR_LIMIT=300;loadOrRecent()">더 보기 (최근 300건)</button>` : '') : '<div class="empty">아직 만든 주문서가 없습니다</div>');
+      + (every.length>=OR_LIMIT && OR_LIMIT<300 ? `<button class="btn sm ghost ormore" onclick="OR_LIMIT=300;loadOrRecent()">더 보기 (최근 300건)</button>` : '') : `<div class="empty">${(fF||fT)?(fF===fT&&fF===orYmd(new Date())?"오늘 올린 주문서가 아직 없습니다":"이 기간에 올린 주문서가 없습니다")+" — 지난 것은 위에서 [어제] · [지난 1주일] · [전체]":"아직 만든 주문서가 없습니다"}</div>`);
     orPollSync();
   }catch(e){ $('or_recent').innerHTML=''; }
   finally{ oxBusy(-1); }
