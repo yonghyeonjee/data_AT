@@ -1,0 +1,7 @@
+-- mvp_397 (2026-12-18) 이카운트에 이미 있는 날 — 사람이 직접 올린 주문서를 발송 화면이 알게 (적용됨 · 기록용)
+-- (같은 날 다른 세션의 대시보드 작업도 mvp_397 을 썼다 — 파일 이름으로 구분)
+-- ec.day_seen(io_date PK, n 전표 수, om 오픈마켓 전표 수, om_amt, seen_at, by_who) · RLS 켬(정책 없음)
+-- fn_store_ec_cmd_finish: scan 결과에 days{YYYYMMDD:{n,om,amt}} 가 오면 ec.day_seen 에 적고, 읽은 범위 안에서 빠진 날은 0 으로 (부분 치환 · 백업 tag before mvp_397)
+-- fn_store_ec_scan_due: 보낸 전표가 없어도 주기(ec_scan_every_min)마다 대조용 scan 한 건 (slip 오늘-0 · payload.days)
+-- fn_store_ec_days(p_code): 최근 90일 날짜별 {n, om, amt, dc(데이터센터가 보낸 sent 전표 수)} · seen(마지막 대조 시각)
+-- 확장 0.7.6 relay.js rlScanDay 가 days 를 같이 보낸다(합계만). 화면은 om - dc > 0 인 날을 '이카운트에 이미 N장' 으로 표시.

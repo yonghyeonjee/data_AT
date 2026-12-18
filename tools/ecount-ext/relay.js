@@ -99,14 +99,19 @@ async function rlScanDay(tabId, day) {
   const miss = ['일자-No.', '진행상태'].filter(h => hit.headers.indexOf(h) < 0);
   if (miss.length) return { ok: false, message: '이카운트 목록에 ' + miss.join(', ') + ' 칸이 없습니다 — 주문서조회 화면의 칸 설정을 확인하세요', steps: [] };
   if ((hit.warn || []).length) return { ok: false, message: '목록을 끝까지 읽지 못했습니다: ' + hit.warn.join(' '), steps: [{ step: 'read', ok: false, detail: { pages: hit.pages, rows: hit.rows.length, warn: hit.warn } }] };
-  const want = day.replace(/-/g, ''), rows = [];
+  const want = day.replace(/-/g, ''), rows = [], days = {};
   for (const o of hit.rows) {
     const m = /^(\d{4})\/(\d{2})\/(\d{2})\s*-\s*(\d+)$/.exec(String(o['일자-No.'] || '').trim());
+    if (m) { // 0.7.6 — 날짜마다 전표 수 · 오픈마켓 전표 수 · 금액 (합계만 · 이름은 안 보냄): 사람이 직접 올린 날을 데이터센터가 알게
+      const k = m[1] + m[2] + m[3], d = days[k] || (days[k] = { n: 0, om: 0, amt: 0 });
+      d.n++;
+      if (/오픈마켓/.test(String(o['거래유형'] || '')) || /오픈마켓/.test(String(o['거래처명'] || ''))) { d.om++; d.amt += Number(String(o['주문금액'] || '').replace(/[^0-9.-]/g, '')) || 0; }
+    }
     if (!m || m[1] + m[2] + m[3] !== want) continue;
     rows.push({ slip: want + '-' + Number(m[4]), state: o['진행상태'] || '', ref: o['주문No.'] || '', amount: o['주문금액'] || '', qty: o['주문수량합계'] || '' });
   }
   const done = rows.filter(x => x.state === '완료').length;
-  return { ok: true, scan: true, rows, message: day + ' 이카운트 주문서 ' + rows.length + '장 읽음 · 완료 ' + done + '장',
+  return { ok: true, scan: true, rows, days, message: day + ' 이카운트 주문서 ' + rows.length + '장 읽음 · 완료 ' + done + '장',
     steps: [{ step: 'read', ok: true, detail: { pages: hit.pages, rows: rows.length, done } }] };
 }
 
@@ -141,7 +146,7 @@ async function rlRunOne(c, tab) {
   }
   for (const s of r.steps || []) await log(s.step, s.ok, s.detail);
   const row = r.row ? { cust: r.row['거래처명'], amount: r.row['주문금액'], qty: r.row['주문수량합계'], item: r.row['품목명(요약)'], state: r.row['진행상태'] } : null;
-  const result = r.scan ? { scan: true, rows: r.rows, client } : { found: r.found, removed: r.removed, mismatch: r.mismatch || null, row, client, researched: r.researched, in_range: r.in_range };
+  const result = r.scan ? { scan: true, rows: r.rows, days: r.days || null, client } : { found: r.found, removed: r.removed, mismatch: r.mismatch || null, row, client, researched: r.researched, in_range: r.in_range };
   const f = await rlRpc('fn_store_ec_cmd_finish', { p_id: c.id, p_ok: !!r.ok, p_result: result, p_message: r.message || '' });
   const ap = f.cmd && f.cmd.result && f.cmd.result.applied; // 데이터센터가 반영한 것 (판매 완료 → 재고 차감)
   const apMsg = !ap ? '' : r.scan ? ' → 데이터센터 주문서 ' + ((ap.matched || 0) + (ap.missing || 0) + (ap.ref_diff || 0)) + '장 중 판매 완료 새로 ' + (ap.sold_new || 0) + ' · 진행중 ' + (ap.open || 0) + ((ap.missing || 0) ? ' · 목록에 없음 ' + ap.missing : '') + ((ap.ref_diff || 0) ? ' · 주문No. 다름 ' + ap.ref_diff : '')
