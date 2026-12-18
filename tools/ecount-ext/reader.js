@@ -162,8 +162,33 @@ async function ecRunCmd(cmd) {
     return null;
   };
 
-  const tr = await findRow();
-  if (!tr) { log('find', false, { key }); return done(cmd.kind === 'check' ? true : false, '이카운트 목록에 ' + key + ' 이 없습니다' + (cmd.kind === 'check' ? '' : ' (이미 지워졌거나 기간 밖)'), { found: false }); }
+  // 0.7.3 — 목록이 예전에 읽은 것일 수 있다 → 못 찾으면 [검색(F8)]을 눌러 새로 읽고 한 번 더 찾는다
+  const label = () => (Array.from(document.querySelectorAll('span,div,em,strong,p,li'))
+    .filter(e => e.children.length === 0 && visible(e) && /^\d{4}\/\d{2}\/\d{2}\s*~\s*\d{4}\/\d{2}\/\d{2}$/.test(clean(e.innerText)))
+    .map(e => clean(e.innerText).replace(/\s/g, ''))[0]) || '';
+  const inRange = () => { const p = label().split('~'), d = key.slice(0, 10); return p.length === 2 && p[0] <= d && d <= p[1]; };
+  const goBtn = () => Array.from(document.querySelectorAll('button')).filter(visible).find(e => /^검색\(F8\)$/.test(clean(e.innerText)));
+  const research = async () => {
+    let go = goBtn();
+    if (!go) { const sb = document.querySelector('#search'); if (!sb) return false; fire(sb); for (let i = 0; i < 25 && !go; i++) { await sleep(200); go = goBtn(); } }
+    if (!go) return false;
+    const old = rowsNow(); old.forEach(r => { r.__dcOld = true; });
+    fire(go);
+    for (let i = 0; i < 60; i++) { // 새로 그려질 때까지 (최대 15초) — 빈 목록이었으면 2초는 기다린다
+      await sleep(250);
+      if (i >= (old.length ? 3 : 7) && findTable() && !rowsNow().some(r => r.__dcOld)) { await sleep(400); return true; }
+    }
+    return true;
+  };
+  let tr = await findRow(), re = null;
+  if (!tr) { re = await research(); log('research', !!re, { range: label(), why: 'not_found' }); if (re) tr = await findRow(); }
+  if (!tr) {
+    log('find', false, { key, range: label() });
+    if (cmd.kind === 'check') return done(true, '이카운트 목록에 ' + key + ' 이 없습니다', { found: false });
+    // 새로 검색했고 기준일자 안인데도 없으면 이미 지워진 전표다 — 지운 것으로 끝낸다 (전엔 실패로 남아 데이터센터가 '전송됨' 그대로였다)
+    if (re && inRange()) return done(true, '이카운트 목록에 ' + key + ' 이 없습니다 — 새로 검색해도 없어 이미 지워진 전표로 처리했습니다', { found: false, removed: true });
+    return done(false, '이카운트 목록에 ' + key + ' 이 없습니다 (목록을 새로 읽지 못했거나 기준일자 밖 — 주문서조회에서 ' + key.slice(0, 10) + ' 로 [검색]한 뒤 다시 눌러 주세요)', { found: false });
+  }
   const row = objOf(tr);
   // 데이터센터 기록과 같은 전표인지 (거래처 · 금액) — 다르면 지우지 않는다
   const q = cmd.queue || (cmd.payload && cmd.payload.expect) || {}; // 대기열에 없는 전표는 명령에 적은 거래처명과 비교
@@ -218,6 +243,9 @@ async function ecRunCmd(cmd) {
   if (gone) { // 다른 쪽에 남아 있지 않은지 1쪽부터 한 번 더
     const again = await findRow();
     gone = !again;
+  } else { // 0.7.3 — 20초 안에 목록이 안 바뀌었으면(느린 응답 · 숨은 탭) 새로 검색해서 정말 남아 있는지 본다
+    const re2 = await research(); log('research', !!re2, { range: label(), why: 'verify' });
+    if (re2 && inRange()) gone = !(await findRow());
   }
   log('verify', gone, { gone: gone ? key : null, rows: rowsNow().length, popup: msg || null });
   const okMsg = cmd.kind === 'edit' ? '이카운트 주문서 ' + key + ' 를 지웠습니다 — 데이터센터 주문서가 전송 대기로 돌아갑니다 (고친 뒤 다시 전송)' : '이카운트 주문서 ' + key + ' 삭제 확인';

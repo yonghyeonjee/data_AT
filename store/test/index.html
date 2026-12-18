@@ -899,6 +899,8 @@ details.salebox>summary .hint{margin-left:0;flex-basis:100%;padding-left:18px}
 .ox-act .btn:not(.ghost){background:#fff;color:var(--ox-ink,#141A44)} .ox-act .btn:disabled{opacity:.45;cursor:default}
 .ox-act.idle{position:static;box-shadow:none}
 .ox-skip{margin-top:10px;padding:10px 14px;border-radius:10px;background:#FFF7E8;color:#6B4700;font-size:calc(13px * var(--font-scale))} .ox-skip:empty{display:none} .ox-skip div{font-family:ui-monospace,monospace;font-size:calc(12px * var(--font-scale))}
+.ox-cl{display:inline-block;margin-left:4px;padding:1px 8px;border-radius:999px;border:1px solid #C9A227;background:#FFF8E1;color:#7A5200;font-size:calc(11.5px * var(--font-scale));font-weight:700;text-decoration:none;white-space:nowrap} .ox-cl:hover{background:#FFEFB8}
+.ox-cnote{border:1px solid #E7CF8A;background:#FFF9E8;border-radius:12px;padding:10px 12px;margin:10px 0;font-size:calc(12.5px * var(--font-scale));color:#5A4300} .ox-cnote .btn{margin-left:6px}
 .ox-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin-bottom:12px}
 .ox-tiles button{border:1px solid var(--ox-line,#D6DAF2);background:#fff;border-radius:12px;padding:10px 12px;text-align:left;cursor:pointer;font-family:inherit}
 .ox-tiles button small{display:block;font-size:calc(11.5px * var(--font-scale));font-weight:700;color:#6B7390} .ox-tiles button b{font-size:calc(20px * var(--font-scale));font-weight:800;color:var(--ox-ink,#141A44);font-variant-numeric:tabular-nums}
@@ -2875,6 +2877,7 @@ try{ if(localStorage.getItem('staff_code') && (sessionStorage.getItem('st_open')
       </div>
       <div class="daterow" id="sl_sortrow"></div>
       <div class="oc-sum"><div><div class="k">가져올 주문</div><div class="v" id="sl_cnt">-</div></div><div><div class="k">바로 가능</div><div class="v" id="sl_ready">-</div></div><div><div class="k">택배비 합계</div><div class="v" id="sl_fee">-</div></div></div>
+      <div class="ox-cnote hidden" id="sl_codeNote"></div>
       <div id="sl_rows"><div class="empty">불러오는 중…</div></div>
       <div class="ox-act"><div class="s"><b id="sl_sum">선택 0건</b><small id="sl_sum2">올릴 주문을 체크하세요</small></div><button class="btn ghost" id="sl_btn" onclick="slMakeStore(false)" title="이카운트에는 아직 올리지 않고 전송 대기로만 만들어 둡니다">주문서만 만들기</button><button class="btn" id="sl_btn2" onclick="slMakeStore(true)">이카운트로 전송</button></div>
       <div class="ox-skip" id="sl_skip"></div>
@@ -2903,8 +2906,8 @@ try{ if(localStorage.getItem('staff_code') && (sessionStorage.getItem('st_open')
     <div id="ox-code" class="hidden">
     <div class="card">
       <h2>코드 데이터 <span id="ox_code_sub">샵링커 모델 ↔ 이카운트 품목코드</span></h2>
-      <div class="ox-codebar"><input class="in" id="ox_code_q" placeholder="모델 · 상품명 · 이카운트 코드 검색" oninput="oxCodeRender()"><a class="btn" href="/store/code/" target="_blank" rel="noopener">코드 맞추기 창 열기 ↗</a></div>
-      <p class="note-in" style="margin-top:0">지금 맞춰져 있는 코드입니다. 주문서는 이 표대로 이카운트 품목이 잡힙니다. 고치거나 새로 맞출 때는 <b>코드 맞추기 창</b>에서 합니다.</p>
+      <div class="ox-codebar"><input class="in" id="ox_code_q" placeholder="모델 · 상품명 · 이카운트 코드 검색" oninput="oxCodeRender()"><a class="btn" href="/store/code/" target="_blank" rel="noopener" onclick="OX_CODE_AWAY=true">코드 확인 열기 ↗</a></div>
+      <p class="note-in" style="margin-top:0">지금 맞춰져 있는 코드입니다. 주문서는 이 표대로 이카운트 품목이 잡힙니다. 고치거나 새로 맞출 때는 <b>코드 확인</b> 화면(/store/code)에서 합니다 — 돌아오면 이 표도 다시 읽습니다.</p>
       <div id="ox_code_rows"><div class="empty">불러오는 중…</div></div>
     </div>
     </div>
@@ -4412,7 +4415,7 @@ async function loadSlList(){
   if($('sl_ch').options.length<=1){ const keepCh=$('sl_ch').value; $('sl_ch').innerHTML='<option value="">전체 채널</option>'+(d.channels||[]).map(c=>`<option>${esc(c)}</option>`).join(''); if(keepCh) $('sl_ch').value=keepCh; }
   const keep=$('sl_cat').value; $('sl_cat').innerHTML='<option value="">전체 카테고리</option>'+(d.categories||[]).map(x=>`<option value="${esc(x.c)}" ${x.c===keep?'selected':''}>${esc(x.c)} (${x.n})</option>`).join('');
   if(keep && $('sl_cat').value!==keep){ $('sl_cat').add(new Option(keep+' (0)', keep, true, true)); }
-  $('sl_cnt').textContent=(d.total||0)+'건';
+  $('sl_cnt').textContent=(d.total||0)+'건'; window.__slLast=d; setTimeout(renderSlListCodeNote,0);
   $('sl_ready').textContent=(d.ready||0)+'건'+((d.unmapped||0)?` (코드없음 ${d.unmapped})`:'')+((d.unshipped!=null)?` · 미발송 ${d.unshipped}`:'');
   const fe=$('sl_fee');
   if(fe) fe.innerHTML = (d.fee_unknown && d.fee_unknown>=(d.total||0))
@@ -4491,6 +4494,7 @@ function slVisible(){ const k=$('sl_kind').value, c=$('sl_cat').value, st=$('sl_
   return slSortList(out, o=>o.r); }
 const SL_PAGE=()=>pgSize('slist'); let SL_PG=0;
 function slPage(k){ SL_PG=Math.max(0,k); renderSlList(); const b=$('sl_rows'); if(b) b.scrollIntoView({behavior:'smooth',block:'start'}); }
+function renderSlListCodeNote(){ try{ oxCodeNote(window.__slLast||{}); }catch(e){} }
 function renderSlList(){
   const box=$('sl_rows'); if(!box||!SL_ROWS) return; const all=slVisible();
   const sr=$('sl_sortrow');
@@ -4508,9 +4512,9 @@ function renderSlList(){
       <td><b>${esc(r.channel||'')}</b> · ${esc(r.buyer||'')}<small>${esc(r.order_no)} · ${esc(r.at)}</small></td>
       <td>${(r.lines||[]).map(l=>{ const cands=l.cands||[], amb=(l.n_cand||0)>1;
           const cand=c=>`<span class="code" style="color:${amb?'#C88A0E':'#0F7B6C'}">${esc(c.code||'')}</span> ${esc(c.name||'')}${c.spec?` <small style="display:inline;color:var(--faint)">${esc(c.spec)}</small>`:''}`;
-          if(!l.item_code) return `<div><span class="miss">코드없음</span> ${esc(l.product)}</div>`;
+          if(!l.item_code) return `<div><span class="miss">코드없음</span> ${esc(l.product)} ${oxCodeLink(l,'코드 맞추기')}</div>`;
           /* 확인 필요 = 같은 모델로 등록된 이카운트 품목이 여럿 — 코드·품목명을 전부 보여야 담당자가 고를 수 있다 */
-          if(amb) return `<div class="cand-amb"><small style="display:block;color:#C88A0E;font-weight:700">확인 필요 · 후보 ${cands.length}개 · 주문: ${esc(l.product)}${l.option?' / '+esc(l.option):''} ×${Number(l.qty)}</small>${cands.slice(0,5).map(c=>`<div>${cand(c)}</div>`).join('')}</div>`;
+          if(amb) return `<div class="cand-amb"><small style="display:block;color:#C88A0E;font-weight:700">확인 필요 · 후보 ${cands.length}개 · 주문: ${esc(l.product)}${l.option?' / '+esc(l.option):''} ×${Number(l.qty)}</small>${cands.slice(0,5).map(c=>`<div>${cand(c)}</div>`).join('')}<div>${oxCodeLink(l,'코드 확인에서 고르기')}</div></div>`;
           return `<div>${cand({code:l.item_code,name:l.item_name||l.product,spec:(cands[0]||{}).spec})} <small style="display:inline">×${Number(l.qty)}</small>${(l.item_name&&l.item_name!==l.product)?`<small style="display:block;color:var(--faint)">주문: ${esc(l.product)}</small>`:''}</div>`; }).join('')}</td>
       <td><small style="display:block">${esc(r.kind||'')}</small>${esc(r.category||'')}</td>
       <td class="num">${Number(r.qty||0)}</td><td class="num">${won(r.amount)}<small style="display:block;white-space:nowrap">${slFeeTag(r)}</small></td><td>${st(r)}</td></tr>`).join('')}</tbody></table></div>
@@ -4521,6 +4525,16 @@ function renderSlList(){
 }
 function slAllStore(on){ const all=slVisible(); all.slice(SL_PG*SL_PAGE(),(SL_PG+1)*SL_PAGE()).forEach(({r})=>{ if(r.ready){ on?SL_PICK.add(r.order_no):SL_PICK.delete(r.order_no); } }); renderSlList(); }
 function slRowStore(i,e){ if(e.target.tagName==='INPUT') return; const r=SL_ROWS[i]; if(!r||!r.ready) return; SL_PICK.has(r.order_no)?SL_PICK.delete(r.order_no):SL_PICK.add(r.order_no); renderSlList(); }
+/* 코드 없음 · 확인 필요는 코드 확인 화면(/store/code)에서 맞춘다 — 갔다 오면 목록을 다시 읽는다 */
+let OX_CODE_AWAY=false;
+function oxCodeUrl(l){ const q=String((l&&(l.model||l.model_code||l.product))||'').trim(); return '/store/code/'+(q?'?q='+encodeURIComponent(q.slice(0,60)):''); }
+function oxCodeLink(l,t){ return `<a class="ox-cl" href="${esc(oxCodeUrl(l))}" target="_blank" rel="noopener" onclick="event.stopPropagation();OX_CODE_AWAY=true">${t} ↗</a>`; }
+function oxCodeBack(){ if(!OX_CODE_AWAY||document.hidden) return; OX_CODE_AWAY=false; OX_CODE=null; const p=$('tab-order'); if(p&&!p.classList.contains('hidden')){ toast('코드 확인에서 돌아왔습니다 — 목록을 다시 읽습니다','ok'); loadSlList();  const cq=$('ox_code_q'); if(cq&&cq.offsetParent) oxCodeLoad(); } }
+document.addEventListener('visibilitychange',oxCodeBack); window.addEventListener('focus',oxCodeBack);
+function oxCodeNote(d){ const e=$('sl_codeNote'); if(!e) return; const miss=Number((d&&d.unmapped)||0), amb=(typeof SL_ROWS!=='undefined'?SL_ROWS:[]).filter(r=>r.ready&&r.ambig).length;
+  if(!miss&&!amb){ e.classList.add('hidden'); e.innerHTML=''; return; }
+  e.classList.remove('hidden');
+  e.innerHTML=`<b>${[miss?'코드 없음 '+miss+'건':'',amb?'확인 필요 '+amb+'건':''].filter(Boolean).join(' · ')}</b> — 코드는 <b>코드 확인</b> 화면에서 맞춥니다. 맞추고 이 창으로 돌아오면 목록을 저절로 다시 읽습니다. <a class="btn sm" href="/store/code/" target="_blank" rel="noopener" onclick="OX_CODE_AWAY=true">코드 확인 열기 ↗</a>`; }
 function slPickStore(i,on){ const r=SL_ROWS[i]; if(!r||!r.ready) return; on?SL_PICK.add(r.order_no):SL_PICK.delete(r.order_no); const n=$('sl_selN'); if(n) n.textContent=SL_PICK.size; const tr=document.querySelectorAll('.slt tbody tr')[slVisible().slice(SL_PG*SL_PAGE(),(SL_PG+1)*SL_PAGE()).findIndex(x=>x.i===i)]; if(tr) tr.classList.toggle('sel',on); slSum(); }
 /* 체크한 주문 → 주문서. send=true 면 만든 뒤 바로 전송 창(확인 칸 있음)을 띄운다. 브라우저 확인창은 쓰지 않는다 */
 async function slMakeStore(send){
