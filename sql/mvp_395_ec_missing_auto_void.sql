@@ -1,0 +1,9 @@
+-- mvp_395 (2026-12-18) 이카운트에서 직접 지운 전표 → 데이터센터 주문서 자동 취소 (적용됨 · 기록용)
+-- 부분 치환 · 원문 core.fn_src_backup tag 'before mvp_395'.
+-- ① core.f_order_scan_apply: 그날 목록에 없는 '전송됨' 전표는 ec_state '목록에 없음' + 그 전표만 다시 보는 확인 명령(payload.auto_missing=true)을 넣는다.
+--    안 넣는 때: 보낸 지 10분 안 · 그 전표에 대기·실행 중 명령이 있음 · 30분 안에 이미 자동 확인을 넣음. 응답에 recheck(넣은 수).
+-- ② public.fn_store_ec_cmd_finish: auto_missing 확인 명령이 ok · found=false · researched=true · in_range=true 로 끝나고 주문서가 아직 '전송됨'이면
+--    core.f_order_void_many(…, true) 로 취소(재고 되돌림 포함) · 명령 글 앞에 '이카운트에서 지워진 전표 — 주문서를 취소로 바꿨습니다'.
+--    researched · in_range 는 확장 0.7.5 부터 보낸다 — 옛 확장이면 취소하지 않는다.
+-- 손으로 누른 [확인]은 취소하지 않는다(자동 확인 명령만). 판매 완료까지 끝난 전표는 자동 판매 확인 대상이 아니라 감지하지 않는다.
+-- 되돌림 실험: 취소된 12/08 전표 하나를 '전송됨'으로 돌려 빈 목록으로 scan_apply → missing 1 · recheck 1 · 다시 부르면 recheck 0 · void 1.

@@ -184,7 +184,7 @@ async function ecRunCmd(cmd) {
   if (!tr) { re = await research(); log('research', !!re, { range: label(), why: 'not_found' }); if (re) tr = await findRow(); }
   if (!tr) {
     log('find', false, { key, range: label() });
-    if (cmd.kind === 'check') return done(true, '이카운트 목록에 ' + key + ' 이 없습니다', { found: false });
+    if (cmd.kind === 'check') return done(true, '이카운트 목록에 ' + key + ' 이 없습니다' + (re && inRange() ? ' (새로 검색해도 없음)' : ''), { found: false, researched: !!re, in_range: inRange() }); // 0.7.5 — 데이터센터가 이 둘을 보고 '이카운트에서 지운 전표'로 취소한다
     // 새로 검색했고 기준일자 안인데도 없으면 이미 지워진 전표다 — 지운 것으로 끝낸다 (전엔 실패로 남아 데이터센터가 '전송됨' 그대로였다)
     if (re && inRange()) return done(true, '이카운트 목록에 ' + key + ' 이 없습니다 — 새로 검색해도 없어 이미 지워진 전표로 처리했습니다', { found: false, removed: true });
     return done(false, '이카운트 목록에 ' + key + ' 이 없습니다 (목록을 새로 읽지 못했거나 기준일자 밖 — 주문서조회에서 ' + key.slice(0, 10) + ' 로 [검색]한 뒤 다시 눌러 주세요)', { found: false });

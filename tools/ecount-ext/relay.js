@@ -141,7 +141,7 @@ async function rlRunOne(c, tab) {
   }
   for (const s of r.steps || []) await log(s.step, s.ok, s.detail);
   const row = r.row ? { cust: r.row['거래처명'], amount: r.row['주문금액'], qty: r.row['주문수량합계'], item: r.row['품목명(요약)'], state: r.row['진행상태'] } : null;
-  const result = r.scan ? { scan: true, rows: r.rows, client } : { found: r.found, removed: r.removed, mismatch: r.mismatch || null, row, client };
+  const result = r.scan ? { scan: true, rows: r.rows, client } : { found: r.found, removed: r.removed, mismatch: r.mismatch || null, row, client, researched: r.researched, in_range: r.in_range };
   const f = await rlRpc('fn_store_ec_cmd_finish', { p_id: c.id, p_ok: !!r.ok, p_result: result, p_message: r.message || '' });
   const ap = f.cmd && f.cmd.result && f.cmd.result.applied; // 데이터센터가 반영한 것 (판매 완료 → 재고 차감)
   const apMsg = !ap ? '' : r.scan ? ' → 데이터센터 주문서 ' + ((ap.matched || 0) + (ap.missing || 0) + (ap.ref_diff || 0)) + '장 중 판매 완료 새로 ' + (ap.sold_new || 0) + ' · 진행중 ' + (ap.open || 0) + ((ap.missing || 0) ? ' · 목록에 없음 ' + ap.missing : '') + ((ap.ref_diff || 0) ? ' · 주문No. 다름 ' + ap.ref_diff : '')
