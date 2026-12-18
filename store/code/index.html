@@ -230,7 +230,10 @@ function ask(title,html,ok){ return new Promise(res=>{ const d=$('dlg'); $('dlgT
 
 const ST={mode:'match',view:'chk',kind:'all',page:0,q:'',d90:false,qt:null};
 /* 주문서 발송 목록의 [코드 맞추기 ↗] 가 ?q=모델 로 넘긴 품목을 찾아진 채로 연다 (v555) */
-try{ const _q=new URLSearchParams(location.search).get('q'); if(_q){ ST.q=_q.slice(0,60); ST.view='all'; history.replaceState(null,'',location.pathname); } }catch(e){}
+try{ const _q=new URLSearchParams(location.search).get('q'); if(_q){ ST.q=_q.slice(0,60); ST.view='all'; history.replaceState(null,'',location.pathname); }
+  /* ?only=모델|모델 — 주문서 발송에서 코드 없음 · 확인 필요로 뜬 품목만 (v557) */
+  const _o=new URLSearchParams(location.search).get('only'); if(_o){ ST.only=_o.split('|').map(x=>x.toUpperCase().replace(/\s+/g,'')).filter(Boolean).slice(0,40); if(ST.only.length){ ST.view='all'; history.replaceState(null,'',location.pathname);
+    addEventListener('DOMContentLoaded',()=>{ const b=document.createElement('div'); b.id='onlyBar'; b.style.cssText='background:#FFF6DD;border-bottom:1px solid #E8C766;padding:8px 14px;font-size:13.5px;display:flex;gap:10px;align-items:center;flex-wrap:wrap'; b.innerHTML='<b>주문서에서 넘어온 '+ST.only.length+'개 품목만 보는 중</b><span style="flex:1"></span><button class="btn sm" type="button">전체 보기</button>'; b.querySelector('button').onclick=()=>{ ST.only=null; b.remove(); render(); }; document.body.insertBefore(b,document.body.firstChild); }); } else ST.only=null; } }catch(e){}
 let D=null, G={}, IM={}, DONE={}, ED={}, MK={}, PK={}, PKE={}, PKN={}, RN={}, MN={}, REG={pts:[]}, NX={}, NW={mp:{},cp:{}}, NEWC={};
 /* 패키지 낱개 (mvp_367) — 이카운트에 패키지 코드가 없는 4색 패키지 등: 주문서에 낱개 코드 n줄 · 금액은 주문 금액 1/n */
 /* 낱개 코드 여러 개 (mvp_369) — 담당자가 한 모델에 낱개 품목코드를 직접 등록(man) · 저절로 뽑은 것보다 먼저 · PKE = 입력 중인 칸 */
@@ -282,7 +285,7 @@ async function load(){ const app=$('app');
     app.innerHTML=`<div class="login"><p><b>${e.relogin?'상담센터 로그인 필요':'불러오지 못함'}</b></p><p class="note">${esc(e.message||'')}</p><p><button class="btn pri" onclick="${e.relogin?'loginAsk().then(ok=>ok&&load())':'load()'}">${e.relogin?'로그인':'다시'}</button></p></div>`; } }
 
 function baseQ(){ const q=ST.q.toUpperCase().replace(/\s+/g,'');
-  return D.rows.filter(r=>{ if(ST.d90&&!(r.n90>0)) return false; if(!q) return true;
+  return D.rows.filter(r=>{ if(ST.d90&&!(r.n90>0)) return false; if(ST.only){ const h0=[r.m,r.k,r.nm,...(r.pcs||[])].join(' ').toUpperCase().replace(/\s+/g,''); if(!ST.only.some(k=>h0.includes(k))) return false; } if(!q) return true;
     const g=G[r.k]; const hay=[r.m,r.k,r.nm,...(r.pcs||[]),...(r.c||[]).map(x=>x.c+' '+(x.n||'')),g?g.c+' '+(g.n||''):''].join(' ').toUpperCase().replace(/\s+/g,'');
     return hay.includes(q); }); }
 function base(){ return baseQ().filter(r=>ST.kind==='all'||kindOf(r)===ST.kind); }
