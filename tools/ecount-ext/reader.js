@@ -306,6 +306,19 @@ async function ecSetDate(ymd, ymdFrom) { // 0.7.7 — ymdFrom 을 주면 그날�
     if (!(await pick(yb[k], String(P[k][0]))) || !(await pick(mb[k], P[k][1] + '월'))) return { ok: false, message: '기준일자의 연·월을 고르지 못했습니다' };
     typeVal(di[k], String(P[k][2]).padStart(2, '0')); await sleep(120);
   }
+  // 0.7.8 — 검색하면 상태 탭이 [진행중]으로 돌아온다 → 완료·확인 전표가 목록에 없어 '목록에 없음'·판매 완료 미반영이 됐다. 읽기 전에 [전체] 탭으로 바꾼다
+  const allTab = async () => {
+    const find = () => Array.from(document.querySelectorAll('ul.nav.nav-tabs > li')).filter(visible).find(e => clean(e.innerText) === '전체');
+    let li = find(); if (!li) return 'none';
+    if (/(^|\s)active(\s|$)/.test(li.className)) return 'was';
+    listRows().forEach(tr => { tr.__dcTab = true; });
+    fire(li.querySelector('a') || li);
+    for (let i = 0; i < 40; i++) {
+      await sleep(200); li = find();
+      if (li && /(^|\s)active(\s|$)/.test(li.className) && ((hasList() && !listRows().some(tr => tr.__dcTab)) || i >= 10)) { await sleep(400); return 'on'; }
+    }
+    return 'fail';
+  };
   const go = Array.from(document.querySelectorAll('button')).filter(visible).find(e => /^검색\(F8\)$/.test(clean(e.innerText)));
   if (!go) return { ok: false, message: '[검색(F8)] 버튼을 못 찾았습니다' };
   if (same) listRows().forEach(tr => { tr.__dcOld = true; }); // 예전 줄 표시 — 새로 그려지면 사라진다
@@ -313,10 +326,10 @@ async function ecSetDate(ymd, ymdFrom) { // 0.7.7 — ymdFrom 을 주면 그날�
   for (let i = 0; i < 80; i++) {
     await sleep(250);
     if (label() !== wantFrom + '~' + want) continue;
-    if (!same) { await sleep(500); return { ok: true, range: wantFrom + ' ~ ' + want }; }
+    if (!same) { await sleep(500); const tb = await allTab(); return { ok: true, range: wantFrom + ' ~ ' + want, tab: tb }; }
     // 같은 날 다시 검색: 목록이 새로 그려졌거나(예전 줄 없음 · 1초 뒤부터) 4초가 지나면 읽는다
     const fresh = hasList() && !listRows().some(tr => tr.__dcOld);
-    if ((fresh && i >= 3) || i >= 15) { await sleep(500); return { ok: true, range: wantFrom + ' ~ ' + want, same: true, redraw: fresh }; }
+    if ((fresh && i >= 3) || i >= 15) { await sleep(500); const tb = await allTab(); return { ok: true, range: wantFrom + ' ~ ' + want, same: true, redraw: fresh, tab: tb }; }
   }
   return { ok: false, message: '기준일자가 ' + wantFrom + ' ~ ' + want + ' 로 바뀌지 않았습니다 (지금 ' + label() + ')' };
 }
