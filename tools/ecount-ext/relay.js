@@ -92,7 +92,7 @@ async function rlOrderTab() {
 // 데이터센터는 진행상태가 '완료'(= 판매로 넘어감)인 전표의 재고를 그때 뺀다. 이카운트 화면은 읽기만 한다.
 async function rlScanDay(tabId, day) {
   let res;
-  try { res = await chrome.scripting.executeScript({ target: { tabId, allFrames: true }, func: ecReadOrderList, args: [{ maxPages: 30 }] }); }
+  try { res = await chrome.scripting.executeScript({ target: { tabId, allFrames: true }, func: ecReadOrderList, args: [{ maxPages: 60 }] }); }
   catch (e) { return { ok: false, message: '이카운트 탭에서 목록을 읽지 못했습니다: ' + (e.message || e), steps: [] }; }
   const hit = (res || []).map(x => x.result).find(x => x && x.found);
   if (!hit) return { ok: false, message: '주문서조회 목록을 찾지 못했습니다', steps: [] };
@@ -105,7 +105,8 @@ async function rlScanDay(tabId, day) {
     if (m) { // 0.7.6 — 날짜마다 전표 수 · 오픈마켓 전표 수 · 금액 (합계만 · 이름은 안 보냄): 사람이 직접 올린 날을 데이터센터가 알게
       const k = m[1] + m[2] + m[3], d = days[k] || (days[k] = { n: 0, om: 0, amt: 0 });
       d.n++;
-      if (/오픈마켓/.test(String(o['거래유형'] || '')) || /오픈마켓/.test(String(o['거래처명'] || ''))) { d.om++; d.amt += Number(String(o['주문금액'] || '').replace(/[^0-9.-]/g, '')) || 0; }
+      // 온라인 몰 전표: 데이터센터가 올린 것은 거래유형 오픈마켓 · 사람이 올린 것은 영업담당 오픈마켓 + 거래유형이 몰 이름(11번가 · 에스몰 …)
+      if (/오픈마켓/.test(String(o['거래유형'] || '')) || /오픈마켓/.test(String(o['영업담당'] || '')) || /오픈마켓/.test(String(o['거래처명'] || '')) || /11번가|에스몰|S몰|P몰|피몰|지마켓|G마켓|옥션|쿠팡|스마트스토어|네이버|롯데|SSG|신세계|AT몰|시흥몰|카카오|톡스토어|위메프|티몬|인터파크|오늘의집|샵링커/i.test(String(o['거래유형'] || ''))) { d.om++; d.amt += Number(String(o['주문금액'] || '').replace(/[^0-9.-]/g, '')) || 0; }
     }
     if (!m || m[1] + m[2] + m[3] !== want) continue;
     rows.push({ slip: want + '-' + Number(m[4]), state: o['진행상태'] || '', ref: o['주문No.'] || '', amount: o['주문금액'] || '', qty: o['주문수량합계'] || '' });
@@ -125,7 +126,8 @@ async function rlRunOne(c, tab) {
   if (!m) r = { ok: false, message: '전표 번호 모양이 아닙니다: ' + cmd.slip, steps: [] };
   else {
     const day = m[1] + '-' + m[2] + '-' + m[3];
-    const d = await rlExec(tab.id, ecSetDate, [day]);
+    const from = cmd.kind === 'scan' && cmd.payload && /^\d{4}-\d{2}-\d{2}$/.test(cmd.payload.from || '') && cmd.payload.from < day ? cmd.payload.from : null; // 0.7.7 대조는 여러 날을 한 번에
+    const d = await rlExec(tab.id, ecSetDate, from ? [day, from] : [day]);
     await log('date', !!d.ok, { range: d.range || null, message: d.ok ? null : d.message, tab: tab.id, research: d.same ? (d.redraw ? 'redraw' : 'waited') : null });
     if (!d.ok) r = { ok: false, message: '이카운트 주문서조회 기준일자를 ' + day + ' 로 맞추지 못했습니다: ' + (d.message || ''), steps: [] };
     else {
