@@ -7,3 +7,9 @@
 -- 3) core.f_order_scan_apply : origin = 'manual' 줄은 대조·자동 취소 대상에서 뺌
 -- 4) ec.order_queue 한 줄 : origin 'manual' · status 'sent' · ec_slip_no 20261208-22 (직원이 이카운트에 직접 올린 S몰 주문 · 품목 줄 없음)
 -- 5) public.fn_store_ec_days : 응답에 done { 'YYYY-MM-DD': { n, l, amt } } — 그 수집일 주문 중 발송 기록이 있는 주문 (날짜 카드의 '이미 올림')
+
+-- mvp_399 (2026-12-18) — DB 에는 이미 적용됨 (기록용 · 원본 core.fn_src_backup tag 'before mvp_399')
+-- 1) public.fn_store_ec_cmd_finish : 삭제·수정 명령이 '이카운트 목록에 없음'으로 실패했는데 주문서가 이미 취소면 실패가 아니라 완료(done)로
+--    + 그렇게 실패로 남아 있던 명령 36건을 완료로 (이카운트 주문서조회 전체 탭에서 그 전표들이 없는 것을 확인)
+-- 2) core.f_sl_sure_mark : 코드 확인 화면에서 사람이 확인한 코드(core.code_match_mark · by_user 있음)가 첫 후보와 같으면 확인 끝(sure)
+--    — 추가상품 줄 · 별칭이 여럿인 모델도 (12/08~12/18 확인 필요 4 → 2)
