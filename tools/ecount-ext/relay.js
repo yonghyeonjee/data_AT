@@ -116,18 +116,26 @@ async function rlRunOne(c, tab) {
   const cmd = (await rlRpc('fn_store_ec_cmd_claim', { p_id: c.id, p_client: client })).cmd;
   const log = (step, ok, detail) => rlRpc('fn_store_ec_cmd_log', { p_id: c.id, p_step: step, p_ok: ok, p_detail: detail }).catch(() => null);
   const m = /^(\d{4})(\d{2})(\d{2})-\d+$/.exec(cmd.slip || '');
-  let r;
+  let r, back = null;
   if (!m) r = { ok: false, message: '전표 번호 모양이 아닙니다: ' + cmd.slip, steps: [] };
   else {
     const day = m[1] + '-' + m[2] + '-' + m[3];
     const d = await rlExec(tab.id, ecSetDate, [day]);
-    await log('date', !!d.ok, { range: d.range || null, message: d.ok ? null : d.message, tab: tab.id });
+    await log('date', !!d.ok, { range: d.range || null, message: d.ok ? null : d.message, tab: tab.id, research: d.same ? (d.redraw ? 'redraw' : 'waited') : null });
     if (!d.ok) r = { ok: false, message: '이카운트 주문서조회 기준일자를 ' + day + ' 로 맞추지 못했습니다: ' + (d.message || ''), steps: [] };
     else {
       if (cmd.kind === 'scan') r = await rlScanDay(tab.id, day); // 판매 완료 확인 — 그날 목록을 한 번에 (0.6.0)
       else {
+        // 0.7.1 — 삭제 확인창은 이카운트 탭이 화면에 보일 때만 그려진다 → 삭제·수정 명령 동안만 그 탭을 앞으로 내고, 끝나면 보던 탭으로 돌아간다
+        if (cmd.kind === 'remove' || cmd.kind === 'edit') {
+          try {
+            const [cur] = await chrome.tabs.query({ active: true, windowId: tab.windowId });
+            if (cur && cur.id !== tab.id) { back = cur.id; await chrome.tabs.update(tab.id, { active: true }); await new Promise(res => setTimeout(res, 600)); await log('front', true, { tab: tab.id, back }); }
+          } catch (e) { await log('front', false, { message: String(e && e.message || e) }); }
+        }
         const lite = { kind: cmd.kind, slip: cmd.slip, queue: cmd.queue ? { cust: cmd.queue.cust, amount: cmd.queue.amount, channel: cmd.queue.channel, qty: cmd.queue.qty } : null, payload: cmd.payload || {} };
-        r = await rlExec(tab.id, ecRunCmd, [lite]);
+        try { r = await rlExec(tab.id, ecRunCmd, [lite]); }
+        finally { if (back != null) { try { await chrome.tabs.update(back, { active: true }); } catch (e) { /* 보던 탭이 닫혔으면 그대로 */ } } }
       }
     }
   }
