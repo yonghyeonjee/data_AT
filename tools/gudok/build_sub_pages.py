@@ -204,6 +204,12 @@ def home_body():
     </header>
 
     <div class="ss-promos" data-ss-slider>
+    <!-- 2026-12-18 행운권 이벤트 배너 (맨 앞 한 장 추가 · 기존 배너 그대로) · 1월 1일 0시 새해판으로 교체 · 1월 31일까지 -->
+    <a class="ss-promo has-cap" data-until="2027-01-31" href="https://www.samsungsh.co.kr/data/r.html?gudok2" data-cta="promo_lucky" id="ssLucky">
+        <img class="ss-promo-pc ss-promo-all" src="https://www.samsungsh.co.kr/data/gudok/lucky_gudok_2612.jpg" alt="삼성스토어 시흥 사전예약 이벤트 - 행운권으로 참여만 해도 혜택이! 1등 삼성 무선청소기" width="1983" height="793">
+        <div class="ss-promo-cap"><b>삼성스토어 시흥 사전예약 이벤트</b><p><em>행운권</em>으로 참여만 해도 혜택이! · 1등 삼성 무선청소기</p><strong>자세히 보기</strong></div>
+    </a>
+    <script>(function(){ if (Date.now() < Date.parse('2027-01-01T00:00:00+09:00')) return; var a = document.getElementById('ssLucky'), i = a.querySelector('img'), b = a.querySelector('b'); i.src = i.src.replace('_2612', '_2701'); i.alt = i.alt.replace('사전예약', '새해'); b.textContent = b.textContent.replace('사전예약', '새해'); })();</script>
     <!-- 2026-12-16 Goodbye 2026 · 1월 Big 세일 사전예약으로 교체 — 송년 기획전 배너(yearend_gudok) 내림 · 링크는 그대로 -->
     <a class="ss-promo has-cap" href="https://www.samsungsh.co.kr/board/view.php?bdId=blog&amp;sno=213&amp;utm_source=samsungsh&amp;utm_medium=banner&amp;utm_campaign=2612_yearend&amp;utm_content=gudok_hero" data-cta="promo_yearend">
         <img class="ss-promo-pc ss-promo-all" src="https://db.samsungat.co.kr/deploy/banner/goodbye_gudok_1983x793.jpg" alt="Goodbye 2026 1월 Big 세일 사전예약 혜택 최대 3배 - 구독 상담 완료 시 네이버페이 1만원 증정 · 혼수/입주/이사 상담 완료 시 와인 증정(매장 방문 필요) - 삼성스토어 시흥" width="1983" height="793">
