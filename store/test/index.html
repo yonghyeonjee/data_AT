@@ -4446,10 +4446,12 @@ function slDays(){
   const ks=Object.keys(g).sort(); const one=$('sl_from').value===$('sl_to').value;
   /* 이카운트에 이미 있는 날 (v562 · mvp_397) — 확장이 주문서조회에서 읽어 온 날짜별 오픈마켓 전표 수에서 데이터센터가 보낸 것을 뺀다 */
   const ecd=k=>{ const yy=String(($('sl_to').value||'').slice(0,4)||new Date().getFullYear()); const x=(OX_ECD&&OX_ECD.days||{})[yy+'-'+k]; if(!x) return null; const man=Math.max(0,Number(x.om||0)-Number(x.dc||0)); return man?{man,amt:Number(x.amt||0)}:null; };
+  /* 이미 올린 금액 (v568) — 그 수집일 주문 중 발송 기록(직원이 직접 올린 것 포함)이 있는 주문 · 카드에 전체 = 발행 전 + 이미 올림 */
+  const ecdn=k=>{ const yy=String(($('sl_to').value||'').slice(0,4)||new Date().getFullYear()); const x=(OX_ECD&&OX_ECD.done||{})[yy+'-'+k]; return x&&Number(x.n)>0?{n:Number(x.n),amt:Number(x.amt||0)}:null; };
   const dup=ks.filter(k=>ecd(k));
   if(!ks.length || (ks.length<2 && !SL_DAY_BACK)){ box.innerHTML=''; return; }
   box.innerHTML=(SL_DAY_BACK?`<button type="button" onclick="slDay('')"><b>← 전체 기간</b><small>${esc(SL_DAY_BACK[0].slice(5).replace('-','/'))} ~ ${esc(SL_DAY_BACK[1].slice(5).replace('-','/'))}</small></button>`:'')
-    + ks.map(k=>{ const e=ecd(k); return `<button type="button" class="${one?'on':''}${e?' ecdone':''}" onclick="slDay('${k}')" ${e?'title="이카운트 주문서조회에 이 날짜 오픈마켓 전표가 이미 있습니다 — 다시 올리면 중복됩니다"':''}><b>${k.replace('-','/')} 수집</b><small>${g[k].n}건 · ${g[k].l}줄 · ${g[k].a.toLocaleString()}원</small>${e?`<small class="ec">직원이 올린 전표 ${e.man}장 · ${e.amt.toLocaleString()}원</small>`:''}</button>`; }).join('')
+    + ks.map(k=>{ const e=ecd(k); return `<button type="button" class="${one?'on':''}${e?' ecdone':''}" onclick="slDay('${k}')" ${e?'title="이카운트 주문서조회에 이 날짜 오픈마켓 전표가 이미 있습니다 — 다시 올리면 중복됩니다"':''}><b>${k.replace('-','/')} 수집</b>${(dn=>dn?`<small>전체 ${g[k].n+dn.n}건 · ${(g[k].a+dn.amt).toLocaleString()}원</small><small>발행 전 ${g[k].n}건 ${g[k].a.toLocaleString()}원 · 이미 올림 ${dn.n}건 ${dn.amt.toLocaleString()}원</small>`:`<small>${g[k].n}건 · ${g[k].l}줄 · ${g[k].a.toLocaleString()}원</small>`)(ecdn(k))}${e?`<small class="ec">직원이 올린 전표 ${e.man}장 · ${e.amt.toLocaleString()}원</small>`:''}</button>`; }).join('')
     + `<div class="ox-ecd">${dup.length?`<b>${dup.map(k=>k.replace('-','/')).join(' · ')}</b> 일자에 직원이 이카운트에 직접 올린 온라인 몰 전표가 있습니다 (데이터센터가 올린 전표는 아님 · 같은 주문이 목록에 있으면 겹침). `:''}이카운트 대조 ${OX_ECD&&OX_ECD.seen?esc(OX_ECD.seen):'아직 없음'} <button type="button" class="btn sm" onclick="oxEcdScan()">이카운트와 대조</button></div>`;
 }
 function slDay(k){
@@ -4543,7 +4545,7 @@ function renderSlList(){
 function slAllStore(on){ const all=slVisible(); all.slice(SL_PG*SL_PAGE(),(SL_PG+1)*SL_PAGE()).forEach(({r})=>{ if(r.ready){ on?SL_PICK.add(r.order_no):SL_PICK.delete(r.order_no); } }); renderSlList(); }
 function slRowStore(i,e){ if(e.target.tagName==='INPUT') return; const r=SL_ROWS[i]; if(!r||!r.ready) return; SL_PICK.has(r.order_no)?SL_PICK.delete(r.order_no):SL_PICK.add(r.order_no); renderSlList(); }
 /* ── 새 판 알림 — 열어 둔 화면이 옛 판이면 아래에 띠를 띄운다. 배포할 때 DC_BUILD 를 VERSION.txt 맨 위 번호로 ── */
-const DC_BUILD=567;
+const DC_BUILD=568;
 async function dcVerCheck(){ try{ if(document.hidden) return; const t=await (await fetch('/VERSION.txt?t='+Date.now(),{cache:'no-store'})).text(); const m=/^\uFEFF?\s*v(\d+)/.exec(t); if(!m) return; const n=Number(m[1]), seen=Number(sessionStorage.getItem('dc_seen_v')||0); if(n>Math.max(DC_BUILD,seen)) dcVerBar(n); }catch(e){} }
 function dcVerBar(n){ let b=document.getElementById('dcVerBar'); if(!b){ b=document.createElement('div'); b.id='dcVerBar'; b.setAttribute('role','status'); b.style.cssText='position:fixed;left:50%;bottom:84px;transform:translateX(-50%);z-index:9999;background:#14204F;color:#fff;padding:10px 12px 10px 16px;border-radius:14px;box-shadow:0 8px 28px rgba(0,0,0,.28);font-size:14px;display:flex;gap:10px;align-items:center;max-width:92vw'; document.body.appendChild(b); }
   b.innerHTML=`<span>화면이 새 판(v${n})으로 바뀌었습니다 — 입력 중인 것을 저장한 뒤 눌러 주세요</span><button type="button" onclick="dcVerGo(${n})" style="min-height:40px;padding:0 14px;border-radius:10px;border:0;background:#fff;color:#14204F;font-weight:800;white-space:nowrap;cursor:pointer">새로 고침</button><button type="button" aria-label="닫기" onclick="sessionStorage.setItem('dc_seen_v',${n});this.parentNode.remove()" style="min-width:40px;min-height:40px;border:0;background:transparent;color:#fff;font-size:18px;cursor:pointer">✕</button>`; }
