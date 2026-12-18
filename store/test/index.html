@@ -863,6 +863,13 @@ details.salebox>summary .hint{margin-left:0;flex-basis:100%;padding-left:18px}
 .modeseg{display:inline-flex;background:#F3F5F9;border-radius:10px;padding:3px;margin:0 0 12px}
 .modeseg button{border:0;background:transparent;padding:8px 16px;border-radius:8px;font-size:calc(13px * var(--font-scale));font-weight:700;color:#646D7C;cursor:pointer}
 .modeseg button.on{background:#fff;color:#141820;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.modeseg button small{display:block;font-size:calc(11px * var(--font-scale));font-weight:500;color:#7A8392;margin-top:1px} .modeseg button.on small{color:#0F766E}
+.rngchips{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 12px}
+.rngchips .k{font-size:calc(11.5px * var(--font-scale));font-weight:700;color:#646D7C;margin-right:2px}
+.rngchips button{border:1px solid #D5DBE5;background:#fff;border-radius:999px;padding:7px 13px;font-size:calc(12.5px * var(--font-scale));font-weight:600;color:#2E3542;cursor:pointer}
+.rngchips button:hover{border-color:#0F766E} .rngchips button.on{background:#0F766E;border-color:#0F766E;color:#fff}
+.rngchips small{font-size:calc(12px * var(--font-scale));color:#646D7C;flex-basis:100%}
+#orRecentCard:has(#or_recent:empty){display:none}
 .sendbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 14px;border:1px solid #F0C9A8;border-left:3px solid #C88A0E;border-radius:12px;background:#FFFBF5;margin-bottom:12px;font-size:calc(13px * var(--font-scale))}
 .sendbar>div{flex:1 1 200px;min-width:0} .sendbar .btn{width:auto;flex:none;margin:0;padding:10px 16px} .sendbar small{display:block;color:var(--muted);font-size:calc(11.5px * var(--font-scale));margin-top:2px}
 .item .st{font-weight:700} .item .st.ok{color:#0F7B6C} .item .st.warn{color:#C88A0E} .item .st.bad{color:#B3261E}
@@ -1241,7 +1248,8 @@ html.fs-big .card h2{flex-direction:column;align-items:flex-start;gap:4px}
   /* 손가락 : 자주 누르는 것은 전부 40px 이상 (오탭하면 데이터가 날아간다) */
   .mini{min-height:40px;min-width:40px;padding:8px 10px}
   .seg button,.seg.sm button,.cflt button{min-height:40px;min-width:44px}
-  .modeseg button{min-height:40px}
+  .modeseg{display:flex} .modeseg button{min-height:40px;flex:1 1 0;padding-left:8px;padding-right:8px}
+  .rngchips button{min-height:40px}
   .btn.sm{min-height:40px}
   .chip{min-height:40px;display:inline-flex;align-items:center}
   .csearchbox .go,.csearch .go{width:40px;top:4px;bottom:4px}
@@ -2722,9 +2730,9 @@ try{ if(localStorage.getItem('staff_code') && (sessionStorage.getItem('st_open')
   <section class="panel hidden" id="tab-order">
     <div class="intro"><b>주문을 이 시스템에 먼저 넣습니다.</b> 여기서 주문서를 만들어 [전송]하면 이카운트에 올라가고, 재고는 이카운트에서 판매 완료가 확인될 때 빠집니다. 샵링커 주문 → 현행 시스템 → 이카운트 순서입니다.
       <details><summary>사용 방법</summary><ol>
-        <li><i>1</i><span>출처를 고릅니다. 온라인 몰 주문이면 <b>온라인 쇼핑몰</b>, 렌탈 방문 교체면 <b>렌탈</b>, 주말 매장 판매면 <b>매장</b>입니다.</span></li>
-        <li><i>2</i><span>품목은 <b>품목코드 · 수량 · 단가</b> 순으로 한 줄에 하나씩. 시트에서 그대로 붙여넣어도 됩니다.</span></li>
-        <li><i>3</i><span>재고가 모자라면 먼저 알려줍니다. 그래도 넣어야 하면 아래 스위치를 켜세요.</span></li>
+        <li><i>1</i><span><b>단계별 모드</b> — 샵링커 주문을 불러와 고르고, 품목 코드와 만들어질 전표를 확인한 뒤 저장·전송합니다. 평소에는 이것을 씁니다.</span></li>
+        <li><i>2</i><span><b>빠른 모드</b> — 불러온 목록에서 체크해 바로 주문서로 만듭니다. 코드가 다 맞는 주문을 한꺼번에 올릴 때 씁니다.</span></li>
+        <li><i>3</i><span><b>직접 입력</b> — 샵링커에 없는 주문(렌탈 방문 · 매장 · 통신판매)을 한 장씩 손으로 넣습니다. 품목은 <b>품목코드 · 수량 · 단가</b> 순으로, 시트에서 붙여넣어도 됩니다.</span></li>
       </ol></details>
     </div>
     <div class="card hidden" id="reqCard">
@@ -2735,17 +2743,18 @@ try{ if(localStorage.getItem('staff_code') && (sessionStorage.getItem('st_open')
       <div id="rq_pg"></div>
       <details style="margin-top:10px"><summary style="font-size:calc(12.5px * var(--font-scale));color:var(--muted);cursor:pointer">최근 처리한 요청</summary><div id="req_done" style="margin-top:8px"></div></details>
     </div>
-    <div class="modeseg"><button class="on" data-m="quick" onclick="orMode('quick')">빠른 모드</button><button data-m="wiz" onclick="orMode('wiz')">단계별 모드</button></div>
+    <div class="modeseg" role="tablist" aria-label="주문서 만드는 방법"><button class="on" data-m="wiz" onclick="orMode('wiz')">단계별 모드<small>확인하며 4단계</small></button><button data-m="quick" onclick="orMode('quick')">빠른 모드<small>목록에서 바로</small></button><button data-m="manual" onclick="orMode('manual')">직접 입력<small>한 장씩 손으로</small></button></div>
     <div id="wizHostStore" class="hidden" style="margin-bottom:14px"></div>
     <div class="card" id="slQuickCard">
       <h2>샵링커 주문 가져오기 <span id="sl_me"></span></h2>
-      <p class="note-in" style="margin-top:0"><b>송장이 등록된(발송된) 주문</b> 중 아직 이카운트에 올리지 않은 것만 나옵니다. 기간은 아래에서 직접 고르며 기본은 <b>수집일 기준 최근 3일</b>입니다. 고르면 주문서가 만들어져 이카운트 전송 대기가 됩니다. <b>택배비는 운송장 1개당 1건</b>으로 붙습니다 — 한 주문에 운송장이 둘이면 두 건, 상품이 여러 개라도 운송장이 하나면 한 건입니다.
+      <p class="note-in" style="margin-top:0"><b>송장이 등록된(발송된) 주문</b> 중 아직 이카운트에 올리지 않은 것만 나옵니다. 기간은 <b>마지막으로 주문서를 만든 날부터 오늘까지</b>로 저절로 잡히고, 아래 버튼으로 바꿀 수 있습니다. 고르면 주문서가 만들어져 이카운트 전송 대기가 됩니다. <b>택배비는 운송장 1개당 1건</b>으로 붙습니다 — 한 주문에 운송장이 둘이면 두 건, 상품이 여러 개라도 운송장이 하나면 한 건입니다.
         <a href="#" onclick="event.preventDefault();$('slQuickFile').click()" style="color:var(--brand,#0F766E);font-weight:600;white-space:nowrap;display:inline-block;padding:12px 0">샵링커 엑셀 올리기 ↑</a><input type="file" id="slQuickFile" accept=".xlsx,.xls,.csv" class="hidden" onchange="slQuickUpload(this)"></p>
+      <div class="rngchips" id="sl_rng"><span class="k">기간</span><button type="button" data-r="last" onclick="slQuick('last')">마지막 발행 이후</button><button type="button" data-r="0" onclick="slQuick('0')">오늘</button><button type="button" data-r="y" onclick="slQuick('y')">어제</button><button type="button" data-r="7" onclick="slQuick('7')">지난 1주일</button><button type="button" data-r="30" onclick="slQuick('30')">지난 한 달</button><small id="sl_rngNote"></small></div>
       <div class="daterow">
         <select class="in" id="sl_basis" onchange="loadSlList()" title="어느 날짜로 기간을 자를지"><option value="ship" selected>발송일 기준</option><option value="order">주문일 기준</option><option value="collect">수집일 기준</option></select>
-        <input class="in" type="date" id="sl_from" onchange="loadSlList()" title="시작일">
-        <input class="in" type="date" id="sl_to" onchange="loadSlList()" title="종료일">
-        <select class="in" id="sl_quick" onchange="slQuick(this.value)" title="기간 빠르게 고르기"><option value="">기간 고르기</option><option value="0">오늘</option><option value="1">어제부터</option><option value="3" selected>최근 3일</option><option value="7">최근 7일</option><option value="14">최근 14일</option><option value="30">최근 30일</option><option value="m">이번 달</option><option value="pm">지난 달</option></select>
+        <input class="in" type="date" id="sl_from" onchange="slRngMark('');loadSlList()" title="시작일">
+        <input class="in" type="date" id="sl_to" onchange="slRngMark('');loadSlList()" title="종료일">
+        
       </div>
       <div class="daterow">
         <select class="in" id="sl_ch" onchange="loadSlList()"><option value="">전체 채널</option></select>
@@ -2763,12 +2772,15 @@ try{ if(localStorage.getItem('staff_code') && (sessionStorage.getItem('st_open')
       <button class="btn" id="sl_btn" onclick="slMakeStore()" style="margin-top:10px">선택한 건 주문서로</button>
     </div>
 
-    <div class="card">
+    <div class="card hidden" id="orManualCard">
       <h2>직접 입력 <span id="or_me"></span></h2>
       <p class="note-in" style="margin-top:0">이카운트 주문서 입력과 같은 항목입니다. 거래처·영업담당·출하창고·거래유형·구분은 이카운트에 등록된 값에서 고르고, 품목은 엑셀에서 붙여넣으면 코드를 자동으로 찾습니다.</p>
       <div id="ofHostStore"></div>
       <button class="btn" id="or_btn" onclick="submitOrder()" style="margin-top:14px">등록</button>
-      <div id="or_recent" style="margin-top:14px"></div>
+    </div>
+    <div class="card" id="orRecentCard">
+      <h2>만든 주문서 <span>이카운트 전송 · 확인 · 수정 · 삭제</span></h2>
+      <div id="or_recent"></div>
     </div>
   </section>
 
@@ -3747,6 +3759,7 @@ function wizMount(host, cfg){
     $('wzBody').innerHTML=`
       <div class="wiz-seg"><button class="${S.src==='auto'?'on':''}" data-s="auto">자동 수집된 주문</button><button class="${S.src==='file'?'on':''}" data-s="file">파일 업로드</button></div>
       ${S.src==='auto'?`
+      <div class="rngchips" id="wzRng"><span class="k">기간</span>${cfg.lastDate?'<button type="button" data-r="last">마지막 발행 이후</button>':''}<button type="button" data-r="0">오늘</button><button type="button" data-r="y">어제</button><button type="button" data-r="7">지난 1주일</button><button type="button" data-r="30">지난 한 달</button><small id="wzRngNote"></small></div>
       <div class="wiz-form">
         <div><label>시작일 <i>*</i></label><input class="in" type="date" id="wzFrom" aria-label="시작일" value="${esc(S.from||ago(7))}"></div>
         <div><label>종료일 <i>*</i></label><input class="in" type="date" id="wzTo" value="${esc(S.to||today())}"></div>
@@ -3792,6 +3805,23 @@ function wizMount(host, cfg){
       $('wzResYes').onclick=()=>resume(j); $('wzResNo').onclick=()=>{ try{ localStorage.removeItem(SK); }catch(e){} r1(); }; }
     host.querySelectorAll('.wiz-seg button').forEach(b=>b.onclick=()=>{ S.src=b.dataset.s; r1(); });
     const ld=$('wzLoad'); if(ld) ld.onclick=()=>load(false);
+    /* 기간 칩 · 자동 기간 : 마지막으로 주문서를 만든 날부터 오늘까지 (그날 남은 주문도 놓치지 않게 그날을 포함 — 이미 만든 주문은 목록에서 빠진다) */
+    const rg=$('wzRng');
+    if(rg){ const mark=v=>{ S.rng=v; rg.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.r===v)); };
+      const setR=(f,t,v,note)=>{ if(!$('wzFrom')) return; $('wzFrom').value=f; $('wzTo').value=t; mark(v); S.rngNote=note||''; const nn=$('wzRngNote'); if(nn) nn.textContent=S.rngNote; };
+      const lastR=async go=>{ let d=null; try{ d=await cfg.lastDate(); }catch(e){}
+        if(d) setR(d>today()?today():d, today(), 'last', `마지막으로 주문서를 만든 날(${d.slice(5).replace('-','/')})부터 오늘까지 · 이미 만든 주문은 빠집니다`);
+        else if(go) toast('만든 주문서가 없어 지난 1주일로 잡았습니다','ok');
+        if(!d) setR(ago(7), today(), '7', '');
+        if(go) load(false); };
+      rg.querySelectorAll('button').forEach(b=>b.onclick=()=>{ const v=b.dataset.r; S.touched=true;
+        if(v==='last') return lastR(true);
+        if(v==='0') setR(today(),today(),v); else if(v==='y') setR(ago(1),ago(1),v); else setR(ago(Number(v)),today(),v);
+        load(false); });
+      ['wzFrom','wzTo'].forEach(id=>{ const el=$(id); if(el) el.addEventListener('change',()=>{ S.touched=true; mark(''); S.rngNote=''; const nn=$('wzRngNote'); if(nn) nn.textContent=''; }); });
+      if(S.rng) mark(S.rng); if(S.rngNote && $('wzRngNote')) $('wzRngNote').textContent=S.rngNote;
+      if(cfg.lastDate && !S.from && !S.touched && !S.data) lastR(false);
+    }
     const q=$('wzQ'); if(q) q.onkeydown=e=>{ if(e.key==='Enter') load(false); };
     ftNote(d ? `${n(d.total)}건 불러옴 · [다음]에서 고릅니다` : '');
   }
@@ -4114,16 +4144,18 @@ function ecSend(o){
 let WIZS=null;
 function orMode(m){
   document.querySelectorAll('.modeseg button').forEach(b=>b.classList.toggle('on',b.dataset.m===m));
-  $('wizHostStore').classList.toggle('hidden', m!=='wiz'); $('slQuickCard').classList.toggle('hidden', m==='wiz');
+  if(!['wiz','quick','manual'].includes(m)) m='wiz';
+  document.querySelectorAll('.modeseg button').forEach(b=>b.setAttribute('aria-selected', b.dataset.m===m?'true':'false'));
+  $('wizHostStore').classList.toggle('hidden', m!=='wiz'); $('slQuickCard').classList.toggle('hidden', m!=='quick'); $('orManualCard').classList.toggle('hidden', m!=='manual');
   try{ localStorage.setItem('or_mode',m); }catch(e){}
   if(m==='wiz' && !WIZS){
     WIZS=wizMount($('wizHostStore'),{
       rpc:(fn,args)=>rpc(fn,Object.assign({p_code:CODE},args)), esc, toast,
       fn:{orders:'fn_store_sl_orders', preview:'fn_store_sl_preview', make:'fn_store_sl_to_order', items:'fn_store_items', alias:'fn_store_alias_add', wh:'fn_store_warehouses', send:'fn_store_order_send'},
       itemsArgs:q=>({p_q:q,p_limit:30}), aliasArgs:(alias,code)=>({p_alias:alias,p_item:code}),
-      canSend:()=>PERMS.includes('send'), storeKey:'dc_wiz_store',
+      canSend:()=>PERMS.includes('send'), storeKey:'dc_wiz_store', lastDate:orLastDate,
       upload:slUploadFile,
-      afterSave:()=>{ STK_LOADED=false; loadSlList(); loadOrRecent(); }
+      afterSave:()=>{ STK_LOADED=false; OR_LAST=null; loadSlList(); loadOrRecent(); }
     });
   }
 }
@@ -4175,7 +4207,7 @@ async function slQuickUpload(inp){
   const f=inp.files&&inp.files[0]; if(!f) return; const box=$('sl_rows');
   try{ const r=await slUploadFile(f, t=>{ if(box) box.innerHTML=`<div class="empty">${esc(t)}</div>`; });
     toast(`${r.rows.toLocaleString()}행 올렸습니다 · ${r.from||''}~${r.to||''}`,'ok');
-    if(r.from){ if($('sl_from')) $('sl_from').value=r.from; if($('sl_to') && r.to) $('sl_to').value=r.to; if($('sl_quick')) $('sl_quick').value=''; }
+    if(r.from){ if($('sl_from')) $('sl_from').value=r.from; if($('sl_to') && r.to) $('sl_to').value=r.to; slRngMark(''); }
     loadSlList();
   }catch(e){ toast(e.message,'bad'); loadSlList(); }
   inp.value='';
@@ -4184,22 +4216,22 @@ async function slQuickUpload(inp){
 let SL_ROWS=[], SL_PICK=new Set(), SL_INIT=false;
 /* 기간 : 담당자가 직접 고른다. 기본은 발송일 기준 최근 3일 */
 const slYmd=d=>{ const x=new Date(d); x.setMinutes(x.getMinutes()-x.getTimezoneOffset()); return x.toISOString().slice(0,10); };
-function slQuick(v){
-  if(v==='') return;
-  const t=new Date(); let from=new Date(), to=new Date();
-  if(v==='m'){ from=new Date(t.getFullYear(),t.getMonth(),1); }
-  else if(v==='pm'){ from=new Date(t.getFullYear(),t.getMonth()-1,1); to=new Date(t.getFullYear(),t.getMonth(),0); }
+/* 마지막으로 주문서를 만든 날 (취소 아닌 주문서의 가장 늦은 일자 · 주문번호가 있는 것) — 단계별 · 빠른 모드가 같이 쓴다 */
+let OR_LAST=null;
+function orLastDate(){ if(!OR_LAST) OR_LAST=rpc('fn_store_orders',{p_code:CODE,p_limit:60}).then(d=>(d.rows||[]).filter(r=>['ready','sent'].includes(r.status)&&r.order_no&&r.io_date).map(r=>String(r.io_date).slice(0,10)).sort().pop()||null).catch(()=>{ OR_LAST=null; return null; }); return OR_LAST; }
+function slRngMark(v,note){ const g=$('sl_rng'); if(!g) return; g.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.r===v)); const nn=$('sl_rngNote'); if(nn) nn.textContent=note||''; }
+async function slRange(v){
+  const t=new Date(); let from=new Date(), to=new Date(), note='';
+  if(v==='last'){ const d=await orLastDate(); if(d){ const td=slYmd(t); $('sl_from').value=d>td?td:d; $('sl_to').value=td; slRngMark('last',`마지막으로 주문서를 만든 날(${d.slice(5).replace('-','/')})부터 오늘까지 · 이미 만든 주문은 빠집니다`); return; } v='7'; }
+  if(v==='y'){ from.setDate(t.getDate()-1); to.setDate(t.getDate()-1); }
   else from.setDate(t.getDate()-Number(v));
-  $('sl_from').value=slYmd(from); $('sl_to').value=slYmd(to);
-  loadSlList();
+  $('sl_from').value=slYmd(from); $('sl_to').value=slYmd(to); slRngMark(v,note);
 }
-function slDefaults(){
-  if(!$('sl_from').value){ const t=new Date(), f=new Date(); f.setDate(t.getDate()-3);
-    $('sl_from').value=slYmd(f); $('sl_to').value=slYmd(t); }
-}
+async function slQuick(v){ if(v==='') return; await slRange(v); loadSlList(); }
+async function slDefaults(){ if(!$('sl_from').value) await slRange('last'); }
 async function loadSlList(){
   const box=$('sl_rows'); if(!box) return;
-  slDefaults(); slRestoreFlt();
+  await slDefaults(); slRestoreFlt();
   if($('sl_from').value > $('sl_to').value){ box.innerHTML='<div class="empty">시작일이 종료일보다 뒤입니다</div>'; return; }
   box.innerHTML='<div class="empty">불러오는 중…</div>';
   let d; try{ d=await rpc('fn_store_sl_list',{p_code:CODE,
@@ -4364,6 +4396,7 @@ function orCmdBtns(r){
     + (OR_CAN_SEND ? `<span class="dz"><button class="btn sm ghost" onclick="orCmd('edit',${r.id})">수정</button><button class="btn sm ghost danger" onclick="orCmd('remove',${r.id})">삭제</button></span>` : '') + `</div>`;
 }
 async function loadOrRecent(){
+  OR_LAST=null;
   try{ const d = await rpc('fn_store_orders',{p_code:CODE, p_limit:OR_LIMIT});
     const rows=OR_ROWS=d.rows||[]; OR_CAN_SEND=!!d.can_send; OR_PENDING=d.pending_ids||[];
     const ST={ready:['전송 대기','warn'],sent:['전송 완료','ok'],failed:['전송 실패','bad'],void:['취소','']};
@@ -8415,7 +8448,7 @@ async function reqClose(id,how){
   try{ await rpc('fn_store_request_close',{p_code:CODE,p_id:id,p_how:how,p_note:note||null}); toast(how==='done'?'처리됨으로 표시':'불필요로 표시','ok'); loadRequests(); }catch(e){ toast(e.message,'bad'); } }
 function reqToOrder(id){
   const x=(REQ&&REQ.open||[]).find(y=>y.id===id); if(!x) return;
-  orMode('quick'); REQ_ID=id;
+  orMode('manual'); REQ_ID=id;
   const c=(x.cand||[])[0]; const unit=x.qty?Math.round((x.amount||0)/x.qty):null;
   const lines=(x.items&&x.items.length)?x.items.map(it=>{ const cc=(it.cand||[])[0]; const q=Number(it.qty)||1; return {item_code:cc?cc.code:'', item_name:cc?(cc.name||''):(it.model_code||it.product_name||''), qty:q, unit_price:it.amount?Math.round(Number(it.amount)/q):null}; })
     :[{item_code:c?c.code:'', item_name:c?(c.name||''):(x.model||x.product||''), qty:x.qty, unit_price:unit}];
