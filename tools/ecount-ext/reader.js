@@ -132,6 +132,11 @@ async function ecRunCmd(cmd) {
   if (!m) return done(false, '전표 번호 모양이 아닙니다: ' + (cmd && cmd.slip));
   const key = m[1] + '/' + m[2] + '/' + m[3] + ' -' + Number(m[4]);
 
+  // 0.7.1 — 앞 명령이 남긴 삭제 확인창(늦게 뜬 것)이 있으면 [취소]로 닫고 시작한다 (그대로 두면 사람이 [확인]을 눌러 지울 수 있다)
+  const delDlg = () => Array.from(document.querySelectorAll('.modal, .ui-dialog, [role=dialog], .layer-pop, .alert-wrap')).filter(visible).find(e => /선택한 전표를 삭제/.test(e.innerText));
+  const delCancel = async () => { const d = delDlg(); if (!d) return false; const no = Array.from(d.querySelectorAll('button')).filter(visible).find(b => clean(b.innerText) === '취소'); if (no) { fire(no); await sleep(800); } return true; };
+  if (await delCancel()) log('stale_dialog', !delDlg(), { closed: !delDlg() });
+
   let table = findTable();
   if (!table) return done(false, '주문서조회 목록이 이 탭에 없습니다. 주문서조회를 열고 기준일자에 ' + key.slice(0, 10) + ' 이 들어가게 [검색]한 뒤 다시 실행하세요.', { noTable: true });
   const headers = Array.from(table.querySelectorAll('thead th')).map(th => clean(th.textContent));
@@ -190,8 +195,12 @@ async function ecRunCmd(cmd) {
   if (!btn) { fire(tr.querySelector('input[name=chkItem]')); return done(false, '[선택삭제] 버튼을 못 찾았습니다'); }
   btn.click();
   let dlg = null;
-  for (let i = 0; i < 20 && !dlg; i++) { await sleep(250); dlg = Array.from(document.querySelectorAll('.modal, .ui-dialog, [role=dialog], .layer-pop, .alert-wrap')).filter(visible).find(e => /선택한 전표를 삭제/.test(e.innerText)); }
-  if (!dlg) { log('click_remove', false, { dialog: null }); return done(false, '삭제 확인창이 뜨지 않았습니다 — 이카운트 화면을 확인하세요'); }
+  for (let i = 0; i < 60 && !dlg; i++) { await sleep(250); dlg = delDlg(); }
+  if (!dlg) { // 이카운트 탭이 화면에 안 보이면(다른 탭 뒤 · 창 최소화) 확인창이 그려지지 않는다 (12-18 확인)
+    log('click_remove', false, { dialog: null, visible: document.visibilityState });
+    await delCancel(); for (const r of checked()) fire(r.querySelector('input[name=chkItem]'));
+    return done(false, '삭제 확인창이 뜨지 않았습니다 — 이카운트 창이 최소화돼 있거나 다른 창에 가려져 있으면 뜨지 않습니다. 이카운트 창을 화면에 띄워 두고 다시 [삭제]를 눌러 주세요');
+  }
   // 확인창 안에는 안 보이는 [확인]이 하나 더 있다 — 보이는 것만 고르고 마우스 이벤트로 누른다 (click() 만으로는 안 먹었다 · 12-16)
   const okb = Array.from(dlg.querySelectorAll('button')).filter(visible).find(b => clean(b.innerText) === '확인');
   log('click_remove', !!okb, { button: '선택삭제', dialog: clean(dlg.innerText).slice(0, 80), answer: '확인' });
@@ -244,7 +253,9 @@ async function ecSetDate(ymd) {
   const label = () => (Array.from(document.querySelectorAll('span,div,em,strong,p,li'))
     .filter(e => e.children.length === 0 && visible(e) && /^\d{4}\/\d{2}\/\d{2}\s*~\s*\d{4}\/\d{2}\/\d{2}$/.test(clean(e.innerText)))
     .map(e => clean(e.innerText).replace(/\s/g, ''))[0]) || '';
-  if (label() === want + '~' + want) return { ok: true, range: want + ' ~ ' + want, same: true };
+  // 0.7.1 — 날짜가 이미 그날이어도 목록은 예전에 읽은 것일 수 있다(방금 올린 전표가 안 보여 '목록에 없습니다' 로 나옴) → 그대로 두지 않고 다시 검색한다
+  const same = label() === want + '~' + want;
+  const listRows = () => Array.from(document.querySelectorAll('table.table-list')).filter(visible).flatMap(t => Array.from(t.querySelectorAll('tbody tr')));
   const days = () => Array.from(document.querySelectorAll('input#day')).filter(visible);
   if (days().length < 2) { fire(sbtn); for (let i = 0; i < 25 && days().length < 2; i++) await sleep(200); }
   if (days().length < 2) return { ok: false, message: '검색 칸이 열리지 않았습니다' };
@@ -260,14 +271,22 @@ async function ecSetDate(ymd) {
     if (!a) return false;
     fire(a); await sleep(250); return clean(btn.innerText) === txt;
   };
-  for (let k = 0; k < 2; k++) {
+  for (let k = 0; k < 2 && !same; k++) {
     if (!(await pick(yb[k], String(Y))) || !(await pick(mb[k], M + '월'))) return { ok: false, message: '기준일자의 연·월을 고르지 못했습니다' };
     typeVal(di[k], String(D).padStart(2, '0')); await sleep(120);
   }
   const go = Array.from(document.querySelectorAll('button')).filter(visible).find(e => /^검색\(F8\)$/.test(clean(e.innerText)));
   if (!go) return { ok: false, message: '[검색(F8)] 버튼을 못 찾았습니다' };
+  if (same) listRows().forEach(tr => { tr.__dcOld = true; }); // 예전 줄 표시 — 새로 그려지면 사라진다
   fire(go);
-  for (let i = 0; i < 80; i++) { await sleep(250); if (label() === want + '~' + want) { await sleep(500); return { ok: true, range: want + ' ~ ' + want }; } }
+  for (let i = 0; i < 80; i++) {
+    await sleep(250);
+    if (label() !== want + '~' + want) continue;
+    if (!same) { await sleep(500); return { ok: true, range: want + ' ~ ' + want }; }
+    // 같은 날 다시 검색: 목록이 새로 그려졌거나(예전 줄 없음 · 1초 뒤부터) 4초가 지나면 읽는다
+    const fresh = hasList() && !listRows().some(tr => tr.__dcOld);
+    if ((fresh && i >= 3) || i >= 15) { await sleep(500); return { ok: true, range: want + ' ~ ' + want, same: true, redraw: fresh }; }
+  }
   return { ok: false, message: '기준일자가 ' + want + ' 로 바뀌지 않았습니다 (지금 ' + label() + ')' };
 }
 
