@@ -899,6 +899,9 @@ details.salebox>summary .hint{margin-left:0;flex-basis:100%;padding-left:18px}
 .ox-act .btn:not(.ghost){background:#fff;color:var(--ox-ink,#141A44)} .ox-act .btn:disabled{opacity:.45;cursor:default}
 .ox-act.idle{position:static;box-shadow:none}
 .ox-skip{margin-top:10px;padding:10px 14px;border-radius:10px;background:#FFF7E8;color:#6B4700;font-size:calc(13px * var(--font-scale))} .ox-skip:empty{display:none} .ox-skip div{font-family:ui-monospace,monospace;font-size:calc(12px * var(--font-scale))}
+.ox-ext{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;margin:8px 0 0;padding:8px 12px;border-radius:12px;border:1px solid #D9DEEE;background:#F6F8FD;font-size:calc(12.5px * var(--font-scale));color:#33406A} .ox-ext:empty{display:none}
+.ox-ext .dot{width:9px;height:9px;border-radius:50%;background:#9AA3B8;flex:0 0 auto} .ox-ext.ok .dot{background:#0B7A55} .ox-ext.old,.ox-ext.none{border-color:#E7CF8A;background:#FFF9E8;color:#5A4300} .ox-ext.old .dot,.ox-ext.none .dot{background:#C9A227} .ox-ext.bad{border-color:#F0B4B4;background:#FFF3F3;color:#7A1F1F} .ox-ext.bad .dot{background:#C62828}
+.ox-ext .sp{flex:1 1 auto} .ox-ext .btn{width:auto;margin:0;padding:7px 12px;min-height:36px;font-size:calc(12.5px * var(--font-scale))} .ox-ext a{color:inherit}
 .ox-cl{display:inline-block;margin-left:4px;padding:1px 8px;border-radius:999px;border:1px solid #C9A227;background:#FFF8E1;color:#7A5200;font-size:calc(11.5px * var(--font-scale));font-weight:700;text-decoration:none;white-space:nowrap} .ox-cl:hover{background:#FFEFB8}
 .ox-cnote{border:1px solid #E7CF8A;background:#FFF9E8;border-radius:12px;padding:10px 12px;margin:10px 0;font-size:calc(12.5px * var(--font-scale));color:#5A4300} .ox-cnote .btn{margin-left:6px}
 .ox-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin-bottom:12px}
@@ -2841,6 +2844,7 @@ try{ if(localStorage.getItem('staff_code') && (sessionStorage.getItem('st_open')
   <section class="panel hidden ordx" id="tab-order">
     <div class="ox-hd"><div><small>ORDER DESK</small><h1>온라인 주문서</h1></div>
       <div class="flow"><span>샵링커 수집</span><i>→</i><span>데이터센터</span><i>→</i><span>이카운트 주문서</span><a href="/store/guide/order.html" target="_blank" rel="noopener">사용 설명서 ↗</a></div></div>
+    <div class="ox-ext" id="ox_ext" aria-live="polite"></div>
     <div class="ox-tabs" role="tablist" aria-label="주문서"><button type="button" class="on" data-t="send" onclick="oxTab('send')">주문서 발송<i id="ox_n_send"></i></button><button type="button" data-t="status" onclick="oxTab('status')">발송 현황<i id="ox_n_status"></i></button><button type="button" data-t="code" onclick="oxTab('code')">코드 데이터<i id="ox_n_code"></i></button></div>
     <div id="ox-send">
     <div class="card hidden" id="reqCard">
@@ -4288,7 +4292,7 @@ function ecSend(o){
 
 /* ═══ 주문서 전용 화면 : 탭 (발송 · 발송 현황 · 코드 데이터) ═══ */
 let OX_CODE=null, OX_CODE_N=120;
-function oxTab(t){
+function oxTab(t){ try{ oxExtOnTab(); }catch(e){}
   if(!['send','status','code'].includes(t)) t='send';
   document.querySelectorAll('.ox-tabs button').forEach(b=>{ const on=b.dataset.t===t; b.classList.toggle('on',on); b.setAttribute('aria-selected',on?'true':'false'); });
   ['send','status','code'].forEach(k=>{ const el=$('ox-'+k); if(el) el.classList.toggle('hidden',k!==t); });
@@ -4525,6 +4529,51 @@ function renderSlList(){
 }
 function slAllStore(on){ const all=slVisible(); all.slice(SL_PG*SL_PAGE(),(SL_PG+1)*SL_PAGE()).forEach(({r})=>{ if(r.ready){ on?SL_PICK.add(r.order_no):SL_PICK.delete(r.order_no); } }); renderSlList(); }
 function slRowStore(i,e){ if(e.target.tagName==='INPUT') return; const r=SL_ROWS[i]; if(!r||!r.ready) return; SL_PICK.has(r.order_no)?SL_PICK.delete(r.order_no):SL_PICK.add(r.order_no); renderSlList(); }
+/* ── 새 판 알림 — 열어 둔 화면이 옛 판이면 아래에 띠를 띄운다. 배포할 때 DC_BUILD 를 VERSION.txt 맨 위 번호로 ── */
+const DC_BUILD=553;
+async function dcVerCheck(){ try{ if(document.hidden) return; const t=await (await fetch('/VERSION.txt?t='+Date.now(),{cache:'no-store'})).text(); const m=/^\uFEFF?\s*v(\d+)/.exec(t); if(!m) return; const n=Number(m[1]), seen=Number(sessionStorage.getItem('dc_seen_v')||0); if(n>Math.max(DC_BUILD,seen)) dcVerBar(n); }catch(e){} }
+function dcVerBar(n){ let b=document.getElementById('dcVerBar'); if(!b){ b=document.createElement('div'); b.id='dcVerBar'; b.setAttribute('role','status'); b.style.cssText='position:fixed;left:50%;bottom:84px;transform:translateX(-50%);z-index:9999;background:#14204F;color:#fff;padding:10px 12px 10px 16px;border-radius:14px;box-shadow:0 8px 28px rgba(0,0,0,.28);font-size:14px;display:flex;gap:10px;align-items:center;max-width:92vw'; document.body.appendChild(b); }
+  b.innerHTML=`<span>화면이 새 판(v${n})으로 바뀌었습니다 — 입력 중인 것을 저장한 뒤 눌러 주세요</span><button type="button" onclick="dcVerGo(${n})" style="min-height:40px;padding:0 14px;border-radius:10px;border:0;background:#fff;color:#14204F;font-weight:800;white-space:nowrap;cursor:pointer">새로 고침</button><button type="button" aria-label="닫기" onclick="sessionStorage.setItem('dc_seen_v',${n});this.parentNode.remove()" style="min-width:40px;min-height:40px;border:0;background:transparent;color:#fff;font-size:18px;cursor:pointer">✕</button>`; }
+function dcVerGo(n){ try{ sessionStorage.setItem('dc_seen_v',n); }catch(e){} location.replace(location.pathname+'?v='+n+location.hash); }
+setTimeout(dcVerCheck,4000); setInterval(dcVerCheck,300000); window.addEventListener('focus',()=>setTimeout(dcVerCheck,800));
+/* ── 이 PC 의 이카운트 확장 상태 — 확장(0.7.4↑)이 <html data-dc-ext> 로 알려 준다. 설치 파일은 /tools/ecount-ext/ 를 묶어 내려 준다 ── */
+let OX_EXT_LATEST=null, OX_EXT_T=0;
+function oxVerCmp(a,b){ const x=String(a||'').split('.').map(Number), y=String(b||'').split('.').map(Number); for(let i=0;i<3;i++){ const d=(x[i]||0)-(y[i]||0); if(d) return d>0?1:-1; } return 0; }
+async function oxExtLatest(){ try{ const r=await fetch('/tools/ecount-ext/manifest.json?t='+Date.now(),{cache:'no-store'}); OX_EXT_LATEST=String((await r.json()).version||''); }catch(e){} oxExtPaint(); }
+function oxExtPaint(){ const e=$('ox_ext'); if(!e) return; const d=document.documentElement.dataset, v=d.dcExt||'', lt=OX_EXT_LATEST||'';
+  let st={}; try{ st=JSON.parse(d.dcExtRelay||'{}'); }catch(x){}
+  const guide='<a href="/store/guide/order.html#ext" target="_blank" rel="noopener">설치 방법 ↗</a>';
+  const get=t=>`<button type="button" class="btn" onclick="oxExtZip(this)">${t}</button>`;
+  let cls='none', h='';
+  if(!v){ h=`<span class="dot"></span><b>이 PC 에 확장 프로그램이 안 보입니다</b><span>없거나 0.7.3 이하 옛 판 — 확인 · 삭제 · 수정은 확장이 있는 PC 에서만 처리됩니다</span><span class="sp"></span>${get('설치 파일 받기'+(lt?' ('+esc(lt)+')':''))}${guide}`; }
+  else{ const old=lt&&oxVerCmp(v,lt)<0, at=Number(st.at||0), min=at?Math.floor((Date.now()-at)/60000):null;
+    const hm=at?new Date(at).toTimeString().slice(0,5):'';
+    const run=st.auto===false?'자동 처리 꺼짐':(min===null?'아직 확인 기록 없음':(min<=3?'마지막 확인 '+hm:min+'분째 확인 없음 (마지막 '+hm+')'));
+    const bad=st.kind==='bad';
+    cls=bad?'bad':(old?'old':'ok');
+    h=`<span class="dot"></span><b>이 PC 확장 ${esc(v)}</b><span>${old?'새 판 '+esc(lt)+' 이 있습니다':'최신'} · ${esc(run)}${st.pending?' · 대기 '+Number(st.pending)+'건':''}</span>${bad&&st.msg?'<span>· '+esc(st.msg)+'</span>':''}<span class="sp"></span>${old?get('새 판 받기 ('+esc(lt)+')'):''}${old?'<span>받은 파일을 확장 폴더에 덮어쓰고 chrome://extensions 에서 ↻ → 이 화면 새로 고침</span>':''}${old?guide:''}`; }
+  e.className='ox-ext '+cls; e.innerHTML=h; }
+document.addEventListener('dc-ext',oxExtPaint); setInterval(()=>{ const p=$('tab-order'); if(p&&!p.classList.contains('hidden')&&!document.hidden) oxExtPaint(); },60000);
+function oxExtOnTab(){ if(Date.now()-OX_EXT_T>600000){ OX_EXT_T=Date.now(); oxExtLatest(); } else oxExtPaint(); }
+/* 압축 없는 zip (파일을 그대로 담음) — 풀면 그 폴더에 manifest.json 이 바로 나온다 */
+function oxZipStore(files){ const tb=new Uint32Array(256); for(let n=0;n<256;n++){ let c=n; for(let k=0;k<8;k++) c=c&1?0xEDB88320^(c>>>1):c>>>1; tb[n]=c>>>0; }
+  const crc=u=>{ let c=0xFFFFFFFF; for(let i=0;i<u.length;i++) c=tb[(c^u[i])&255]^(c>>>8); return (c^0xFFFFFFFF)>>>0; };
+  const enc=new TextEncoder(), parts=[], cen=[]; let off=0; const now=new Date(), dt=((now.getFullYear()-1980)<<9)|((now.getMonth()+1)<<5)|now.getDate(), tm=(now.getHours()<<11)|(now.getMinutes()<<5)|(now.getSeconds()>>1);
+  for(const f of files){ const nm=enc.encode(f.name), c=crc(f.data), L=f.data.length;
+    const h=new DataView(new ArrayBuffer(30)); h.setUint32(0,0x04034b50,true); h.setUint16(4,20,true); h.setUint16(6,0x0800,true); h.setUint16(8,0,true); h.setUint16(10,tm,true); h.setUint16(12,dt,true); h.setUint32(14,c,true); h.setUint32(18,L,true); h.setUint32(22,L,true); h.setUint16(26,nm.length,true); h.setUint16(28,0,true);
+    parts.push(new Uint8Array(h.buffer),nm,f.data);
+    const d=new DataView(new ArrayBuffer(46)); d.setUint32(0,0x02014b50,true); d.setUint16(4,20,true); d.setUint16(6,20,true); d.setUint16(8,0x0800,true); d.setUint16(10,0,true); d.setUint16(12,tm,true); d.setUint16(14,dt,true); d.setUint32(16,c,true); d.setUint32(20,L,true); d.setUint32(24,L,true); d.setUint16(28,nm.length,true); d.setUint32(42,off,true);
+    cen.push(new Uint8Array(d.buffer),nm); off+=30+nm.length+L; }
+  const cs=cen.reduce((a,u)=>a+u.length,0), e=new DataView(new ArrayBuffer(22)); e.setUint32(0,0x06054b50,true); e.setUint16(8,files.length,true); e.setUint16(10,files.length,true); e.setUint32(12,cs,true); e.setUint32(16,off,true);
+  return new Blob([...parts,...cen,new Uint8Array(e.buffer)],{type:'application/zip'}); }
+async function oxExtZip(btn){ const t0=btn?btn.textContent:''; try{ if(btn){ btn.disabled=true; btn.textContent='묶는 중…'; }
+    const base='/tools/ecount-ext/', q='?t='+Date.now();
+    const list=(await (await fetch(base+'files.json'+q,{cache:'no-store'})).json()).files||[]; if(!list.length) throw new Error('파일 목록이 비어 있습니다');
+    const files=[]; for(const nm of list){ if(!/^[A-Za-z0-9_.\/-]+$/.test(nm)||nm.includes('..')) throw new Error('파일 이름이 이상합니다: '+nm); const r=await fetch(base+nm+q,{cache:'no-store'}); if(!r.ok) throw new Error(nm+' 를 받지 못했습니다 ('+r.status+')'); files.push({name:nm,data:new Uint8Array(await r.arrayBuffer())}); }
+    let ver=''; try{ ver=JSON.parse(new TextDecoder().decode(files.find(x=>x.name==='manifest.json').data)).version||''; }catch(x){}
+    const a=document.createElement('a'); a.href=URL.createObjectURL(oxZipStore(files)); a.download='데이터센터_이카운트_확장'+(ver?'_'+ver:'')+'.zip'; document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); },4000);
+    toast('설치 파일을 받았습니다 — 압축을 풀면 그 폴더가 확장 폴더입니다 (manifest.json 이 바로 보이는 폴더를 고르세요)','ok');
+  }catch(e){ toast('설치 파일을 만들지 못했습니다: '+(e.message||e),'err'); } finally{ if(btn){ btn.disabled=false; btn.textContent=t0; } } }
 /* 코드 없음 · 확인 필요는 코드 확인 화면(/store/code)에서 맞춘다 — 갔다 오면 목록을 다시 읽는다 */
 let OX_CODE_AWAY=false;
 function oxCodeUrl(l){ const q=String((l&&(l.model||l.model_code||l.product))||'').trim(); return '/store/code/'+(q?'?q='+encodeURIComponent(q.slice(0,60)):''); }
