@@ -304,7 +304,6 @@ body{background:var(--k0);color:var(--tx)}
 .wrap{display:flex;flex-direction:column}
 .wrap>.foot{order:9}
 body.in #howCard{display:none}
-body.in #przCard{order:-1}
 body.in .hero{padding:52px 20px 84px}
 body.in .hero .gt,body.in .hero .badges,body.in .hero .per{display:none}
 body.in .hero h1{font-size:28px;margin-bottom:0}
@@ -354,9 +353,10 @@ body.show{background:radial-gradient(55% 65% at 30% 55%,rgba(80,185,230,.55),tra
 .sv-glass canvas{position:relative;width:100%;height:100%;display:block}
 @keyframes svpulse{50%{transform:scale(1.05);opacity:.75}}
 .sv-neck{width:14%;height:3.2vh;margin-top:-1.4vh;background:linear-gradient(90deg,#8A6420,#F8E3A6 45%,#C99A45 60%,#6E4E18);border-radius:0 0 .8vh .8vh;box-shadow:0 .6vh 1.4vh rgba(0,0,0,.35);position:relative;z-index:2}
-.sv-base{position:relative;width:min(34vh,27vw);height:7.2vh;margin-top:-.2vh;display:grid;place-items:center;
+.sv-base{position:relative;width:min(44vh,34vw);height:7.2vh;margin-top:-.2vh;display:grid;place-items:center;
   background:linear-gradient(180deg,#F8E3A6 0%,#D9B565 30%,#A87A2C 70%,#6E4E18 100%);clip-path:polygon(14% 0,86% 0,100% 100%,0 100%);box-shadow:0 1vh 3vh rgba(0,0,0,.4)}
-.sv-base span{font-size:2vh;font-weight:900;letter-spacing:.32em;color:#3A2608;text-shadow:0 1px 0 rgba(255,255,255,.4)}
+.sv-base span{font-size:2.3vh;font-weight:900;letter-spacing:.02em;white-space:nowrap;color:#3A2608;text-shadow:0 1px 0 rgba(255,255,255,.4)}
+.sv-base span b{font-size:3.6vh;letter-spacing:-.02em;color:#7A0E14;margin:0 .15em;vertical-align:-.25vh}
 .sv-tray{position:absolute;left:50%;bottom:-.2vh;transform:translateX(-50%);width:min(16vh,13vw);height:1.4vh;border-radius:999px;background:rgba(0,0,0,.25);filter:blur(4px)}
 .sv-msg{margin-top:1.2vh;min-height:4vh;font-size:3.4vh;font-weight:800;color:#FFDFA0;text-align:center;white-space:nowrap;text-shadow:0 .3vh 1.2vh rgba(0,30,50,.4)}
 .sv-msg.go{animation:svblink 1s ease-in-out infinite}
@@ -545,7 +545,7 @@ body.show{background:radial-gradient(55% 65% at 30% 55%,rgba(80,185,230,.55),tra
     <div class="sv-mach">
       <div class="sv-glass" id="glass"><canvas id="mc"></canvas></div>
       <div class="sv-neck" id="neck"></div>
-      <div class="sv-base"><span>LUCKY DRAW</span></div>
+      <div class="sv-base"><span id="mcCnt">LUCKY DRAW</span></div>
     </div>
     <div class="sv-msg" id="shMsg"></div>
   </section>
@@ -691,8 +691,8 @@ function buildWheel(){
 }
 
 function renderMe(){
-  document.body.classList.toggle('in',!!ME);   /* 로그인하면 경품 먼저 · 참여 방법 숨김 · 머리 작게 */
-  $('lookCard').hidden=!!ME; $('meCard').hidden=!ME; if(!ME){ TIX_OPEN=false; return; }
+  document.body.classList.toggle('in',!!ME);   /* 로그인하면 내 행운권 장수 먼저(머리 + 첫 카드) · 그 아래 경품 · 참여 방법 숨김 · 머리 작게 */
+  $('lookCard').hidden=!!ME; $('meCard').hidden=!ME; if(!ME){ TIX_OPEN=false; $('heroH').innerHTML=HERO_H0; return; }
   $('meName').textContent=ME.name; $('meSub').textContent='휴대폰 끝자리 '+ME.phone4;
   $('testBox').hidden=!ME.test;
   renderWait(); pollStart();
@@ -712,9 +712,10 @@ async function testReset(w){
 function tkWin(t){ return t.rank>0; }
 const fmtDt=d=>{ if(!d) return ''; const x=new Date(d); return `${x.getMonth()+1}월 ${x.getDate()}일`; };
 /* 내 행운권 — 위: 장수 + 추첨 D-day(추첨 뒤엔 결과) · 아래: 행운권마다 추첨권 모양 카드 */
-/* 내 행운권 (로그인 화면) — 위: 경품 · 장수 단추(누르면 행운권 번호) · [당첨 여부 확인하기]
+/* 내 행운권 (로그인 화면) — 맨 위: 장수(머리 + 장수 단추, 누르면 행운권 번호) · [당첨 여부 확인하기] · 그 아래 경품
    추첨 뒤 결과는 고객이 [당첨 여부 확인하기]를 눌러야 보인다 (이 창에서 한 번 확인하면 계속 보임) */
 let TIX_OPEN=false;
+const HERO_H0=document.getElementById('heroH').innerHTML;   /* 로그인 전 머리 문구 */
 const chkKey=()=>ME&&EV?`lucky_chk_${EV.id||1}_${ME.phone4||''}_${ME.name||''}`:'';
 const chkDone=()=>!!(EV&&EV.drawn&&ss.get(chkKey()));
 function tixToggle(){ TIX_OPEN=!TIX_OPEN; renderTickets(); if(TIX_OPEN){ const b=$('tixBox'); if(b) setTimeout(()=>b.scrollIntoView({behavior:'smooth',block:'nearest'}),60); } }
@@ -727,6 +728,7 @@ function renderTickets(){
   ms.innerHTML=`<div style="position:relative;z-index:1"><div class="k">MY LUCKY TICKET</div><div class="big"><span id="tkCnt">${tk.length}</span><small>장</small></div>`
     +`<div class="s">${s}</div>${tk.length?`<div class="tap">${TIX_OPEN?'번호 접기 ▴':'눌러서 내 행운권 번호 보기 ▾'}</div>`:''}</div><div class="dd"><div>${ball}</div></div>`;
   countUp($('tkCnt'),tk.length);
+  $('heroH').innerHTML=`내 행운권 <em>${tk.length}장</em>`;
   $('chkBtn').hidden=!tk.length; $('chkBtn').textContent=seen?'당첨 결과 다시 보기':'당첨 여부 확인하기';
   $('tixBox').hidden=!(TIX_OPEN&&tk.length);
   const have=tk.length;
@@ -923,7 +925,9 @@ const svWho=w=>`${esc(svName(w))} 고객님${w&&w.phone4?`<small>(${esc(w.phone4
 const svRM=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
 function shRender(){
   $('shEv').textContent=`${fmtD(EV.start_date)} ~ ${fmtD(EV.end_date)} · ${fmtD(EV.draw_date)||'1월 31일'} 추첨 · 1인 1경품`;
-  $('shTk').textContent=won(EV.mode==='instant'?EV.tickets_all:EV.tickets); $('shPeople').textContent=won(EV.entrants);
+  const tkAll=+(EV.mode==='instant'?EV.tickets_all:EV.tickets)||0;
+  $('shTk').textContent=won(tkAll); $('shPeople').textContent=won(EV.entrants);
+  MC.want=tkAll; MC.fill(tkAll); $('mcCnt').innerHTML=tkAll?`행운권 <b>${won(tkAll)}</b>장 전부 투입`:'LUCKY DRAW';
   /* 발표 순서 = 5등 → 1등 (같은 등수는 번호 순) · 판은 1등이 위 */
   const rows=[]; (EV.draw_prizes||[]).slice().sort((a,b)=>b.rank-a.rank).forEach(p=>{ for(let k=0;k<(p.qty||1);k++) rows.push({rank:p.rank,label:p.label,sub:p.sub,img:p.img,k}); });
   const ws=(EV.drawn?(EV.winners||[]):(EV.mode==='instant'?(EV.instant_winners||[]):[])).slice();
@@ -998,38 +1002,49 @@ async function shLoad(){
   }catch(e){ $('shMsg').textContent=e.message; }
 }
 /* 추첨기 — 유리 구 안에서 번호 공(로또 공 모양)이 바람에 섞인다 · 좌표는 구 반지름 1 기준 */
-const MC={speed:1,balls:[],take(){},back(){}};
+const MC={speed:1,balls:[],n:0,take(){},back(){},fill(){}};
 function mcInit(){
   const cv=$('mc'), g=cv.getContext('2d'); let W=0, C=0, R=0;
-  const RB=.088, N=42;
+  let RB=.088;   /* 공 반지름 — 장수가 많으면 작게 (구 넓이의 절반쯤 차도록) */
+  let SPR={};    /* 공 그림을 색마다 한 번만 그려 두고 찍는다 (공 수백 개도 끊기지 않게) */
   const COLS=[['#FFFFFF','#C9D6DF'],['#FFE9A8','#D29B3C'],['#FF7A82','#B01019'],['#8ED0F5','#1C6AA3'],['#FFF7E6','#E3BE79']];
   const num=()=>String(1+Math.floor(Math.random()*9999)).padStart(4,'0');
-  function size(){ const dpr=Math.min(2,window.devicePixelRatio||1), b=cv.getBoundingClientRect(); W=Math.max(240,Math.round(b.width*dpr)); cv.width=W; cv.height=W; C=W/2; R=W/2*.93; }
+  function size(){ const dpr=Math.min(2,window.devicePixelRatio||1), b=cv.getBoundingClientRect(); W=Math.max(240,Math.round(b.width*dpr)); cv.width=W; cv.height=W; C=W/2; R=W/2*.93; SPR={}; }
   size(); addEventListener('resize',size);
-  for(let i=0;i<N;i++){ let x,y,ok,t=0; do{ x=(Math.random()*2-1)*.8; y=.1+Math.random()*.75; ok=Math.hypot(x,y)<1-RB-.02&&MC.balls.every(b=>Math.hypot(b.x-x,b.y-y)>RB*2.02); }while(!ok&&++t<200);
-    MC.balls.push({x,y,vx:0,vy:0,c:COLS[i%COLS.length],n:num(),out:false}); }
+  /* 공 개수 = 전체 행운권 장수 (최대 600개 · 장수를 모르면 42개) — 장수가 바뀌면 다시 채움 */
+  MC.fill=n=>{ const N=Math.max(1,Math.min(600,Math.round(n)||42)); if(N===MC.n) return; MC.n=N; MC.balls=[];
+    RB=Math.min(.088,Math.sqrt(.5/N)); SPR={};
+    for(let i=0;i<N;i++){ let x,y,ok,t=0; do{ x=(Math.random()*2-1)*.92; y=-.55+Math.random()*1.45; ok=Math.hypot(x,y)<1-RB-.02&&(t>60||MC.balls.every(b=>Math.hypot(b.x-x,b.y-y)>RB*2.02)); }while(!ok&&++t<200);
+      if(!ok){ x=(Math.random()-.5)*.6; y=Math.random()*.5; }
+      MC.balls.push({x,y,vx:0,vy:0,c:COLS[i%COLS.length],n:num(),out:false}); } };
+  MC.fill(MC.want||42);
   MC.take=()=>{ const live=MC.balls.filter(b=>!b.out); if(!live.length) return; live.sort((a,b)=>b.y-a.y)[0].out=true; };
-  MC.back=()=>{ MC.balls.forEach(b=>{ if(b.out){ b.out=false; b.x=(Math.random()-.5)*.3; b.y=-.6; b.vx=0; b.vy=0; b.n=num(); } }); };
+  MC.back=()=>{ MC.balls.forEach(b=>{ if(b.out){ b.out=false; b.x=(Math.random()-.5)*.3; b.y=-.75; b.vx=0; b.vy=0; b.n=num(); } }); };
   function step(){
     const mix=MC.speed>1, bs=MC.balls.filter(b=>!b.out);
     bs.forEach(b=>{ b.vy+=.0016;
       if(mix){ if(b.y>-.1&&Math.random()<.22){ b.vy-=.03+Math.random()*.035; b.vx+=(Math.random()-.5)*.05; } }
-      else if(b.y>.55&&Math.random()<.025){ b.vy-=.018+Math.random()*.016; b.vx+=(Math.random()-.5)*.012; }
+      else if(b.y>.55?Math.random()<.025:Math.random()<.004){ b.vy-=.018+Math.random()*.016; b.vx+=(Math.random()-.5)*.012; }
       const sp=Math.hypot(b.vx,b.vy), mx=mix?.075:.045; if(sp>mx){ b.vx*=mx/sp; b.vy*=mx/sp; }
       b.x+=b.vx; b.y+=b.vy; b.vx*=.997; b.vy*=.997;
       const d=Math.hypot(b.x,b.y), lim=1-RB-.015;
       if(d>lim){ const nx=b.x/d, ny=b.y/d; b.x=nx*lim; b.y=ny*lim; const dot=b.vx*nx+b.vy*ny; if(dot>0){ b.vx-=1.8*dot*nx; b.vy-=1.8*dot*ny; } } });
-    for(let a=0;a<bs.length;a++) for(let c=a+1;c<bs.length;c++){ const p=bs[a], q=bs[c], dx=q.x-p.x, dy=q.y-p.y, d=Math.hypot(dx,dy)||1e-6;
-      if(d<RB*2){ const nx=dx/d, ny=dy/d, o=(RB*2-d)/2; p.x-=nx*o; p.y-=ny*o; q.x+=nx*o; q.y+=ny*o;
+    const D2=RB*2;
+    for(let a=0;a<bs.length;a++) for(let c=a+1;c<bs.length;c++){ const p=bs[a], q=bs[c], dx=q.x-p.x, dy=q.y-p.y; if(dx>D2||dx<-D2||dy>D2||dy<-D2) continue; const dd=dx*dx+dy*dy;
+      if(dd<D2*D2){ const d=Math.sqrt(dd)||1e-6, nx=dx/d, ny=dy/d, o=(RB*2-d)/2; p.x-=nx*o; p.y-=ny*o; q.x+=nx*o; q.y+=ny*o;
         const rv=(q.vx-p.vx)*nx+(q.vy-p.vy)*ny; if(rv<0){ const j=-.92*rv; p.vx-=j*nx; p.vy-=j*ny; q.vx+=j*nx; q.vy+=j*ny; } } }
   }
-  function ball(b){ const x=C+b.x*R, y=C+b.y*R, r=RB*R;
-    const gr=g.createRadialGradient(x-r*.38,y-r*.42,r*.08,x,y,r); gr.addColorStop(0,'#FFFFFF'); gr.addColorStop(.28,b.c[0]); gr.addColorStop(.86,b.c[1]); gr.addColorStop(1,'rgba(0,20,35,.55)');
-    g.fillStyle=gr; g.beginPath(); g.arc(x,y,r,0,6.2832); g.fill();
-    g.fillStyle='rgba(255,255,255,.95)'; g.beginPath(); g.arc(x,y,r*.58,0,6.2832); g.fill();
-    g.strokeStyle='rgba(0,30,50,.12)'; g.lineWidth=r*.05; g.stroke();
-    g.fillStyle=b.c[1]==='#B01019'?'#B01019':'#0B2A3A'; g.font=`900 ${r*.44}px 'Pretendard Variable',Pretendard,sans-serif`; g.textAlign='center'; g.textBaseline='middle'; g.fillText(b.n,x,y+r*.03);
-    g.fillStyle='rgba(255,255,255,.85)'; g.beginPath(); g.ellipse(x-r*.42,y-r*.5,r*.2,r*.1,-.6,0,6.2832); g.fill(); }
+  function spr(c,r){ const k=c[1]; if(SPR[k]) return SPR[k];
+    const o=document.createElement('canvas'), z=Math.ceil(r)+2; o.width=o.height=z*2; const h=o.getContext('2d'), x=z, y=z;
+    const gr=h.createRadialGradient(x-r*.38,y-r*.42,r*.08,x,y,r); gr.addColorStop(0,'#FFFFFF'); gr.addColorStop(.28,c[0]); gr.addColorStop(.86,c[1]); gr.addColorStop(1,'rgba(0,20,35,.55)');
+    h.fillStyle=gr; h.beginPath(); h.arc(x,y,r,0,6.2832); h.fill();
+    h.fillStyle='rgba(255,255,255,.95)'; h.beginPath(); h.arc(x,y,r*.58,0,6.2832); h.fill();
+    h.strokeStyle='rgba(0,30,50,.12)'; h.lineWidth=r*.05; h.stroke();
+    h.fillStyle='rgba(255,255,255,.85)'; h.beginPath(); h.ellipse(x-r*.42,y-r*.5,r*.2,r*.1,-.6,0,6.2832); h.fill();
+    o.z=z; return SPR[k]=o; }
+  function ball(b){ const x=C+b.x*R, y=C+b.y*R, r=RB*R, o=spr(b.c,r);
+    g.drawImage(o,x-o.z,y-o.z);
+    if(r*.44>=7){ g.fillStyle=b.c[1]==='#B01019'?'#B01019':'#0B2A3A'; g.font=`900 ${r*.44}px 'Pretendard Variable',Pretendard,sans-serif`; g.textAlign='center'; g.textBaseline='middle'; g.fillText(b.n,x,y+r*.03); } }
   (function frame(){
     if(!document.hidden && !$('show').hidden){
       step(); step();
