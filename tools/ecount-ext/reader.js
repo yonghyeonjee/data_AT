@@ -254,7 +254,7 @@ async function ecRunCmd(cmd) {
 
 // 주문서조회의 기준일자를 그날 하루로 맞추고 [검색(F8)] — 전표 번호의 날짜를 찾을 때 (확장이 저절로 부른다)
 // 이카운트 날짜 칸은 React 칸이라 값만 넣으면 안 먹는다 → 원래 setter 로 넣고 추적값을 흔든 뒤 input 이벤트
-async function ecSetDate(ymd) {
+async function ecSetDate(ymd, ymdFrom) { // 0.7.7 — ymdFrom 을 주면 그날부터 ymd 까지 (이카운트에 이미 있는 날 대조용)
   const clean = s => String(s || '').replace(/\s+/g, ' ').trim();
   const visible = el => !!(el && el.getClientRects().length);
   const sleep = ms => new Promise(r => { const c = new MessageChannel(); c.port1.onmessage = () => setTimeout(r, ms); c.port2.postMessage(0); });
@@ -277,12 +277,15 @@ async function ecSetDate(ymd) {
   };
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(ymd || ''));
   if (!m) return { ok: false, message: '날짜 모양이 아닙니다: ' + ymd };
-  const Y = Number(m[1]), M = Number(m[2]), D = Number(m[3]), want = m[1] + '/' + m[2] + '/' + m[3];
+  const want = m[1] + '/' + m[2] + '/' + m[3];
+  const mf = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(ymdFrom || '')) || m;
+  const wantFrom = mf[1] + '/' + mf[2] + '/' + mf[3];
+  const P = [[Number(mf[1]), Number(mf[2]), Number(mf[3])], [Number(m[1]), Number(m[2]), Number(m[3])]];
   const label = () => (Array.from(document.querySelectorAll('span,div,em,strong,p,li'))
     .filter(e => e.children.length === 0 && visible(e) && /^\d{4}\/\d{2}\/\d{2}\s*~\s*\d{4}\/\d{2}\/\d{2}$/.test(clean(e.innerText)))
     .map(e => clean(e.innerText).replace(/\s/g, ''))[0]) || '';
   // 0.7.1 — 날짜가 이미 그날이어도 목록은 예전에 읽은 것일 수 있다(방금 올린 전표가 안 보여 '목록에 없습니다' 로 나옴) → 그대로 두지 않고 다시 검색한다
-  const same = label() === want + '~' + want;
+  const same = label() === wantFrom + '~' + want;
   const listRows = () => Array.from(document.querySelectorAll('table.table-list')).filter(visible).flatMap(t => Array.from(t.querySelectorAll('tbody tr')));
   const days = () => Array.from(document.querySelectorAll('input#day')).filter(visible);
   if (days().length < 2) { fire(sbtn); for (let i = 0; i < 25 && days().length < 2; i++) await sleep(200); }
@@ -300,8 +303,8 @@ async function ecSetDate(ymd) {
     fire(a); await sleep(250); return clean(btn.innerText) === txt;
   };
   for (let k = 0; k < 2 && !same; k++) {
-    if (!(await pick(yb[k], String(Y))) || !(await pick(mb[k], M + '월'))) return { ok: false, message: '기준일자의 연·월을 고르지 못했습니다' };
-    typeVal(di[k], String(D).padStart(2, '0')); await sleep(120);
+    if (!(await pick(yb[k], String(P[k][0]))) || !(await pick(mb[k], P[k][1] + '월'))) return { ok: false, message: '기준일자의 연·월을 고르지 못했습니다' };
+    typeVal(di[k], String(P[k][2]).padStart(2, '0')); await sleep(120);
   }
   const go = Array.from(document.querySelectorAll('button')).filter(visible).find(e => /^검색\(F8\)$/.test(clean(e.innerText)));
   if (!go) return { ok: false, message: '[검색(F8)] 버튼을 못 찾았습니다' };
@@ -309,12 +312,12 @@ async function ecSetDate(ymd) {
   fire(go);
   for (let i = 0; i < 80; i++) {
     await sleep(250);
-    if (label() !== want + '~' + want) continue;
-    if (!same) { await sleep(500); return { ok: true, range: want + ' ~ ' + want }; }
+    if (label() !== wantFrom + '~' + want) continue;
+    if (!same) { await sleep(500); return { ok: true, range: wantFrom + ' ~ ' + want }; }
     // 같은 날 다시 검색: 목록이 새로 그려졌거나(예전 줄 없음 · 1초 뒤부터) 4초가 지나면 읽는다
     const fresh = hasList() && !listRows().some(tr => tr.__dcOld);
-    if ((fresh && i >= 3) || i >= 15) { await sleep(500); return { ok: true, range: want + ' ~ ' + want, same: true, redraw: fresh }; }
+    if ((fresh && i >= 3) || i >= 15) { await sleep(500); return { ok: true, range: wantFrom + ' ~ ' + want, same: true, redraw: fresh }; }
   }
-  return { ok: false, message: '기준일자가 ' + want + ' 로 바뀌지 않았습니다 (지금 ' + label() + ')' };
+  return { ok: false, message: '기준일자가 ' + wantFrom + ' ~ ' + want + ' 로 바뀌지 않았습니다 (지금 ' + label() + ')' };
 }
 
