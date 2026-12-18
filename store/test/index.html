@@ -894,7 +894,7 @@ details.salebox>summary .hint{margin-left:0;flex-basis:100%;padding-left:18px}
 .oc-sum .ox-fixt .k,.oc-sum .ox-fixt .v{background:transparent;padding:0;border-radius:0}.oc-sum .ox-fixt .v{margin-top:6px}
 @media(min-width:900px){ .topbar:has(~ #tab-order.ordx:not(.hidden)){max-width:1120px} }
 .ox-days .ox-ecd button{min-width:0;padding:6px 12px;background:#fff;border:1px solid #8E98D0;color:#1D2A6B;font-weight:700;font-size:calc(12.5px * var(--font-scale));text-align:center;white-space:nowrap}.ox-days .ox-ecd button:hover{background:#EEF0FB}
-.ox-days button.on.ecdone{opacity:1}.ox-days button.on small.ec{color:#FFC9C4}.ox-ecd{line-height:1.5}
+.ox-days button.wait{background:#FFF4CC;border-color:#E0B93A}.ox-days button.wait b{color:#5C4400}.ox-days button small.wt{color:#8A5A00;font-weight:700}.ox-days button.on small.wt{color:#FFE08A}.ox-days button.on.ecdone{opacity:1}.ox-days button.on small.ec{color:#FFC9C4}.ox-ecd{line-height:1.5}
 .ox-days button{border:1px solid var(--ox-line,#D6DAF2);background:var(--ox-soft,#EEF0FB);border-radius:10px;padding:8px 12px;text-align:left;cursor:pointer;font-family:inherit;min-width:118px}
 .ox-days button b{display:block;font-size:calc(13.5px * var(--font-scale));color:var(--ox-ink,#141A44)} .ox-days button small{display:block;font-size:calc(11.5px * var(--font-scale));color:#4A5275;margin-top:1px;font-variant-numeric:tabular-nums}
 .ox-days button.on{background:var(--ox-ink,#141A44);border-color:var(--ox-ink,#141A44)} .ox-days button.on b,.ox-days button.on small{color:#fff}
@@ -4443,15 +4443,18 @@ function slDays(){
   const box=$('sl_days'); if(!box) return;
   if(($('sl_basis').value||'collect')!=='collect'){ box.innerHTML=''; return; }
   const g={}; SL_ROWS.forEach(r=>{ if(r.done) return; const k=String(r.collected||'').slice(0,5); if(!k) return; const o=g[k]||(g[k]={n:0,l:0,a:0}); o.n++; o.l+=(r.lines||[]).length; o.a+=Number(r.amount)||0; });
-  const ks=Object.keys(g).sort(); const one=$('sl_from').value===$('sl_to').value;
+  /* 전송 대기 (v572 · mvp_399) — 주문서는 만들었는데 아직 이카운트로 안 보낸 날도 노란 카드로 */
+  const wr0=(SL_DAY_BACK?SL_DAY_BACK[0]:$('sl_from').value)||'', wr1=(SL_DAY_BACK?SL_DAY_BACK[1]:$('sl_to').value)||'';
+  const wt={}; Object.entries((OX_ECD&&OX_ECD.wait)||{}).forEach(([d,x])=>{ if(Number(x.n)>0&&d>=wr0&&d<=wr1) wt[d.slice(5)]={n:Number(x.n),amt:Number(x.amt||0)}; });
+  const ks=[...new Set([...Object.keys(g),...Object.keys(wt)])].sort(); const one=$('sl_from').value===$('sl_to').value; const g0={n:0,l:0,a:0};
   /* 이카운트에 이미 있는 날 (v562 · mvp_397) — 확장이 주문서조회에서 읽어 온 날짜별 오픈마켓 전표 수에서 데이터센터가 보낸 것을 뺀다 */
   const ecd=k=>{ const yy=String(($('sl_to').value||'').slice(0,4)||new Date().getFullYear()); const x=(OX_ECD&&OX_ECD.days||{})[yy+'-'+k]; if(!x) return null; const man=Math.max(0,Number(x.om||0)-Number(x.dc||0)); return man?{man,amt:Number(x.amt||0)}:null; };
   /* 이미 올린 금액 (v568) — 그 수집일 주문 중 발송 기록(직원이 직접 올린 것 포함)이 있는 주문 · 카드에 전체 = 발행 전 + 이미 올림 */
   const ecdn=k=>{ const yy=String(($('sl_to').value||'').slice(0,4)||new Date().getFullYear()); const x=(OX_ECD&&OX_ECD.done||{})[yy+'-'+k]; return x&&Number(x.n)>0?{n:Number(x.n),amt:Number(x.amt||0)}:null; };
   const dup=ks.filter(k=>ecd(k));
-  if(!ks.length || (ks.length<2 && !SL_DAY_BACK)){ box.innerHTML=''; return; }
+  if(!ks.length || (ks.length<2 && !SL_DAY_BACK && !Object.keys(wt).length)){ box.innerHTML=''; return; }
   box.innerHTML=(SL_DAY_BACK?`<button type="button" onclick="slDay('')"><b>← 전체 기간</b><small>${esc(SL_DAY_BACK[0].slice(5).replace('-','/'))} ~ ${esc(SL_DAY_BACK[1].slice(5).replace('-','/'))}</small></button>`:'')
-    + ks.map(k=>{ const e=ecd(k); return `<button type="button" class="${one?'on':''}${e?' ecdone':''}" onclick="slDay('${k}')" ${e?'title="이카운트 주문서조회에 이 날짜 오픈마켓 전표가 이미 있습니다 — 다시 올리면 중복됩니다"':''}><b>${k.replace('-','/')} 수집</b>${(dn=>dn?`<small>전체 ${g[k].n+dn.n}건 · ${(g[k].a+dn.amt).toLocaleString()}원</small><small>발행 전 ${g[k].n}건 ${g[k].a.toLocaleString()}원 · 이미 올림 ${dn.n}건 ${dn.amt.toLocaleString()}원</small>`:`<small>${g[k].n}건 · ${g[k].l}줄 · ${g[k].a.toLocaleString()}원</small>`)(ecdn(k))}${e?`<small class="ec">직원이 올린 전표 ${e.man}장 · ${e.amt.toLocaleString()}원</small>`:''}</button>`; }).join('')
+    + ks.map(k=>{ const e=ecd(k); const w=wt[k]; if(!g[k]){ const dn=ecdn(k); return `<button type="button" class="wait" onclick="oxTab('status')" title="주문서는 만들어져 있고 아직 이카운트로 보내지 않았습니다 — 누르면 발송 현황으로 갑니다"><b>${k.replace('-','/')} 수집</b><small class="wt">전송 대기 ${w.n}건 · ${w.amt.toLocaleString()}원</small>${dn?`<small>이미 올림 ${dn.n}건 ${dn.amt.toLocaleString()}원</small>`:''}</button>`; } return `<button type="button" class="${one?'on':''}${e?' ecdone':''}${w?' haswait':''}" onclick="slDay('${k}')" ${e?'title="이카운트 주문서조회에 이 날짜 오픈마켓 전표가 이미 있습니다 — 다시 올리면 중복됩니다"':''}><b>${k.replace('-','/')} 수집</b>${(dn=>dn?`<small>전체 ${g[k].n+dn.n}건 · ${(g[k].a+dn.amt).toLocaleString()}원</small><small>발행 전 ${g[k].n}건 ${g[k].a.toLocaleString()}원 · 이미 올림 ${dn.n}건 ${dn.amt.toLocaleString()}원</small>`:`<small>${g[k].n}건 · ${g[k].l}줄 · ${g[k].a.toLocaleString()}원</small>`)(ecdn(k))}${w?`<small class="wt">전송 대기 ${w.n}건 · ${w.amt.toLocaleString()}원</small>`:''}${e?`<small class="ec">직원이 올린 전표 ${e.man}장 · ${e.amt.toLocaleString()}원</small>`:''}</button>`; }).join('')
     + `<div class="ox-ecd">${dup.length?`<b>${dup.map(k=>k.replace('-','/')).join(' · ')}</b> 일자에 직원이 이카운트에 직접 올린 온라인 몰 전표가 있습니다 (데이터센터가 올린 전표는 아님 · 같은 주문이 목록에 있으면 겹침). `:''}이카운트 대조 ${OX_ECD&&OX_ECD.seen?esc(OX_ECD.seen):'아직 없음'} <button type="button" class="btn sm" onclick="oxEcdScan()">이카운트와 대조</button></div>`;
 }
 function slDay(k){
@@ -4460,7 +4463,9 @@ function slDay(k){
   const a=new Date($('sl_from').value+'T00:00:00'), b=new Date($('sl_to').value+'T00:00:00'); let hit='';
   for(let x=new Date(b); x>=a; x.setDate(x.getDate()-1)){ const y=slYmd(x); if(y.slice(5)===k){ hit=y; break; } }
   if(!hit) return;
-  SL_DAY_BACK=[$('sl_from').value,$('sl_to').value]; $('sl_from').value=hit; $('sl_to').value=hit; slRngMark(''); loadSlList();
+  SL_DAY_BACK=[$('sl_from').value,$('sl_to').value]; $('sl_from').value=hit; $('sl_to').value=hit; slRngMark('');
+  /* v572 하루만 골라 들어오면 바로 가능한 주문을 전부 체크해 둔다 (코드 확인이 필요한 주문은 빼고) */
+  Promise.resolve(loadSlList()).then(()=>{ if($('sl_from').value!==hit||$('sl_to').value!==hit) return; SL_PICK.clear(); let n=0, skip=0; SL_ROWS.forEach(r=>{ if(r.done) return; if(r.ready&&!slNeed(r)){ SL_PICK.add(r.order_no); n++; } else skip++; }); renderSlList(); if(typeof slSum==='function') slSum(); if(n) toast(k.replace('-','/')+' 수집 '+n+'건을 모두 선택했습니다'+(skip?' (코드 확인이 필요한 '+skip+'건은 빼고)':''),'ok'); });
 }
 function slSum(){
   const p=SL_ROWS.filter(r=>SL_PICK.has(r.order_no)); const l=p.reduce((s,r)=>s+(r.lines||[]).length,0), a=p.reduce((s,r)=>s+(Number(r.amount)||0),0), fee=p.reduce((s,r)=>s+(Number(r.ship_fee)||0),0);
@@ -4545,7 +4550,7 @@ function renderSlList(){
 function slAllStore(on){ const all=slVisible(); all.slice(SL_PG*SL_PAGE(),(SL_PG+1)*SL_PAGE()).forEach(({r})=>{ if(r.ready){ on?SL_PICK.add(r.order_no):SL_PICK.delete(r.order_no); } }); renderSlList(); }
 function slRowStore(i,e){ if(e.target.tagName==='INPUT') return; const r=SL_ROWS[i]; if(!r||!r.ready) return; SL_PICK.has(r.order_no)?SL_PICK.delete(r.order_no):SL_PICK.add(r.order_no); renderSlList(); }
 /* ── 새 판 알림 — 열어 둔 화면이 옛 판이면 아래에 띠를 띄운다. 배포할 때 DC_BUILD 를 VERSION.txt 맨 위 번호로 ── */
-const DC_BUILD=571;
+const DC_BUILD=572;
 async function dcVerCheck(){ try{ if(document.hidden) return; const t=await (await fetch('/VERSION.txt?t='+Date.now(),{cache:'no-store'})).text(); const m=/^\uFEFF?\s*v(\d+)/.exec(t); if(!m) return; const n=Number(m[1]), seen=Number(sessionStorage.getItem('dc_seen_v')||0); if(n>Math.max(DC_BUILD,seen)) dcVerBar(n); }catch(e){} }
 function dcVerBar(n){ let b=document.getElementById('dcVerBar'); if(!b){ b=document.createElement('div'); b.id='dcVerBar'; b.setAttribute('role','status'); b.style.cssText='position:fixed;left:50%;bottom:84px;transform:translateX(-50%);z-index:9999;background:#14204F;color:#fff;padding:10px 12px 10px 16px;border-radius:14px;box-shadow:0 8px 28px rgba(0,0,0,.28);font-size:14px;display:flex;gap:10px;align-items:center;max-width:92vw'; document.body.appendChild(b); }
   b.innerHTML=`<span>화면이 새 판(v${n})으로 바뀌었습니다 — 입력 중인 것을 저장한 뒤 눌러 주세요</span><button type="button" onclick="dcVerGo(${n})" style="min-height:40px;padding:0 14px;border-radius:10px;border:0;background:#fff;color:#14204F;font-weight:800;white-space:nowrap;cursor:pointer">새로 고침</button><button type="button" aria-label="닫기" onclick="sessionStorage.setItem('dc_seen_v',${n});this.parentNode.remove()" style="min-width:40px;min-height:40px;border:0;background:transparent;color:#fff;font-size:18px;cursor:pointer">✕</button>`; }
