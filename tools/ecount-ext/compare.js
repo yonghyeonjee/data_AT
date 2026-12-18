@@ -53,6 +53,7 @@
   const LABEL = {
     ok: '맞음',
     missing: '이카운트에 없음',
+    gone: '삭제됨',
     diff: '내용 다름',
     dup: '주문No. 중복',
     dup_risk: '중복 위험',
@@ -60,7 +61,7 @@
     no_record: '데이터센터에 기록 없음',
     manual: '직접 입력(주문No. 없음)'
   };
-  const ORDER = ['missing', 'dup_risk', 'dup', 'void_left', 'diff', 'no_record', 'ok', 'manual'];
+  const ORDER = ['missing', 'dup_risk', 'dup', 'void_left', 'diff', 'no_record', 'gone', 'ok', 'manual'];
 
   // ecRows: ecRow() 결과 배열 · dcRows: fn_order_queue rows · range {from,to} 'YYYY-MM-DD'
   function compare(ecRows, dcRows, range) {
@@ -73,6 +74,9 @@
       if (r.orderNo) { if (!byNo.has(r.orderNo)) byNo.set(r.orderNo, []); byNo.get(r.orderNo).push(r); }
     });
     const used = new Set();
+    // 이카운트에서 읽은 날짜 범위 — 이 안에 있어야 할 전표가 안 보이면 '삭제됨'으로 본다 (0.7.2)
+    const ecDates = ec.map(r => r.date).sort();
+    const seen = d => ecDates.length && d >= ecDates[0] && d <= ecDates[ecDates.length - 1];
     const items = [];
     const push = (state, o) => items.push(Object.assign({ state, label: LABEL[state] }, o));
 
@@ -91,7 +95,13 @@
             push('diff', Object.assign(base, { ec: e, why: ['전표번호 다름 (데이터센터 ' + (q.slip || '없음') + ' · 이카운트 ' + e.key + ')'] }));
             return;
           }
-          push('missing', Object.assign(base, { why: ['데이터센터는 보냈다고 기록(' + (q.slip || '전표번호 없음') + ')했는데 이카운트 목록에 없음'] }));
+          // 전표번호는 이카운트가 받아서 준 번호 — 그 날짜를 읽었는데 없으면 이카운트에서 지운 것
+          const kd = key ? key.slice(0, 4) + '-' + key.slice(4, 6) + '-' + key.slice(6, 8) : null;
+          if (key && seen(kd)) {
+            push('gone', Object.assign(base, { why: ['이카운트에서 삭제됨 — 이카운트가 받은 전표 ' + q.slip + ' 가 지금 목록에 없음 (데이터센터 삭제 요청 없이 이카운트에서 직접 지움 · 데이터센터 주문서는 아직 보냄 상태)'] }));
+            return;
+          }
+          push('missing', Object.assign(base, { why: ['데이터센터는 보냈다고 기록(' + (q.slip || '전표번호 없음') + ')했는데 이카운트 목록에 없음' + (key ? ' — 이카운트에서 그 날짜를 못 읽음 (조회 기간을 넓히세요)' : '')] }));
           return;
         }
         used.add(e);
@@ -103,6 +113,7 @@
       } else if (q.status === 'void') {
         const e = key ? byKey.get(key) : null;
         if (e) { used.add(e); push('void_left', Object.assign(base, { ec: e, why: ['데이터센터에서 취소한 주문서가 이카운트에 남아 있음'] })); }
+        else if (key) push('gone', Object.assign(base, { why: ['삭제함 — 데이터센터에서 취소·삭제 요청한 전표 ' + q.slip + ' 가 이카운트에도 없음'] }));
       } else {
         // ready · failed · sending 등 — 이카운트에 같은 주문No. 가 있으면 다시 보내면 두 장이 된다
         const cand = no ? (byNo.get(no) || []) : [];
