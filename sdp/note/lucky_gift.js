@@ -68,7 +68,7 @@
         var a = document.querySelector(ANCH[i]); if (!a) continue;
         var r = a.getBoundingClientRect(), cs = window.getComputedStyle(a);
         if (r.width < 1 || r.height < 1 || cs.visibility === 'hidden' || +cs.opacity === 0 || r.top >= vh || r.bottom <= 0) continue;
-        if (top === null || r.top < top) { top = r.top; right = vw - r.right; }
+        if (top === null || r.top < top) { top = r.top; right = r.width <= 80 ? vw - (r.left + r.width / 2) - 26 : vw - r.right; }   // 둥근 단추면 가운데를 맞춘다
       }
       if (top === null || top < 140) { el.style.right = ''; el.style.bottom = ''; return; }   // 메뉴가 없거나 위에 자리가 없으면 오른쪽 아래 기본 자리
       el.style.right = Math.max(8, Math.round(right)) + 'px';
