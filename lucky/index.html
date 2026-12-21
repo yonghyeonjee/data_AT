@@ -630,6 +630,8 @@ const DEMO=QS.get('demo')==='1';
 const SHOW=QS.get('show')==='draw';
 /* 접속 환경 — 매장 QR(?at=store)·직원이 방문으로 등록한 고객 = 매장 (상담은 응대한 직원이 바로) · 그 밖 = 온라인 (상담 신청 → 구독 문의 (행운권)) */
 const AT_STORE=(()=>{ try{ if(QS.get('at')==='store') sessionStorage.setItem('lucky_at','store'); return sessionStorage.getItem('lucky_at')==='store'; }catch(e){ return QS.get('at')==='store'; } })();
+/* 담당자 QR (?by=core.staff.id · 지갑 카드) — 처음 들어온 담당자를 등록 때 같이 보냄 (mvp_405) */
+const QR_BY=(()=>{ const v=(QS.get('by')||'').replace(/\D/g,'').slice(0,6); try{ if(v) sessionStorage.setItem('lucky_by',v); return sessionStorage.getItem('lucky_by')||''; }catch(e){ return v; } })();
 const inStore=()=>AT_STORE||!!(typeof ME!=='undefined'&&ME&&ME.channel==='방문');
 const $=id=>document.getElementById(id);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -685,7 +687,7 @@ async function join(){
   if(!$('agPrivacy').checked) return $('joinErr').textContent='[필수] 개인정보 수집·이용에 동의해 주셔야 참여할 수 있어요';
   if(!$('agMkt').checked && !confirm('행운권은 마케팅 정보 수신 동의 고객께 드립니다.\n동의 없이 등록하면 행운권 0장입니다.\n\n이대로 등록할까요?')) return $('joinErr').textContent='[행운권 필수] 마케팅 정보 수신 동의에 체크해 주세요';
   $('joinBtn').disabled=true;
-  try{ const r=await api('fn_lucky_join',{p_name:n,p_phone:p,p_data:{privacy:true,marketing:$('agMkt').checked,member_consent:$('agMem').checked,member_answer:mv,channel:AT_STORE?'방문':'온라인'}});
+  try{ const r=await api('fn_lucky_join',{p_name:n,p_phone:p,p_data:{privacy:true,marketing:$('agMkt').checked,member_consent:$('agMem').checked,member_answer:mv,channel:AT_STORE?'방문':'온라인',...(QR_BY?{by:QR_BY}:{})}});
     if(!r||!r.ok) return $('joinErr').textContent=(r&&r.error)||'등록하지 못했습니다';
     WHO={name:n,phone:p}; ss.set('lucky_who',WHO); EV=r.event||EV; ME=r.me; renderEvent(); renderMe(); regMark();
     window.scrollTo({top:0,behavior:'smooth'});
