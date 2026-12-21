@@ -68,12 +68,13 @@ html.resuming body::after{content:'이어서 여는 중…';position:fixed;inset
 .side{position:fixed;left:0;top:0;bottom:0;width:var(--side-w);background:#0B2E2C;color:#C6E0DC;display:flex;flex-direction:column;z-index:40;
   transform:translateX(-100%);transition:transform .22s ease}
 .side.open{transform:none}
-.side .brand{padding:22px 20px 16px;border-bottom:1px solid rgba(255,255,255,.08)}
-.side .brand .co{font-size:calc(10.5px * var(--font-scale));letter-spacing:.16em;color:#7A8CE8;font-weight:700}
-.side .brand .nm{font-size:calc(17px * var(--font-scale));font-weight:800;color:#fff;margin-top:4px;letter-spacing:-.01em}
-.side .brand .dt{font-size:calc(12px * var(--font-scale));color:#8E97B8;margin-top:2px}
-.side .brand .pills{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
-.side .brand .pill{background:rgba(255,255,255,.08);border-color:transparent;color:#DCE1F5;font-size:calc(11.5px * var(--font-scale));padding:3px 9px}
+/* 맨 위 영역 낮게 (v589) — 상호 한 줄 + 이름 · 날짜 · 오늘 건수 한 줄 (자리가 모자라면 건수만 아랫줄) */
+.side .brand{padding:12px 16px 10px;border-bottom:1px solid rgba(255,255,255,.08);display:flex;flex-wrap:wrap;align-items:center;column-gap:8px;row-gap:3px}
+.side .brand .co{flex:1 1 100%;font-size:calc(10.5px * var(--font-scale));letter-spacing:.12em;color:#7A8CE8;font-weight:700}
+.side .brand .nm{font-size:calc(15.5px * var(--font-scale));font-weight:800;color:#fff;letter-spacing:-.01em}
+.side .brand .dt{font-size:calc(11.5px * var(--font-scale));color:#8E97B8;white-space:nowrap}
+.side .brand .pills{display:flex;gap:6px;flex-wrap:wrap;margin-left:auto}
+.side .brand .pill{background:rgba(255,255,255,.08);border-color:transparent;color:#DCE1F5;font-size:calc(11px * var(--font-scale));padding:2px 8px;white-space:nowrap}
 .side .brand .pill.warn{background:#3A2A08;color:#F2C46A}
 .side nav{flex:1;overflow-y:auto;padding:10px 10px 12px}
 .side .grp{font-size:calc(13.5px * var(--font-scale));letter-spacing:.04em;color:#A9B8DA;font-weight:800;padding:18px 12px 7px;text-transform:uppercase}   /* v — 묶음 이름 크게 (10.5 → 13.5px) */
@@ -231,6 +232,7 @@ textarea.in{min-height:72px;resize:vertical;font-size:calc(15px * var(--font-sca
 .tag.hd.none{background:#fff;color:#B3261E;box-shadow:inset 0 0 0 1.5px #F0B3AE}  /* 미배정 */
 .tag.re{background:#FFF1E6;color:#B45309} .tag.amt{background:#E8F0FE;color:#1A56B0;font-weight:700}
 .home-kpi.k5{grid-template-columns:repeat(5,1fr)}
+.home-kpi.k6{grid-template-columns:repeat(5,1fr) 1.7fr} .home-kpi.k6 .amt .v{white-space:nowrap}   /* 상담 현황 — 여섯째 = 희망 금액 합계 (v589) */
 /* 상담 현황 — 온라인 문의 / 매장 입력 나눔 (v585 · mvp_404) : 파랑 = 온라인 문의(폼) · 초록 = 매장 입력 */
 .s-on{color:#1A56B0} .s-st{color:#0F766E}
 .slt tr.stmain td{font-weight:700;border-bottom-color:#EEF0F4}
@@ -5486,9 +5488,9 @@ async function loadStats(){
   /* 온라인 문의(폼으로 들어온 문의) / 매장 입력(상담센터에서 직접 입력) — 서버 src.online · src.store (mvp_404) */
   const srcOf=(x,k)=>((x&&x.src&&x.src[k])||{total:0,open:0,hold:0,done:0,reject:0,bought:0,quoted:0,rate:0});
   const srcMini=x=>(x&&x.src)?`<small><span class="s-on">온라인 ${srcOf(x,'online').total}</span> · <span class="s-st">매장 ${srcOf(x,'store').total}</span></small>`:'';
-  const kpi=`<div class="home-kpi k5" style="margin:0 0 12px"><button><div class="v">${t.total||0}</div><div class="k">문의</div></button><button class="ok"><div class="v">${t.bought||0}</div><div class="k">구매 (계약)</div></button><button class="${Number(t.rate)>=30?'ok':''}"><div class="v">${t.rate||0}%</div><div class="k">구매 성공률</div></button><button class="${Number(t.open)>0?'warn':''}"><div class="v">${t.open||0}</div><div class="k">진행 중</div></button><button title="희망 금액을 적어 둔 고객 수 (판매 전) · 같은 고객은 한 번만 셉니다"><div class="v">${t.quoted||0}</div><div class="k">금액등록 고객</div></button></div>
+  const kpi=`<div class="home-kpi k6" style="margin:0 0 12px"><button><div class="v">${t.total||0}</div><div class="k">문의</div></button><button class="ok"><div class="v">${t.bought||0}</div><div class="k">구매 (계약)</div></button><button class="${Number(t.rate)>=30?'ok':''}"><div class="v">${t.rate||0}%</div><div class="k">구매 성공률</div></button><button class="${Number(t.open)>0?'warn':''}"><div class="v">${t.open||0}</div><div class="k">진행 중</div></button><button title="희망 금액을 적어 둔 고객 수 (판매 전) · 같은 고객은 한 번만 셉니다"><div class="v">${t.quoted||0}</div><div class="k">금액등록 고객</div></button><button class="amt" title="금액등록 고객이 적어 둔 희망 금액을 모두 더한 값 (아직 판매 전)"><div class="v">${won(t.qamount||0)}</div><div class="k">희망 금액 합계</div></button></div>
     ${t.src?`<div class="st-fail">문의 <b>${t.total||0}</b>건 = <span class="s-on">온라인 문의 <b>${srcOf(t,'online').total}</b></span> · <span class="s-st">매장 입력 <b>${srcOf(t,'store').total}</b></span><span style="margin-left:auto">구매 <b>${t.bought||0}</b> = <span class="s-on">온라인 문의 <b>${srcOf(t,'online').bought}</b></span> · <span class="s-st">매장 입력 <b>${srcOf(t,'store').bought}</b></span></span></div>`:''}
-    <div class="st-fail">금액등록 <b>${t.quoted||0}</b>명 = 희망 금액을 적어 둔 고객(아직 판매 전)<span style="margin-left:auto">희망 금액 합계 <b>${won(t.qamount||0)}</b></span></div>
+    <div class="st-fail">금액등록 <b>${t.quoted||0}</b>명 = 희망 금액을 적어 둔 고객(아직 판매 전) · 희망 금액 합계는 그 고객들의 금액을 더한 값</div>
     <div class="st-fail">비계약 <b>${nonbuy}</b>건 = 보류 <b>${t.hold||0}</b> · 완료(구매 없음) <b>${t.done||0}</b> · 거절 <b>${t.reject||0}</b><span style="margin-left:auto">진행 중 <b>${t.open||0}</b> = 아직 새 문의이거나 상담 중</span></div>`;
   const graphs=`<div class="stg"><div class="g"><div class="gt">${pl(grain)}별 문의 → 구매<span class="lg"><span><i style="background:#B7DDD8"></i>문의</span><span><i style="background:#0F766E"></i>구매</span></span></div>${stBars(P,fmtP)}</div><div class="g"><div class="gt">채널별</div>${stHBars(C)}</div></div>`;
   const th='<th>구분</th><th class="num">문의</th><th class="num">진행중</th><th class="num">보류</th><th class="num">완료</th><th class="num">거절</th><th class="num" title="희망 금액을 적어 둔 고객 수 (판매 전)">금액등록</th><th class="num">구매</th><th class="num">성공률</th>';
