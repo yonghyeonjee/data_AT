@@ -4216,7 +4216,7 @@ function wizMount(host, cfg){
   function sendNow(){ const r=S.result||{}; if(!r.ids||!r.ids.length) return;
     const pend=(r.ids||[]).filter(id=>!(S.sentIds||[]).includes(id)); if(!pend.length) return toast('이미 모두 전송했습니다','ok');
     ecSend({count:pend.length, ids:pend, run:ids=>cfg.rpc(cfg.fn.send,{p_ids:ids}),
-      onDone:res=>{ S.sent=res; S.sentIds=(S.sentIds||[]).concat((res.detail||[]).filter(d=>d.ok).map(d=>d.id)); if(cfg.afterSave) try{ cfg.afterSave(r); }catch(e){} render(); }}); }
+      onDone:res=>{ S.sent=res; S.sentIds=(S.sentIds||[]).concat((res.detail||[]).filter(d=>d.ok).flatMap(d=>d.ids||[d.id])); if(cfg.afterSave) try{ cfg.afterSave(r); }catch(e){} render(); }}); }
   function r4done(){
     const r=S.result||{}, sk=r.skipped||[], st=S.sent;
     const canSend=cfg.fn.send && cfg.canSend && cfg.canSend(); const left=(r.ids||[]).filter(id=>!(S.sentIds||[]).includes(id)).length;
@@ -4283,24 +4283,28 @@ function ecSend(o){
     const bar=dlg.querySelector('.prog i'), tx=dlg.querySelector('#ecProgTx');
     let r={sent:0,failed:0,detail:[]};
     if(!ids.length) r.error='전송할 주문서 목록이 없습니다';
-    for(let i=0;i<ids.length;i++){
-      if(tx) tx.textContent=`${i+1} / ${n(ids.length)}장 보내는 중`; if(bar) bar.style.width=Math.round(100*i/ids.length)+'%';
-      let one; try{ one=await o.run([ids[i]]); }
+    /* v601 (mvp_410) 고른 주문서를 한꺼번에 넘긴다 — 서버가 수집일마다 이카운트 한 장으로 묶어 한 번에 한 장씩 보내고
+       시간 예산 때문에 못 보낸 것은 remaining 으로 돌려준다 → 그것만 다시 넘긴다 (예전처럼 한 건씩이면 한 장으로 못 묶는다) */
+    let queue=ids.slice(), guard=0; r.slips=0;
+    while(queue.length && guard++<300){
+      const doneN=ids.length-queue.length;
+      if(tx) tx.textContent=`${n(doneN)} / ${n(ids.length)}건 처리 · 보내는 중`; if(bar) bar.style.width=Math.round(100*doneN/ids.length)+'%';
+      let one; try{ one=await o.run(queue); }
       catch(e){ const m=e.message||'';
-        /* 권한·설정 오류는 다음 장도 똑같이 실패한다 — 바로 멈춘다. 그 밖(시간 초과 등)은 그 장만 실패로 적고 계속 */
-        if(/권한|고르세요|꺼져 있습니다/.test(m)){ r.error=m; r.failed+=ids.length-i; break; }
-        one={sent:0,failed:1,detail:[{id:ids[i],ok:false,message:m}]}; }
-      r.sent+=one.sent||0; r.failed+=one.failed||0; r.detail=r.detail.concat(one.detail||[]);
-      /* 서버가 시간 예산 때문에 손대지 않은 건(remaining)은 뒤에 한 번만 다시 넣는다 */
-      (one.remaining||[]).forEach(id=>{ if(!readded.has(id)&&!ids.includes(id,i+1)){ readded.add(id); ids.push(id); } });
-      if(i<ids.length-1) await new Promise(res=>setTimeout(res,gap));
+        /* 권한·설정 오류든 시간 초과든 여기서 멈춘다 — 시간 초과면 이카운트에는 이미 들어갔을 수 있어 같은 묶음을 또 보내면 겹친다 */
+        r.error=(/권한|고르세요|꺼져 있습니다/.test(m))?m:(m+' — 이카운트에 이미 들어갔을 수 있습니다. 발송 현황에서 [이카운트와 대조] 뒤 다시 보내세요'); r.failed+=queue.length; break; }
+      r.sent+=one.sent||0; r.failed+=one.failed||0; r.slips+=one.slips||0; r.detail=r.detail.concat(one.detail||[]);
+      const rest=(one.remaining||[]).map(Number);
+      if(rest.length>=queue.length) break;   /* 하나도 처리 못 했으면 멈춘다 (끝없이 돌지 않게) */
+      queue=queue.filter(id=>rest.includes(Number(id)));
+      if(queue.length) await new Promise(res=>setTimeout(res,gap));
     }
     if(bar) bar.style.width='100%';
     delete mask.dataset.busy;
     const ok=(r.failed||0)===0 && !r.error;
     const det=r.detail||[];
     dlg.innerHTML=`<div class="hd ${ok?'ok':(r.sent?'':'bad')}"><div class="ic"><svg viewBox="0 0 24 24"><path d="${ok?'M20 6 9 17l-5-5':'M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z'}"/></svg></div>
-      <div><h4>${ok?`${n(r.sent)}장 모두 전송됐습니다`:`성공 ${n(r.sent||0)}장 · 실패 ${n(r.failed||0)}장`}</h4>
+      <div><h4>${ok?`${r.slips&&r.slips!==r.sent?`이카운트 주문서 ${n(r.slips)}장 (주문 ${n(r.sent)}건) 전송됐습니다`:`${n(r.sent)}장 모두 전송됐습니다`}`:`성공 ${n(r.sent||0)}건 · 실패 ${n(r.failed||0)}건`}</h4>
         <p>${ok?'이카운트 판매주문서에서 확인할 수 있습니다. 전표번호는 목록에 표시됩니다.':(r.error?esc(r.error):'실패한 전표는 "전송 실패"로 남았습니다. 사유를 확인하고 다시 전송하세요.')}</p></div></div>
     <div class="bd">${det.length?`<div class="res"><table><thead><tr><th>주문번호</th><th>결과</th><th>전표번호 · 사유</th></tr></thead><tbody>${det.map(d=>`<tr><td class="mono">${esc(d.order_no||d.id)}</td><td>${d.ok?'<b style="color:#0F7B6C">전송</b>':'<b style="color:#B3261E">실패</b>'}</td><td style="font-size:calc(11.5px * var(--font-scale));color:#646D7C">${esc(d.ok?(d.slip||''):(d.message||''))}</td></tr>`).join('')}</tbody></table></div>`:''}</div>
     <div class="ft"><button class="btn" id="ecClose">확인</button></div>`;
@@ -4348,24 +4352,28 @@ function ecSend(o){
     const bar=dlg.querySelector('.prog i'), tx=dlg.querySelector('#ecProgTx');
     let r={sent:0,failed:0,detail:[]};
     if(!ids.length) r.error='전송할 주문서 목록이 없습니다';
-    for(let i=0;i<ids.length;i++){
-      if(tx) tx.textContent=`${i+1} / ${n(ids.length)}장 보내는 중`; if(bar) bar.style.width=Math.round(100*i/ids.length)+'%';
-      let one; try{ one=await o.run([ids[i]]); }
+    /* v601 (mvp_410) 고른 주문서를 한꺼번에 넘긴다 — 서버가 수집일마다 이카운트 한 장으로 묶어 한 번에 한 장씩 보내고
+       시간 예산 때문에 못 보낸 것은 remaining 으로 돌려준다 → 그것만 다시 넘긴다 (예전처럼 한 건씩이면 한 장으로 못 묶는다) */
+    let queue=ids.slice(), guard=0; r.slips=0;
+    while(queue.length && guard++<300){
+      const doneN=ids.length-queue.length;
+      if(tx) tx.textContent=`${n(doneN)} / ${n(ids.length)}건 처리 · 보내는 중`; if(bar) bar.style.width=Math.round(100*doneN/ids.length)+'%';
+      let one; try{ one=await o.run(queue); }
       catch(e){ const m=e.message||'';
-        /* 권한·설정 오류는 다음 장도 똑같이 실패한다 — 바로 멈춘다. 그 밖(시간 초과 등)은 그 장만 실패로 적고 계속 */
-        if(/권한|고르세요|꺼져 있습니다/.test(m)){ r.error=m; r.failed+=ids.length-i; break; }
-        one={sent:0,failed:1,detail:[{id:ids[i],ok:false,message:m}]}; }
-      r.sent+=one.sent||0; r.failed+=one.failed||0; r.detail=r.detail.concat(one.detail||[]);
-      /* 서버가 시간 예산 때문에 손대지 않은 건(remaining)은 뒤에 한 번만 다시 넣는다 */
-      (one.remaining||[]).forEach(id=>{ if(!readded.has(id)&&!ids.includes(id,i+1)){ readded.add(id); ids.push(id); } });
-      if(i<ids.length-1) await new Promise(res=>setTimeout(res,gap));
+        /* 권한·설정 오류든 시간 초과든 여기서 멈춘다 — 시간 초과면 이카운트에는 이미 들어갔을 수 있어 같은 묶음을 또 보내면 겹친다 */
+        r.error=(/권한|고르세요|꺼져 있습니다/.test(m))?m:(m+' — 이카운트에 이미 들어갔을 수 있습니다. 발송 현황에서 [이카운트와 대조] 뒤 다시 보내세요'); r.failed+=queue.length; break; }
+      r.sent+=one.sent||0; r.failed+=one.failed||0; r.slips+=one.slips||0; r.detail=r.detail.concat(one.detail||[]);
+      const rest=(one.remaining||[]).map(Number);
+      if(rest.length>=queue.length) break;   /* 하나도 처리 못 했으면 멈춘다 (끝없이 돌지 않게) */
+      queue=queue.filter(id=>rest.includes(Number(id)));
+      if(queue.length) await new Promise(res=>setTimeout(res,gap));
     }
     if(bar) bar.style.width='100%';
     delete mask.dataset.busy;
     const ok=(r.failed||0)===0 && !r.error;
     const det=r.detail||[];
     dlg.innerHTML=`<div class="hd ${ok?'ok':(r.sent?'':'bad')}"><div class="ic"><svg viewBox="0 0 24 24"><path d="${ok?'M20 6 9 17l-5-5':'M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z'}"/></svg></div>
-      <div><h4>${ok?`${n(r.sent)}장 모두 전송됐습니다`:`성공 ${n(r.sent||0)}장 · 실패 ${n(r.failed||0)}장`}</h4>
+      <div><h4>${ok?`${r.slips&&r.slips!==r.sent?`이카운트 주문서 ${n(r.slips)}장 (주문 ${n(r.sent)}건) 전송됐습니다`:`${n(r.sent)}장 모두 전송됐습니다`}`:`성공 ${n(r.sent||0)}건 · 실패 ${n(r.failed||0)}건`}</h4>
         <p>${ok?'이카운트 판매주문서에서 확인할 수 있습니다. 전표번호는 목록에 표시됩니다.':(r.error?esc(r.error):'실패한 전표는 "전송 실패"로 남았습니다. 사유를 확인하고 다시 전송하세요.')}</p></div></div>
     <div class="bd">${det.length?`<div class="res"><table><thead><tr><th>주문번호</th><th>결과</th><th>전표번호 · 사유</th></tr></thead><tbody>${det.map(d=>`<tr><td class="mono">${esc(d.order_no||d.id)}</td><td>${d.ok?'<b style="color:#0F7B6C">전송</b>':'<b style="color:#B3261E">실패</b>'}</td><td style="font-size:calc(11.5px * var(--font-scale));color:#646D7C">${esc(d.ok?(d.slip||''):(d.message||''))}</td></tr>`).join('')}</tbody></table></div>`:''}</div>
     <div class="ft"><button class="btn" id="ecClose">확인</button></div>`;
@@ -4528,11 +4536,13 @@ function slDays(){
   const ecd=k=>{ const yy=String(($('sl_to').value||'').slice(0,4)||new Date().getFullYear()); const x=(OX_ECD&&OX_ECD.days||{})[yy+'-'+k]; if(!x) return null; const man=Math.max(0,Number(x.om||0)-Number(x.dc||0)); return man?{man,amt:Number(x.amt||0)}:null; };
   /* 이미 올린 금액 (v568) — 그 수집일 주문 중 발송 기록(직원이 직접 올린 것 포함)이 있는 주문 · 카드에 전체 = 발행 전 + 이미 올림 */
   const ecdn=k=>{ const yy=String(($('sl_to').value||'').slice(0,4)||new Date().getFullYear()); const x=(OX_ECD&&OX_ECD.done||{})[yy+'-'+k]; return x&&Number(x.n)>0?{n:Number(x.n),amt:Number(x.amt||0)}:null; };
+  /* v601 (mvp_410) 이카운트에 이미 있는 주문 — 찾아서 보여 주되 주문서에서 빼지 않는다 */
+  const ecf=k=>{ const yy=String(($('sl_to').value||'').slice(0,4)||new Date().getFullYear()); const x=(OX_ECD&&OX_ECD.found||{})[yy+'-'+k]; return x&&Number(x.n)>0?{n:Number(x.n),amt:Number(x.amt||0)}:null; };
   const dup=ks.filter(k=>ecd(k));
   if(!ks.length || (ks.length<2 && !SL_DAY_BACK && !Object.keys(wt).length)){ box.innerHTML=''; return; }
   box.innerHTML=(SL_DAY_BACK?`<button type="button" onclick="slDay('')"><b>← 전체 기간</b><small>${esc(SL_DAY_BACK[0].slice(5).replace('-','/'))} ~ ${esc(SL_DAY_BACK[1].slice(5).replace('-','/'))}</small></button>`:'')
-    + ks.map(k=>{ const e=ecd(k); const w=wt[k]; if(!g[k]){ const dn=ecdn(k); return `<button type="button" class="wait" onclick="oxTab('status')" title="주문서는 만들어져 있고 아직 이카운트로 보내지 않았습니다 — 누르면 발송 현황으로 갑니다"><b>${k.replace('-','/')} 수집</b><small class="wt">전송 대기 ${w.n}건 · ${w.amt.toLocaleString()}원</small>${dn?`<small>이미 올림 ${dn.n}건 ${dn.amt.toLocaleString()}원</small>`:''}</button>`; } return `<button type="button" class="${one?'on':''}${e?' ecdone':''}${w?' haswait':''}" onclick="slDay('${k}')" ${e?'title="이카운트 주문서조회에 이 날짜 오픈마켓 전표가 이미 있습니다 — 다시 올리면 중복됩니다"':''}><b>${k.replace('-','/')} 수집</b>${(dn=>dn?`<small>전체 ${g[k].n+dn.n}건 · ${(g[k].a+dn.amt).toLocaleString()}원</small><small>발행 전 ${g[k].n}건 ${g[k].a.toLocaleString()}원 · 이미 올림 ${dn.n}건 ${dn.amt.toLocaleString()}원</small>`:`<small>${g[k].n}건 · ${g[k].l}줄 · ${g[k].a.toLocaleString()}원</small>`)(ecdn(k))}${w?`<small class="wt">전송 대기 ${w.n}건 · ${w.amt.toLocaleString()}원</small>`:''}${e?`<small class="ec">직원이 올린 전표 ${e.man}장 · ${e.amt.toLocaleString()}원</small>`:''}</button>`; }).join('')
-    + `<div class="ox-ecd">${dup.length?`<b>${dup.map(k=>k.replace('-','/')).join(' · ')}</b> 일자에 직원이 이카운트에 직접 올린 온라인 몰 전표가 있습니다 (데이터센터가 올린 전표는 아님 · 같은 주문이 목록에 있으면 겹침). `:''}이카운트 대조 ${OX_ECD&&OX_ECD.seen?esc(OX_ECD.seen):'아직 없음'} <button type="button" class="btn sm" onclick="oxEcdScan()">이카운트와 대조</button></div>`;
+    + ks.map(k=>{ const e=ecd(k); const w=wt[k]; if(!g[k]){ const dn=ecdn(k); return `<button type="button" class="wait" onclick="oxTab('status')" title="주문서는 만들어져 있고 아직 이카운트로 보내지 않았습니다 — 누르면 발송 현황으로 갑니다"><b>${k.replace('-','/')} 수집</b><small class="wt">전송 대기 ${w.n}건 · ${w.amt.toLocaleString()}원</small>${dn?`<small>이미 올림 ${dn.n}건 ${dn.amt.toLocaleString()}원</small>`:''}</button>`; } return `<button type="button" class="${one?'on':''}${e?' ecdone':''}${w?' haswait':''}" onclick="slDay('${k}')" ${e?'title="이카운트 주문서조회에 이 날짜 오픈마켓 전표가 이미 있습니다 — 그 주문도 빼지 않고 이 날 주문서 한 장에 함께 넣습니다"':''}><b>${k.replace('-','/')} 수집</b>${(dn=>dn?`<small>전체 ${g[k].n+dn.n}건 · ${(g[k].a+dn.amt).toLocaleString()}원</small><small>발행 전 ${g[k].n}건 ${g[k].a.toLocaleString()}원 · 이미 올림 ${dn.n}건 ${dn.amt.toLocaleString()}원</small>`:`<small>${g[k].n}건 · ${g[k].l}줄 · ${g[k].a.toLocaleString()}원</small>`)(ecdn(k))}${w?`<small class="wt">전송 대기 ${w.n}건 · ${w.amt.toLocaleString()}원</small>`:''}${e?`<small class="ec">직원이 올린 전표 ${e.man}장 · ${e.amt.toLocaleString()}원</small>`:''}${(f=>f?`<small class="ec">이카운트에 있는 주문 ${f.n}건 · 주문서에 포함</small>`:'')(ecf(k))}</button>`; }).join('')
+    + `<div class="ox-ecd">${dup.length?`<b>${dup.map(k=>k.replace('-','/')).join(' · ')}</b> 일자에 직원이 이카운트에 직접 올린 온라인 몰 전표가 있습니다 (데이터센터가 올린 전표는 아님). 이카운트에 있는 주문도 빼지 않고 수집일마다 주문서 한 장에 함께 넣습니다. `:''}이카운트 대조 ${OX_ECD&&OX_ECD.seen?esc(OX_ECD.seen):'아직 없음'} <button type="button" class="btn sm" onclick="oxEcdScan()">이카운트와 대조</button></div>`;
 }
 function slDay(k){
   if(!k){ if(SL_DAY_BACK){ $('sl_from').value=SL_DAY_BACK[0]; $('sl_to').value=SL_DAY_BACK[1]; SL_DAY_BACK=null; loadSlList(); } return; }
@@ -4604,7 +4614,7 @@ function renderSlList(){
     $('sl_sortdir').onclick=()=>{ slSortFlip(); renderSlList(); }; }
   const pages=Math.max(1,Math.ceil(all.length/SL_PAGE())); if(SL_PG>=pages) SL_PG=pages-1; const vis=all.slice(SL_PG*SL_PAGE(),(SL_PG+1)*SL_PAGE());
   const sel=vis.filter(({r})=>r.ready), allOn=sel.length>0 && sel.every(({r})=>SL_PICK.has(r.order_no));
-  const st=r=> (!r.ready?'<span class="st bad">코드 없음</span>' : slNeed(r)?`<span class="st warn" title="${r.ambig?'같은 모델의 이카운트 품목이 여럿입니다 — 코드 확인에서 하나로 정하세요':'낱개로 나눈 품목 중 이카운트 코드가 빈 것이 있습니다 — 코드 확인에서 낱개 코드를 넣으세요'}">확인 필요</span>`:'<span class="st ok">바로 가능</span>') + (r.shipped?`<span class="st ${r.late?'warn':'ok'}" style="margin-top:3px;display:inline-block" title="${esc(r.tracking_no||'')}">발송 ${esc((r.shipped_on||'').slice(5).replace('-','/'))}${r.late?' 다음달':''}</span>`:'<span class="st warn" style="margin-top:3px;display:inline-block">미발송</span>');
+  const st=r=> (!r.ready?'<span class="st bad">코드 없음</span>' : slNeed(r)?`<span class="st warn" title="${r.ambig?'같은 모델의 이카운트 품목이 여럿입니다 — 코드 확인에서 하나로 정하세요':'낱개로 나눈 품목 중 이카운트 코드가 빈 것이 있습니다 — 코드 확인에서 낱개 코드를 넣으세요'}">확인 필요</span>`:'<span class="st ok">바로 가능</span>') + (r.shipped?`<span class="st ${r.late?'warn':'ok'}" style="margin-top:3px;display:inline-block" title="${esc(r.tracking_no||'')}">발송 ${esc((r.shipped_on||'').slice(5).replace('-','/'))}${r.late?' 다음달':''}</span>`:'<span class="st warn" style="margin-top:3px;display:inline-block">미발송</span>') + (r.in_ec?'<span class="st warn" style="margin-top:3px;display:inline-block" title="직원이 이카운트에 직접 올린 주문입니다 — 빼지 않고 그날 주문서 한 장에 함께 들어갑니다">이카운트에 있음 · 포함</span>':'');
   box.innerHTML = vis.length ? `<div class="tw"><table class="slt" data-ownsort="1"><thead><tr>
       <th style="width:30px"><input type="checkbox" id="sl_all" ${allOn?'checked':''} onchange="slAllStore(this.checked)" title="보이는 것 중 바로 가능한 것 전체 선택"></th>
       ${[['order_no','주문',''],['item','품목',''],['kind','구분',''],['qty','수량','num'],['amount','금액','num'],['st','상태','']].map(([k,l,c])=>`<th class="${c}${SL_SORT.k===k?' sort-'+SL_SORT.dir:''}" data-sk="${k}" title="누르면 이 열로 정렬 — 다른 작업을 해도 유지됩니다">${l}${SL_SORT.k===k?(SL_SORT.dir==='asc'?' ▲':' ▼'):''}</th>`).join('')}</tr></thead><tbody>${
@@ -4627,7 +4637,7 @@ function renderSlList(){
 function slAllStore(on){ const all=slVisible(); all.slice(SL_PG*SL_PAGE(),(SL_PG+1)*SL_PAGE()).forEach(({r})=>{ if(r.ready){ on?SL_PICK.add(r.order_no):SL_PICK.delete(r.order_no); } }); renderSlList(); }
 function slRowStore(i,e){ if(e.target.tagName==='INPUT') return; const r=SL_ROWS[i]; if(!r||!r.ready) return; SL_PICK.has(r.order_no)?SL_PICK.delete(r.order_no):SL_PICK.add(r.order_no); renderSlList(); }
 /* ── 새 판 알림 — 열어 둔 화면이 옛 판이면 아래에 띠를 띄운다. 배포할 때 DC_BUILD 를 VERSION.txt 맨 위 번호로 ── */
-const DC_BUILD=593;
+const DC_BUILD=601;
 async function dcVerCheck(){ try{ if(document.hidden) return; const t=await (await fetch('/VERSION.txt?t='+Date.now(),{cache:'no-store'})).text(); const m=/^\uFEFF?\s*v(\d+)/.exec(t); if(!m) return; const n=Number(m[1]), seen=Number(sessionStorage.getItem('dc_seen_v')||0); if(n>Math.max(DC_BUILD,seen)) dcVerBar(n); }catch(e){} }
 function dcVerBar(n){ let b=document.getElementById('dcVerBar'); if(!b){ b=document.createElement('div'); b.id='dcVerBar'; b.setAttribute('role','status'); b.style.cssText='position:fixed;left:50%;bottom:84px;transform:translateX(-50%);z-index:9999;background:#14204F;color:#fff;padding:10px 12px 10px 16px;border-radius:14px;box-shadow:0 8px 28px rgba(0,0,0,.28);font-size:14px;display:flex;gap:10px;align-items:center;max-width:92vw'; document.body.appendChild(b); }
   b.innerHTML=`<span>화면이 새 판(v${n})으로 바뀌었습니다 — 입력 중인 것을 저장한 뒤 눌러 주세요</span><button type="button" onclick="dcVerGo(${n})" style="min-height:40px;padding:0 14px;border-radius:10px;border:0;background:#fff;color:#14204F;font-weight:800;white-space:nowrap;cursor:pointer">새로 고침</button><button type="button" aria-label="닫기" onclick="sessionStorage.setItem('dc_seen_v',${n});this.parentNode.remove()" style="min-width:40px;min-height:40px;border:0;background:transparent;color:#fff;font-size:18px;cursor:pointer">✕</button>`; }
@@ -4912,6 +4922,9 @@ async function orPreview(ids, i){ ids=(ids||[]).filter(Boolean); if(!ids.length)
   const ymd=v=>/^\d{8}$/.test(String(v||''))?String(v).replace(/(\d{4})(\d{2})(\d{2})/,'$1/$2/$3'):(v||'');
   const num=v=>v==null||v===''?'':Number(v).toLocaleString();
   const sent=d.status==='sent';
+  /* v601 (mvp_410) 수집일마다 한 장 — 같은 장에 든 주문서는 넘기기(◀ ▶)에서 한 번만 */
+  const grp=d.per_day&&Array.isArray(d.group_ids)&&d.group_ids.length>1;
+  if(grp){ const cur=ids[i], gs=d.group_ids.map(Number); ids=ids.filter(x=>Number(x)===Number(cur)||!gs.includes(Number(x))); i=ids.indexOf(cur); }
   /* v591 이카운트 판매주문서 입력 화면과 같은 배치 — 왼쪽/오른쪽 칸 · 코드 + 이름 상자 · 아래 품목 표 */
   const H={}; (d.head||[]).forEach(h=>H[h.k]=h);
   const fv=(k,two)=>{ const h=H[k]||{}; let v=h.v||''; if(['IO_DATE','TIME_DATE'].includes(k)) v=ymd(v); const ph=v?'':' ph';
@@ -4926,9 +4939,9 @@ async function orPreview(ids, i){ ids=(ids||[]).filter(Boolean); if(!ids.length)
   const lines=(d.lines||[]); const sq=lines.reduce((a,l)=>a+Number(l.qty||0),0), ss=lines.reduce((a,l)=>a+Number(l.supply||0),0), sv=lines.reduce((a,l)=>a+Number(l.vat||0),0);
   const tbl=lines.length?`<table class="ectbl"><thead><tr><th></th><th>품목코드</th><th>품목명</th><th>규격</th><th>수량</th><th>단가(vat포함)</th><th>공급가액</th><th>부가세</th><th>적요</th></tr></thead><tbody>${lines.map((l,j)=>`<tr class="${l.known?'':'miss'}"><td class="no">${j+1}</td><td>${esc(l.code||'')}${l.known?'':'<br><small style="color:#B4570F">이카운트에 없음</small>'}</td><td>${esc(l.ec_name||l.name||'')}</td><td>${esc(l.spec||'')}</td><td class="n">${num(l.qty)}</td><td class="n">${num(l.price)}</td><td class="n">${num(l.supply)}</td><td class="n">${num(l.vat)}</td><td>${esc(l.remark||'')}</td></tr>`).join('')}</tbody><tfoot><tr><td></td><td colspan="3"></td><td class="n">${num(sq)}</td><td></td><td class="n">${num(ss)}</td><td class="n">${num(sv)}</td><td class="n" style="color:var(--muted)">합계 ${(ss+sv).toLocaleString()}원</td></tr></tfoot></table>`:'';
   const nav=ids.length>1?`<div class="pvnav"><button type="button" class="btn sm ghost" data-go="-1" ${i?'':'disabled'}>◀ 이전</button><span>${i+1} / ${ids.length}</span><button type="button" class="btn sm ghost" data-go="1" ${i<ids.length-1?'':'disabled'}>다음 ▶</button></div>`:'<span></span>';
-  mask.querySelector('.ecdlg').innerHTML=`<div class="hd"><div><h4>이카운트 판매주문서 양식${d.channel||d.order_no?` · ${esc(d.channel||'')} ${esc(d.order_no||'')}`:''}</h4>
+  mask.querySelector('.ecdlg').innerHTML=`<div class="hd"><div><h4>이카운트 판매주문서 양식${grp?` · 주문 ${d.orders}건 한 장`:(d.channel||d.order_no?` · ${esc(d.channel||'')} ${esc(d.order_no||'')}`:'')}</h4>
       <p>${sent?`이카운트에 이 값으로 올라갔습니다${d.slip?` — 전표 <b>${esc(d.slip)}</b>`:''}`:'<b>아직 보내지 않았습니다</b> — [이카운트로 전송]을 누르면 아래 값 그대로 이카운트 판매주문서에 들어갑니다'}</p></div></div>
-    <div class="bd">${d.ok?`<p class="pvnote">이카운트 <b>판매 › 주문서 입력</b> 화면에 이렇게 채워집니다 · 빈 칸은 보내지 않아 이카운트 기본값(거래처 설정 등)이 들어갑니다</p>${head}${tbl}`:`<div class="ox-err"><b>이 주문서는 지금 보낼 수 없습니다</b><ul><li>${esc(d.err||'')}</li></ul></div>`}</div>
+    <div class="bd">${d.ok?`<p class="pvnote">이카운트 <b>판매 › 주문서 입력</b> 화면에 이렇게 채워집니다 · 빈 칸은 보내지 않아 이카운트 기본값(거래처 설정 등)이 들어갑니다${grp?`<br><b>같은 수집일 주문 ${d.orders}건이 주문서 한 장</b>으로 들어갑니다 — 주문마다 다른 모바일 · 주소 · 주문No. 는 비우고, 주문번호는 줄마다 적요(채널 / 주문번호)에 남습니다`:''}</p>${head}${tbl}`:`<div class="ox-err"><b>이 주문서는 지금 보낼 수 없습니다</b><ul><li>${esc(d.err||'')}</li></ul></div>`}</div>
     <div class="ft" style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:12px 20px;border-top:1px solid #E5E8F0">${nav}<button type="button" class="btn sm" data-x="1">닫기</button></div>`;
   mask.querySelector('[data-x]').onclick=close;
   mask.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{ close(); orPreview(ids,i+Number(b.dataset.go)); });
@@ -5030,6 +5043,7 @@ function orCmd(kind, id){
     <div class="bd">
       <ul>
         <li>이카운트 주문서조회에서 이 전표가 <b>실제로 삭제</b>됩니다. 확장 프로그램이 거래처·수량·금액이 데이터센터 기록과 같은지 본 뒤에만 지웁니다.</li>
+        ${(n=>n>1?`<li class="bad"><b>이 전표에는 같은 수집일 주문 ${n}건이 함께 들어 있습니다</b> — 전표 한 장이 통째로 지워지고 ${n}건 모두 ${edit?'전송 대기로 돌아옵니다':'취소됩니다'}.</li>`:'')(OR_ROWS.filter(x=>x.slip&&x.slip===r.slip&&x.status==='sent').length)}
         ${edit?'<li class="ok">지운 뒤 이 주문서는 <b>전송 대기</b>로 돌아옵니다. 내용을 고쳐 다시 [전송]하세요.</li>'
               :'<li>지운 뒤 이 주문서는 <b>취소</b>가 되고, 이미 빠진 재고가 있으면 되돌립니다.</li>'}
         <li>이카운트에 로그인된 PC 의 확장 프로그램이 1분 안에 처리합니다. 결과는 이 줄에 표시됩니다.</li>
