@@ -194,6 +194,15 @@ textarea.in{min-height:72px;resize:vertical;font-size:calc(15px * var(--font-sca
 .tag.hd.none{background:#fff;color:#B3261E;box-shadow:inset 0 0 0 1.5px #F0B3AE}  /* 미배정 */
 .tag.re{background:#FFF1E6;color:#B45309} .tag.amt{background:#E8F0FE;color:#1A56B0;font-weight:700}
 .home-kpi.k5{grid-template-columns:repeat(5,1fr)}
+/* 상담 현황 — 온라인 문의 / 매장 입력 나눔 (v585 · mvp_404) : 파랑 = 온라인 문의(폼) · 초록 = 매장 입력 */
+.s-on{color:#1A56B0} .s-st{color:#0F766E}
+.slt tr.stmain td{font-weight:700;border-bottom-color:#EEF0F4}
+.slt tr.stsrc td{font-size:calc(12px * var(--font-scale));padding-top:6px;padding-bottom:6px;border-bottom-color:#EEF0F4}
+.slt tr.stsrc td:first-child{padding-left:22px;white-space:nowrap;font-weight:600}
+.slt tr.stsrc.on td{background:#F3F7FF;color:#1A56B0} .slt tr.stsrc.st td{background:#F1FAF7;color:#0F766E}
+.slt tr.stsrc.z td{color:#A3ABB8;font-weight:400}
+.slt tr.stsrc.st td{border-bottom:1px solid var(--line)}
+.slt td small .s-on,.slt td small .s-st{font-weight:600}
 .ce-f{display:grid;grid-template-columns:minmax(0,1fr);gap:10px 12px;margin-bottom:10px}
 .ce-f label{display:flex;flex-direction:column;gap:4px;font-size:calc(12.5px * var(--font-scale));font-weight:600;color:var(--muted);min-width:0}
 .ce-f .in{width:100%;min-height:42px;box-sizing:border-box} .ce-f textarea.in{min-height:120px;resize:vertical;line-height:1.5}
@@ -5452,20 +5461,25 @@ async function loadStats(){
   const pl=v=>v==='day'?'일':v==='year'?'연':'월';
   const fmtP=x=> grain==='day'? x.slice(5).replace('-','/') : grain==='month'? x.slice(2).replace('-','.') : x;
   const nonbuy=(Number(t.hold)||0)+(Number(t.done)||0)+(Number(t.reject)||0);
+  /* 온라인 문의(폼으로 들어온 문의) / 매장 입력(상담센터에서 직접 입력) — 서버 src.online · src.store (mvp_404) */
+  const srcOf=(x,k)=>((x&&x.src&&x.src[k])||{total:0,open:0,hold:0,done:0,reject:0,bought:0,quoted:0,rate:0});
+  const srcMini=x=>(x&&x.src)?`<small><span class="s-on">온라인 ${srcOf(x,'online').total}</span> · <span class="s-st">매장 ${srcOf(x,'store').total}</span></small>`:'';
   const kpi=`<div class="home-kpi k5" style="margin:0 0 12px"><button><div class="v">${t.total||0}</div><div class="k">문의</div></button><button class="ok"><div class="v">${t.bought||0}</div><div class="k">구매 (계약)</div></button><button class="${Number(t.rate)>=30?'ok':''}"><div class="v">${t.rate||0}%</div><div class="k">구매 성공률</div></button><button class="${Number(t.open)>0?'warn':''}"><div class="v">${t.open||0}</div><div class="k">진행 중</div></button><button title="희망 금액을 적어 둔 고객 수 (판매 전) · 같은 고객은 한 번만 셉니다"><div class="v">${t.quoted||0}</div><div class="k">금액등록 고객</div></button></div>
+    ${t.src?`<div class="st-fail">문의 <b>${t.total||0}</b>건 = <span class="s-on">온라인 문의 <b>${srcOf(t,'online').total}</b></span> · <span class="s-st">매장 입력 <b>${srcOf(t,'store').total}</b></span><span style="margin-left:auto">구매 <b>${t.bought||0}</b> = <span class="s-on">온라인 문의 <b>${srcOf(t,'online').bought}</b></span> · <span class="s-st">매장 입력 <b>${srcOf(t,'store').bought}</b></span></span></div>`:''}
     <div class="st-fail">금액등록 <b>${t.quoted||0}</b>명 = 희망 금액을 적어 둔 고객(아직 판매 전)<span style="margin-left:auto">희망 금액 합계 <b>${won(t.qamount||0)}</b></span></div>
     <div class="st-fail">비계약 <b>${nonbuy}</b>건 = 보류 <b>${t.hold||0}</b> · 완료(구매 없음) <b>${t.done||0}</b> · 거절 <b>${t.reject||0}</b><span style="margin-left:auto">진행 중 <b>${t.open||0}</b> = 아직 새 문의이거나 상담 중</span></div>`;
   const graphs=`<div class="stg"><div class="g"><div class="gt">${pl(grain)}별 문의 → 구매<span class="lg"><span><i style="background:#B7DDD8"></i>문의</span><span><i style="background:#0F766E"></i>구매</span></span></div>${stBars(P,fmtP)}</div><div class="g"><div class="gt">채널별</div>${stHBars(C)}</div></div>`;
   const th='<th>구분</th><th class="num">문의</th><th class="num">진행중</th><th class="num">보류</th><th class="num">완료</th><th class="num">거절</th><th class="num" title="희망 금액을 적어 둔 고객 수 (판매 전)">금액등록</th><th class="num">구매</th><th class="num">성공률</th>';
-  const row=(k,x)=>`<tr><td>${esc(k)}</td><td class="num">${x.total}</td><td class="num">${x.open}</td><td class="num">${x.hold}</td><td class="num">${x.done}</td><td class="num">${x.reject}</td><td class="num">${x.quoted!=null?x.quoted:'-'}</td><td class="num"><b>${x.bought}</b></td><td class="num">${x.rate!=null?x.rate+'%':(x.total?Math.round(100*x.bought/x.total)+'%':'-')}</td></tr>`;
+  const row=(k,x,cls,mini)=>`<tr${cls?` class="${cls}"`:''}><td>${esc(k)}</td><td class="num">${x.total}${mini?srcMini(x):''}</td><td class="num">${x.open}</td><td class="num">${x.hold}</td><td class="num">${x.done}</td><td class="num">${x.reject}</td><td class="num">${x.quoted!=null?x.quoted:'-'}</td><td class="num"><b>${x.bought}</b></td><td class="num">${x.rate!=null?x.rate+'%':(x.total?Math.round(100*x.bought/x.total)+'%':'-')}</td></tr>`;
   /* v233: 표는 아래 접힌 글(▶ …) 대신 위에 탭 — 무엇을 더 볼 수 있는지 한눈에 보이게 */
   const rate=x=>x.rate!=null?x.rate+'%':(x.total?Math.round(100*x.bought/x.total)+'%':'-');
   const tbl=(head,body)=>`<div class="tw"><table class="slt"><thead><tr>${head}</tr></thead><tbody>${body||'<tr><td colspan="9" class="empty">없음</td></tr>'}</tbody></table></div>`;
   const panes=[];
-  panes.push({k:'period', l:pl(grain)+'별', n:P.length, h:tbl(th.replace('구분',pl(grain)+'별'), P.slice().reverse().map(x=>row(fmtP(x.p),x)).join(''))});
+  panes.push({k:'period', l:pl(grain)+'별', n:P.length, h:tbl(th.replace('구분',pl(grain)+'별'), P.slice().reverse().map(x=>row(fmtP(x.p),x,'',true)).join(''))});
+  const srcRows=x=>x.src?[['online','on','온라인 문의'],['store','st','매장 입력']].map(([k,c,l])=>{ const y=srcOf(x,k); return row('└ '+l, y, 'stsrc '+c+(y.total?'':' z')); }).join(''):'';
   panes.push({k:'channel', l:'채널별', n:C.length, h:tbl(th.replace('구분','채널'), C.map(x=>row(x.ch,x)).join(''))});
   /* 담당자별 — 점장님이 [전체 담당]으로 볼 때 (원본 시트의 '상담사별 성과' 표) */
-  if(who===''&&HD.length>1) panes.push({k:'handler', l:'담당자별', n:HD.length, h:tbl(th.replace('구분','담당자'), HD.map(x=>row(x.h,x)).join(''))});
+  if(who===''&&HD.length>1) panes.push({k:'handler', l:'담당자별', n:HD.length, h:`<div class="note-in" style="margin:0 0 6px">담당자마다 세 줄 — 합계 · <span class="s-on"><b>온라인 문의</b></span>(구독 문의 · 홈페이지 등 폼으로 들어온 문의) · <span class="s-st"><b>매장 입력</b></span>(상담센터에서 직접 입력한 상담)</div>`+tbl(th.replace('구분','담당자'), HD.map(x=>row(x.h,x,x.src?'stmain':'')+srcRows(x)).join(''))});
   /* 채널 × 기간 (최근 기간만 — 폰은 4개, 넓은 화면은 8개) */
   const ps=P.slice(window.innerWidth<=640?-4:-8).map(x=>x.p); const CP=d.channel_periods||[];
   const chs=[...new Set(CP.filter(x=>ps.includes(x.p)).map(x=>x.ch))];
