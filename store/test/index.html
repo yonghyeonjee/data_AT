@@ -4608,7 +4608,7 @@ function oxCodeNote(d){ const e=$('sl_codeNote'); if(e){ e.classList.add('hidden
   const miss=Number((d&&d.unmapped)||0), amb=(typeof SL_ROWS!=='undefined'?SL_ROWS:[]).filter(slNeed).length;
   const t=$('sl_ready'); if(t&&d&&d.ready!=null) t.textContent=Math.max(0,Number(d.ready||0)-amb)+'건'+((d.unshipped!=null)?` · 미발송 ${d.unshipped}`:'');
   const fx=$('sl_fix'), fb=$('sl_fixBtn'), ft=$('sl_fixTile'); if(!fx) return;
-  /* v573 바로 못 보내는 주문을 할 일 두 가지로 — ① 코드 확인(이카운트에 품목은 있음 · 연결만) ② 이카운트에 품목이 없음(등록부터). 버튼은 할 일마다 하나 */
+  /* v574 바로 못 보내는 주문을 할 일 두 가지로 — ① 코드 확인(이카운트에 품목은 있음 · 연결만) ② 이카운트에 품목이 없음(등록부터). 버튼은 할 일마다 하나 */
   const fi=oxFixInfo(), kk=ft&&ft.querySelector('.k'); if(kk) kk.textContent=(fi.ckN+fi.nwN)?'바로 못 보내는 주문 '+(fi.ckN+fi.nwN)+'건':'코드 맞추기';
   if(fb) fb.classList.add('hidden'); const fn0=$('sl_fixNote'); if(fn0) fn0.remove();
   fx.classList.toggle('ox-fxv',!!(fi.ckN+fi.nwN));
@@ -4635,7 +4635,7 @@ let OX_NEW=null, OX_NEW_AT=0;
 var OX_ECD=null, OX_ECD_AT=0;
 async function oxEcdLoad(force){ if(!force&&OX_ECD&&Date.now()-OX_ECD_AT<60*1000) return; try{ OX_ECD=await rpc('fn_store_ec_days',{p_code:CODE}); OX_ECD_AT=Date.now(); if(typeof slDays==='function') slDays(); }catch(e){} }
 async function oxEcdScan(){ const d=new Date(Date.now()+9*3600*1000).toISOString().slice(0,10).replace(/-/g,''); try{ await rpc('fn_store_ec_cmd_add',{p_code:CODE,p_data:{kind:'scan',slip:d+'-0',reason:'이카운트 주문서 대조 (상담센터)',payload:{days:true,from:(()=>{ const a=new Date(Date.now()+9*3600*1000-30*86400000).toISOString().slice(0,10); const f=($('sl_from')&&$('sl_from').value)||a; return f<a?a:f; })()}}}); toast('대조를 넣었습니다 — 확장 프로그램이 1분 안에 이카운트 목록을 읽어 옵니다','ok'); setTimeout(()=>oxEcdLoad(true),70000); setTimeout(()=>oxEcdLoad(true),130000); }catch(e){ toast(String(e.message||e),'err'); } }
-function oxNewSl(){ const m=new Map(); for(const r of (typeof SL_ROWS!=='undefined'?SL_ROWS:[])) for(const l of (r.lines||[])){ if(l.item_code||l.split||(l.n_cand||0)>0) continue; /* v573 후보가 있으면 이카운트에 품목은 있음 → ① 코드 확인 */ const k=String(l.model||l.model_code||l.product||'').trim(); if(!k) continue; const o=m.get(k)||{model:String(l.model||l.model_code||''),product:String(l.product||''),option:String(l.option||''),channel:new Set(),n:0,qty:0}; o.n++; o.qty+=Number(l.qty)||0; if(r.channel) o.channel.add(r.channel); m.set(k,o); } return [...m.values()]; }
+function oxNewSl(){ const m=new Map(); for(const r of (typeof SL_ROWS!=='undefined'?SL_ROWS:[])) for(const l of (r.lines||[])){ if(l.item_code||l.split||(l.n_cand||0)>0) continue; /* v574 후보가 있으면 이카운트에 품목은 있음 → ① 코드 확인 */ const k=String(l.model||l.model_code||l.product||'').trim(); if(!k) continue; const o=m.get(k)||{model:String(l.model||l.model_code||''),product:String(l.product||''),option:String(l.option||''),channel:new Set(),n:0,qty:0}; o.n++; o.qty+=Number(l.qty)||0; if(r.channel) o.channel.add(r.channel); m.set(k,o); } return [...m.values()]; }
 async function oxNewLoad(force){ const e=$('sl_newNote'); if(!e) return;
   if(force||!OX_NEW||Date.now()-OX_NEW_AT>10*60*1000){ try{ OX_NEW=await rpc('fn_store_new_items',{p_code:CODE,p_days:30}); OX_NEW_AT=Date.now(); }catch(err){ OX_NEW=OX_NEW||{ec_only:[]}; } }
   const ec=[] /* 이카운트에만 있는 품목은 샵링커 주문이 없으면 할 일이 없어 알리지 않는다 (v560) */, sl=oxNewSl();
