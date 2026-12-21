@@ -1,3 +1,4 @@
+-- 파일 번호 mvp_418 (main 번호 겹침으로 머지 때 바꿈) · DB 적용 이름은 mvp_411_lucky_sms_short_links
 -- mvp_411 행운권 등록 완료 문자 — 모든 링크를 단축 주소 + DATACENTER 추적 (2026-12-21 사용자 "메시지는 단축URL하고 우리 DATACENTER에서 추적할 수 있게")
 --   ① 6자 단축 링크 3개 (사람별 토큰을 붙이는 기존 장치 crm.link_rcpt 는 6자 slug + 6자 토큰 = 12자만 풀어 줌 — 5자 lksub·lkwed 는 사람별로 못 씀)
 --        lkmine = 내 행운권 바로 보기 (db.samsungat.co.kr/lucky/?k=사람별 키) · lksub1 = 구독 상담 신청 · lkwed1 = 혼수·입주·이사 상담 신청

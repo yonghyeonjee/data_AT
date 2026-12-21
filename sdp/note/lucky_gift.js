@@ -61,14 +61,18 @@
     el.querySelector('.x').addEventListener('click', function () { set(false); });
     document.addEventListener('click', function (e) { if (el.className === 'open' && !el.contains(e.target)) set(false); });
     // 오른쪽 플로팅 메뉴 중 가장 위에 있는 것 바로 위로 — 메뉴가 접히고 펴지거나 화면 폭이 바뀌면 다시 잰다
-    var ANCH = ['.custom-floating-wrap', '.floating-help-btn', '#ssFloat', '#ssChatFab'];
+    var ANCH = ['.custom-floating-wrap', '.floating-help-btn', '#floatTopBtn', '#ssFloat', '#ssChatFab'];   // #floatTopBtn = 시흥몰 맨 위로 단추(내리면 상담 단추 위에 생긴다)
     function fit() {
       var top = null, right = null, vw = document.documentElement.clientWidth, vh = window.innerHeight;
+      // 모바일에서 [상담] 메뉴를 펼친 동안은 숨긴다 — 펼친 메뉴 · 맨 위로 단추와 한 줄로 길게 쌓여 어수선해서 (닫으면 다시 나온다)
+      var hb = document.querySelector('.floating-help-btn'), ow = document.querySelector('.custom-floating-wrap.active');
+      if (hb && ow && hb.getBoundingClientRect().width > 0) { if (el.className === 'open') set(false); el.style.display = 'none'; return; }
+      el.style.display = '';
       for (var i = 0; i < ANCH.length; i++) {
         var a = document.querySelector(ANCH[i]); if (!a) continue;
         var r = a.getBoundingClientRect(), cs = window.getComputedStyle(a);
         if (r.width < 1 || r.height < 1 || cs.visibility === 'hidden' || +cs.opacity === 0 || r.top >= vh || r.bottom <= 0) continue;
-        if (top === null || r.top < top) { top = r.top; right = vw - r.right; }
+        if (top === null || r.top < top) { top = r.top; right = r.width <= 80 ? vw - (r.left + r.width / 2) - 26 : vw - r.right; }   // 둥근 단추면 가운데를 맞춘다
       }
       if (top === null || top < 140) { el.style.right = ''; el.style.bottom = ''; return; }   // 메뉴가 없거나 위에 자리가 없으면 오른쪽 아래 기본 자리
       el.style.right = Math.max(8, Math.round(right)) + 'px';
@@ -76,6 +80,13 @@
     }
     fit(); window.addEventListener('resize', fit); window.addEventListener('scroll', fit, { passive: true });
     document.addEventListener('click', function () { setTimeout(fit, 350); }); setInterval(fit, 1200);
+    // 메뉴 단추가 나타나거나 자리를 옮기면 바로 다시 잰다 (맨 위로 단추 · 구독센터 문의 바에 밀리는 단추)
+    document.addEventListener('transitionend', function (e) { if (!el.contains(e.target)) fit(); }, true);
+    if (window.MutationObserver) {
+      var mo = new MutationObserver(function () { fit(); setTimeout(fit, 400); });
+      for (var k = 0; k < ANCH.length; k++) { var n = document.querySelector(ANCH[k]); if (n) mo.observe(n, { attributes: true, attributeFilter: ['class', 'style'] }); }
+      var bb = document.getElementById('ssBubble'); if (bb) mo.observe(bb, { attributes: true, attributeFilter: ['class', 'style'] });
+    }
   }
   if (document.body) run(); else document.addEventListener('DOMContentLoaded', run);
 })();
