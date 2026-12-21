@@ -951,6 +951,8 @@ details.salebox>summary .hint{margin-left:0;flex-basis:100%;padding-left:18px}
 .ox-stf input[type=search]{flex:1 1 180px} .ox-stf .chips{display:flex;gap:6px;flex-wrap:wrap}
 .ox-stf .chips button{height:34px;padding:0 12px;border-radius:999px;border:1px solid var(--ox-line,#D6DAF2);background:#fff;font:inherit;font-size:calc(12.5px * var(--font-scale));font-weight:700;color:#3A4372;cursor:pointer}
 .ox-stf .chips button.on{background:var(--ox,#2B3A9E);border-color:var(--ox,#2B3A9E);color:#fff}
+.sl-load{grid-column:1/-1;flex:1 1 100%;width:100%}.sl-load .bar i{width:38%;animation:slLoadMv 1.3s ease-in-out infinite}@keyframes slLoadMv{0%{transform:translateX(-110%)}100%{transform:translateX(280%)}}
+.sl-dots{color:var(--muted);font-size:calc(12px * var(--font-scale));animation:slDots 1.2s ease-in-out infinite}@keyframes slDots{50%{opacity:.35}}
 .ox-prog{background:#141A44;color:#fff;border-radius:12px;padding:12px 14px;margin-bottom:12px}
 .ox-prog b{display:block;font-size:calc(13.5px * var(--font-scale))} .ox-prog small{display:block;margin-top:2px;color:#C9CFF2;font-size:calc(11.5px * var(--font-scale))}
 .ox-prog .bar{height:8px;border-radius:999px;background:rgba(255,255,255,.18);overflow:hidden;margin:8px 0 2px} .ox-prog .bar i{display:block;height:100%;border-radius:999px;background:#7FE3B4;transition:width .5s}
@@ -4526,16 +4528,24 @@ async function slRange0(v){
 }
 async function slQuick(v){ if(v==='') return; await slRange(v); loadSlList(); }
 async function slDefaults(){ if(!$('sl_from').value) await slRange('last'); }
+let SL_LOAD_T=null, SL_LOAD_N=0;
+function slLoading(on){ const dz=$('sl_days'); clearInterval(SL_LOAD_T); SL_LOAD_T=null; if(!on){ return; } const my=++SL_LOAD_N, t0=Date.now();
+  const paint=()=>{ if(my!==SL_LOAD_N) return; const sec=Math.floor((Date.now()-t0)/1000); const el=$('sl_days'); if(!el) return; let w=el.querySelector('.sl-load');
+    if(!w){ el.innerHTML='<div class="ox-prog sl-load" role="status" aria-live="polite"><b></b><div class="bar"><i></i></div><small></small></div>'; w=el.querySelector('.sl-load'); }
+    w.querySelector('b').textContent=`샵링커 주문을 불러오는 중… ${sec}초`; w.querySelector('small').textContent=(sec<4?'수집일별 주문과 코드 맞춤을 확인하고 있습니다':sec<10?'날짜 칸·바로 가능·코드 맞추기 건수를 계산하는 중 — 기간이 길면 조금 더 걸립니다':'거의 다 됐습니다 — 잠시만 기다려 주세요'); };
+  paint(); SL_LOAD_T=setInterval(paint,1000);
+  ['sl_cnt','sl_ready','sl_fee'].forEach(id=>{ const x=$(id); if(x) x.innerHTML='<span class="sl-dots">불러오는 중</span>'; }); }
 async function loadSlList(){
   const box=$('sl_rows'); if(!box) return;
-  await slDefaults(); slRestoreFlt();
-  if($('sl_from').value > $('sl_to').value){ box.innerHTML='<div class="empty">시작일이 종료일보다 뒤입니다</div>'; return; }
+  slLoading(true);
+  try{ await slDefaults(); }catch(e){} slRestoreFlt();
+  if($('sl_from').value > $('sl_to').value){ slLoading(false); $('sl_days').innerHTML=''; box.innerHTML='<div class="empty">시작일이 종료일보다 뒤입니다</div>'; return; }
   box.innerHTML='<div class="empty">불러오는 중…</div>';
   let d; try{ d=await rpc('fn_store_sl_list',{p_code:CODE,
     p_from:$('sl_from').value||null, p_to:$('sl_to').value||null, p_basis:$('sl_basis').value||'collect',
     p_q:$('sl_q').value.trim()||null,p_channel:$('sl_ch').value||null,p_limit:1000}); }
-  catch(e){ box.innerHTML=`<div class="empty">${esc(e.message)}</div>`; return; }
-  SL_ROWS=d.rows||[]; SL_META=d; SL_PG=0;
+  catch(e){ slLoading(false); $('sl_days').innerHTML=`<div class="empty">불러오지 못했습니다 — ${esc(e.message)} <button type="button" class="btn sm ghost" onclick="loadSlList()">다시 불러오기</button></div>`; box.innerHTML=`<div class="empty">${esc(e.message)}</div>`; return; }
+  slLoading(false); SL_ROWS=d.rows||[]; SL_META=d; SL_PG=0;
   if($('sl_ch').options.length<=1){ const keepCh=$('sl_ch').value; $('sl_ch').innerHTML='<option value="">전체 채널</option>'+(d.channels||[]).map(c=>`<option>${esc(c)}</option>`).join(''); if(keepCh) $('sl_ch').value=keepCh; }
   const keep=$('sl_cat').value; $('sl_cat').innerHTML='<option value="">전체 카테고리</option>'+(d.categories||[]).map(x=>`<option value="${esc(x.c)}" ${x.c===keep?'selected':''}>${esc(x.c)} (${x.n})</option>`).join('');
   if(keep && $('sl_cat').value!==keep){ $('sl_cat').add(new Option(keep+' (0)', keep, true, true)); }
@@ -4664,7 +4674,7 @@ function renderSlList(){
 function slAllStore(on){ const all=slVisible(); all.slice(SL_PG*SL_PAGE(),(SL_PG+1)*SL_PAGE()).forEach(({r})=>{ if(r.ready){ on?SL_PICK.add(r.order_no):SL_PICK.delete(r.order_no); } }); renderSlList(); }
 function slRowStore(i,e){ if(e.target.tagName==='INPUT') return; const r=SL_ROWS[i]; if(!r||!r.ready) return; SL_PICK.has(r.order_no)?SL_PICK.delete(r.order_no):SL_PICK.add(r.order_no); renderSlList(); }
 /* ── 새 판 알림 — 열어 둔 화면이 옛 판이면 아래에 띠를 띄운다. 배포할 때 DC_BUILD 를 VERSION.txt 맨 위 번호로 ── */
-const DC_BUILD=605;
+const DC_BUILD=606;
 async function dcVerCheck(){ try{ if(document.hidden) return; const t=await (await fetch('/VERSION.txt?t='+Date.now(),{cache:'no-store'})).text(); const m=/^\uFEFF?\s*v(\d+)/.exec(t); if(!m) return; const n=Number(m[1]), seen=Number(sessionStorage.getItem('dc_seen_v')||0); if(n>Math.max(DC_BUILD,seen)) dcVerBar(n); }catch(e){} }
 function dcVerBar(n){ let b=document.getElementById('dcVerBar'); if(!b){ b=document.createElement('div'); b.id='dcVerBar'; b.setAttribute('role','status'); b.style.cssText='position:fixed;left:50%;bottom:84px;transform:translateX(-50%);z-index:9999;background:#14204F;color:#fff;padding:10px 12px 10px 16px;border-radius:14px;box-shadow:0 8px 28px rgba(0,0,0,.28);font-size:14px;display:flex;gap:10px;align-items:center;max-width:92vw'; document.body.appendChild(b); }
   b.innerHTML=`<span>화면이 새 판(v${n})으로 바뀌었습니다 — 입력 중인 것을 저장한 뒤 눌러 주세요</span><button type="button" onclick="dcVerGo(${n})" style="min-height:40px;padding:0 14px;border-radius:10px;border:0;background:#fff;color:#14204F;font-weight:800;white-space:nowrap;cursor:pointer">새로 고침</button><button type="button" aria-label="닫기" onclick="sessionStorage.setItem('dc_seen_v',${n});this.parentNode.remove()" style="min-width:40px;min-height:40px;border:0;background:transparent;color:#fff;font-size:18px;cursor:pointer">✕</button>`; }
