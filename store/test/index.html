@@ -952,6 +952,7 @@ details.salebox>summary .hint{margin-left:0;flex-basis:100%;padding-left:18px}
 .oc-sum .ox-fixt .k,.oc-sum .ox-fixt .v{background:transparent;padding:0;border-radius:0}.oc-sum .ox-fixt .v.ox-fxv{font-size:calc(13px * var(--font-scale));font-weight:400;display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:8px;align-items:start}.oc-sum .ox-fixt .v.ox-fxv .ox-fx1+.ox-fx1{margin-top:0}.oc-sum>.ox-fixt.need{grid-column:1 / -1;flex-basis:100%;order:9} /* v579 할 일이 있으면 한 줄 전체 · ① ② 나란히 */.ox-fx1{display:grid;grid-template-columns:1fr auto;gap:2px 8px;align-items:center;padding:6px 0}.ox-fx1{border-radius:8px;padding:7px 9px;border-left:4px solid transparent}.ox-fx1+.ox-fx1{margin-top:6px}.ox-fx1.c1{background:#EEF1FF;border-left-color:#3B4BC8}.ox-fx1.c1 b{color:#1F2A7A}.ox-fx1.c1 small{color:#3F4A80}.ox-fx1.c2{background:#FFF0E3;border-left-color:#D9822B}.ox-fx1.c2 b{color:#8A3F00}.ox-fx1.c2 small{color:#7A4A1E}.ox-fx1.c2>.btn{background:#C9671A;border-color:#C9671A;color:#fff}.ox-fxl{grid-column:1 / -1;margin:6px 0 0;padding:0 0 0 16px;font-size:calc(12px * var(--font-scale));color:#5A3510;line-height:1.45}.ox-fxb{grid-column:1 / -1;display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}.ox-fxb .btn{grid-row:auto!important;background:#fff;border:1px solid #D9A06A;color:#8A3F00}#sl_newNote.ox-new2{background:#FFF0E3;border-color:#E8B07A;border-left:4px solid #D9822B}.ox-fx1 b{font-size:calc(13.5px * var(--font-scale))}.ox-fx1 small{grid-column:1;color:#6B5B2E;font-size:calc(11.5px * var(--font-scale));line-height:1.35}.ox-fx1 .btn{grid-column:2;grid-row:1 / span 2;margin:0!important;white-space:nowrap}.oc-sum .ox-fixt .v{margin-top:6px}
 @media(min-width:900px){ .topbar:has(~ #tab-order.ordx:not(.hidden)){max-width:1120px} }
 .ox-days .ox-ecd button{min-width:0;padding:6px 12px;background:#fff;border:1px solid #8E98D0;color:#1D2A6B;font-weight:700;font-size:calc(12.5px * var(--font-scale));text-align:center;white-space:nowrap}.ox-days .ox-ecd button:hover{background:#EEF0FB}
+.or-iss{margin-top:18px}.or-isst{width:100%;border-collapse:collapse;font-size:calc(13px * var(--font-scale))}.or-isst th,.or-isst td{padding:8px 10px;border-bottom:1px solid #E5E8F0;text-align:left;vertical-align:top}.or-isst th{background:#F4F6FA;font-weight:700;color:#3A4355}.or-isst .num{text-align:right;font-variant-numeric:tabular-nums}.or-isst small{display:block;color:#69707F;font-size:calc(11.5px * var(--font-scale));margin-top:2px}
 .ox-days button.wait{background:#FFF4CC;border-color:#E0B93A}.ox-days button.wait b{color:#5C4400}.ox-days button small.wt{color:#8A5A00;font-weight:700}.ox-days button.on small.wt{color:#FFE08A}.ox-days button.on.ecdone{opacity:1}.ox-days button.on small.ec{color:#FFC9C4}.ox-ecd{line-height:1.5}
 .ox-days button{border:1px solid var(--ox-line,#D6DAF2);background:var(--ox-soft,#EEF0FB);border-radius:10px;padding:8px 12px;text-align:left;cursor:pointer;font-family:inherit;min-width:118px}
 .ox-days button b{display:block;font-size:calc(13.5px * var(--font-scale));color:var(--ox-ink,#141A44)} .ox-days button small{display:block;font-size:calc(11.5px * var(--font-scale));color:#4A5275;margin-top:1px;font-variant-numeric:tabular-nums}
@@ -3000,6 +3001,7 @@ try{ if(localStorage.getItem('staff_code') && (sessionStorage.getItem('st_open')
         <input type="search" id="or_q" placeholder="주문번호 · 전표 번호 · 채널" oninput="orFltQ()">
       </div>
       <div id="or_recent"></div>
+      <div id="or_issues" class="or-iss"></div>
     </div>
     </div>
     <div id="ox-code" class="hidden">
@@ -4541,7 +4543,7 @@ let SL_DAY_BACK=null;
 function slDays(){
   const box=$('sl_days'); if(!box) return;
   if(($('sl_basis').value||'collect')!=='collect'){ box.innerHTML=''; return; }
-  const g={}; SL_ROWS.forEach(r=>{ if(r.done) return; const k=String(r.collected||'').slice(0,5); if(!k) return; const o=g[k]||(g[k]={n:0,l:0,a:0}); o.n++; o.l+=(r.lines||[]).length; o.a+=Number(r.amount)||0; });
+  const g={}; SL_ROWS.forEach(r=>{ if(r.done) return; const k=String(r.collected||'').slice(0,5); if(!k) return; const o=g[k]||(g[k]={n:0,l:0,a:0}); o.n++; if(!r.ready||slNeed(r)) o.x=(o.x||0)+1; o.l+=(r.lines||[]).length; o.a+=Number(r.amount)||0; });
   /* 전송 대기 (v572 · mvp_399) — 주문서는 만들었는데 아직 이카운트로 안 보낸 날도 노란 카드로 */
   const wr0=(SL_DAY_BACK?SL_DAY_BACK[0]:$('sl_from').value)||'', wr1=(SL_DAY_BACK?SL_DAY_BACK[1]:$('sl_to').value)||'';
   const wt={}; Object.entries((OX_ECD&&OX_ECD.wait)||{}).forEach(([d,x])=>{ if(Number(x.n)>0&&d>=wr0&&d<=wr1) wt[d.slice(5)]={n:Number(x.n),amt:Number(x.amt||0)}; });
@@ -4555,7 +4557,7 @@ function slDays(){
   const dup=ks.filter(k=>ecd(k));
   if(!ks.length || (ks.length<2 && !SL_DAY_BACK && !Object.keys(wt).length)){ box.innerHTML=''; return; }
   box.innerHTML=(SL_DAY_BACK?`<button type="button" onclick="slDay('')"><b>← 전체 기간</b><small>${esc(SL_DAY_BACK[0].slice(5).replace('-','/'))} ~ ${esc(SL_DAY_BACK[1].slice(5).replace('-','/'))}</small></button>`:'')
-    + ks.map(k=>{ const e=ecd(k); const w=wt[k]; if(!g[k]){ const dn=ecdn(k); return `<button type="button" class="wait" onclick="oxTab('status')" title="주문서는 만들어져 있고 아직 이카운트로 보내지 않았습니다 — 누르면 발송 현황으로 갑니다"><b>${k.replace('-','/')} 수집</b><small class="wt">전송 대기 ${w.n}건 · ${w.amt.toLocaleString()}원</small>${dn?`<small>이미 올림 ${dn.n}건 ${dn.amt.toLocaleString()}원</small>`:''}</button>`; } return `<button type="button" class="${one?'on':''}${e?' ecdone':''}${w?' haswait':''}" onclick="slDay('${k}')" ${e?'title="이카운트 주문서조회에 이 날짜 오픈마켓 전표가 이미 있습니다 — 그 주문도 빼지 않고 이 날 주문서 한 장에 함께 넣습니다"':''}><b>${k.replace('-','/')} 수집</b>${(dn=>dn?`<small>전체 ${g[k].n+dn.n}건 · ${(g[k].a+dn.amt).toLocaleString()}원</small><small>발행 전 ${g[k].n}건 ${g[k].a.toLocaleString()}원 · 이미 올림 ${dn.n}건 ${dn.amt.toLocaleString()}원</small>`:`<small>${g[k].n}건 · ${g[k].l}줄 · ${g[k].a.toLocaleString()}원</small>`)(ecdn(k))}${w?`<small class="wt">전송 대기 ${w.n}건 · ${w.amt.toLocaleString()}원</small>`:''}${e?`<small class="ec">직원이 올린 전표 ${e.man}장 · ${e.amt.toLocaleString()}원</small>`:''}${(f=>f?`<small class="ec">이카운트에 있는 주문 ${f.n}건 · 주문서에 포함</small>`:'')(ecf(k))}</button>`; }).join('')
+    + ks.map(k=>{ const e=ecd(k); const w=wt[k]; if(!g[k]){ const dn=ecdn(k); return `<button type="button" class="wait" onclick="oxTab('status')" title="주문서는 만들어져 있고 아직 이카운트로 보내지 않았습니다 — 누르면 발송 현황으로 갑니다"><b>${k.replace('-','/')} 수집</b><small class="wt">전송 대기 ${w.n}건 · ${w.amt.toLocaleString()}원</small>${dn?`<small>이미 올림 ${dn.n}건 ${dn.amt.toLocaleString()}원</small>`:''}</button>`; } return `<button type="button" class="${one?'on':''}${e?' ecdone':''}${w?' haswait':''}" onclick="slDay('${k}')" ${e?'title="이카운트 주문서조회에 이 날짜 오픈마켓 전표가 이미 있습니다 — 그 주문도 빼지 않고 이 날 주문서 한 장에 함께 넣습니다"':''}><b>${k.replace('-','/')} 수집</b>${g[k].x?`<small class="wt" title="코드가 없거나 확인이 필요한 주문입니다 — 아래 [코드 맞추기]·[등록용 엑셀]에서 처리하면 함께 보낼 수 있습니다">일부 조치 필요 ${g[k].x}건</small>`:''}${(dn=>dn?`<small>전체 ${g[k].n+dn.n}건 · ${(g[k].a+dn.amt).toLocaleString()}원</small><small>발행 전 ${g[k].n}건 ${g[k].a.toLocaleString()}원 · 이미 올림 ${dn.n}건 ${dn.amt.toLocaleString()}원</small>`:`<small>${g[k].n}건 · ${g[k].l}줄 · ${g[k].a.toLocaleString()}원</small>`)(ecdn(k))}${w?`<small class="wt">전송 대기 ${w.n}건 · ${w.amt.toLocaleString()}원</small>`:''}${e?`<small class="ec">직원이 올린 전표 ${e.man}장 · ${e.amt.toLocaleString()}원</small>`:''}${(f=>f?`<small class="ec">이카운트에 있는 주문 ${f.n}건 · 주문서에 포함</small>`:'')(ecf(k))}</button>`; }).join('')
     + `<div class="ox-ecd">${dup.length?`<b>${dup.map(k=>k.replace('-','/')).join(' · ')}</b> 일자에 직원이 이카운트에 직접 올린 온라인 몰 전표가 있습니다 (데이터센터가 올린 전표는 아님). 이카운트에 있는 주문도 빼지 않고 수집일마다 주문서 한 장에 함께 넣습니다. `:''}이카운트 대조 ${OX_ECD&&OX_ECD.seen?esc(OX_ECD.seen):'아직 없음'} <button type="button" class="btn sm" onclick="oxEcdScan()">이카운트와 대조</button></div>`;
 }
 function slDay(k){
@@ -4651,7 +4653,7 @@ function renderSlList(){
 function slAllStore(on){ const all=slVisible(); all.slice(SL_PG*SL_PAGE(),(SL_PG+1)*SL_PAGE()).forEach(({r})=>{ if(r.ready){ on?SL_PICK.add(r.order_no):SL_PICK.delete(r.order_no); } }); renderSlList(); }
 function slRowStore(i,e){ if(e.target.tagName==='INPUT') return; const r=SL_ROWS[i]; if(!r||!r.ready) return; SL_PICK.has(r.order_no)?SL_PICK.delete(r.order_no):SL_PICK.add(r.order_no); renderSlList(); }
 /* ── 새 판 알림 — 열어 둔 화면이 옛 판이면 아래에 띠를 띄운다. 배포할 때 DC_BUILD 를 VERSION.txt 맨 위 번호로 ── */
-const DC_BUILD=602;
+const DC_BUILD=603;
 async function dcVerCheck(){ try{ if(document.hidden) return; const t=await (await fetch('/VERSION.txt?t='+Date.now(),{cache:'no-store'})).text(); const m=/^\uFEFF?\s*v(\d+)/.exec(t); if(!m) return; const n=Number(m[1]), seen=Number(sessionStorage.getItem('dc_seen_v')||0); if(n>Math.max(DC_BUILD,seen)) dcVerBar(n); }catch(e){} }
 function dcVerBar(n){ let b=document.getElementById('dcVerBar'); if(!b){ b=document.createElement('div'); b.id='dcVerBar'; b.setAttribute('role','status'); b.style.cssText='position:fixed;left:50%;bottom:84px;transform:translateX(-50%);z-index:9999;background:#14204F;color:#fff;padding:10px 12px 10px 16px;border-radius:14px;box-shadow:0 8px 28px rgba(0,0,0,.28);font-size:14px;display:flex;gap:10px;align-items:center;max-width:92vw'; document.body.appendChild(b); }
   b.innerHTML=`<span>화면이 새 판(v${n})으로 바뀌었습니다 — 입력 중인 것을 저장한 뒤 눌러 주세요</span><button type="button" onclick="dcVerGo(${n})" style="min-height:40px;padding:0 14px;border-radius:10px;border:0;background:#fff;color:#14204F;font-weight:800;white-space:nowrap;cursor:pointer">새로 고침</button><button type="button" aria-label="닫기" onclick="sessionStorage.setItem('dc_seen_v',${n});this.parentNode.remove()" style="min-width:40px;min-height:40px;border:0;background:transparent;color:#fff;font-size:18px;cursor:pointer">✕</button>`; }
@@ -4925,6 +4927,17 @@ function orCmdBtns(r){
 let OR_VIS=[];
 /* v602 이카운트 전표번호 20261208-81 → 이카운트 화면의 일자-No. 2026/12/08 -81 */
 function ecNo(s){ const m=/^(\d{4})(\d{2})(\d{2})-(\d+)$/.exec(String(s||'')); return m?`${m[1]}/${m[2]}/${m[3]} -${m[4]}`:String(s||''); }
+/* v603 (mvp_411) 이카운트 주문서 발행 기록 — 보낸 전표 한 장 = 한 줄 · 이카운트 일자-No. 로 */
+let OR_ISS_ALL=false;
+async function loadOrIssues(){ const box=$('or_issues'); if(!box) return;
+  let d; try{ d=await rpc('fn_store_ec_issues',{p_code:CODE,p_days:60}); }catch(e){ box.innerHTML=''; return; }
+  const rows=d.rows||[]; if(!rows.length){ box.innerHTML=''; return; }
+  const vis=OR_ISS_ALL?rows:rows.slice(0,8); const won=v=>Number(v||0).toLocaleString();
+  const stc=s=>s==='삭제됨'?'bad':(s==='일부 취소'?'warn':'ok');
+  box.innerHTML=`<div class="lbl">이카운트 발행 기록 ${rows.length}장 · 최근 60일</div><div class="tw"><table class="or-isst"><thead><tr><th>이카운트 일자-No.</th><th>주문</th><th class="num">금액 (VAT 포함)</th><th>발행</th><th>상태</th></tr></thead><tbody>${
+    vis.map(r=>`<tr><td><b class="mono">${esc(r.ec_no||ecNo(r.slip))}</b><small>${esc(String(r.io_date||'').slice(5).replace('-','/'))} 수집</small></td><td>${r.orders}건 · ${r.lines}줄</td><td class="num">${won(r.total)}원<small>공급가 ${won(r.supply)} · 부가세 ${won(r.vat)}</small></td><td>${esc(r.at||'')}<small>${esc(r.by||'')}</small></td><td><span class="st ${stc(r.state)}">${esc(r.state||'')}</span></td></tr>`).join('')
+  }</tbody></table></div>${rows.length>8?`<button type="button" class="btn sm ghost ormore" onclick="OR_ISS_ALL=!OR_ISS_ALL;loadOrIssues()">${OR_ISS_ALL?'최근 8장만':'발행 기록 전체 '+rows.length+'장'}</button>`:''}`;
+}
 async function orPreview(ids, i){ ids=(ids||[]).filter(Boolean); if(!ids.length) return; i=Math.max(0,Math.min(i||0,ids.length-1));
   document.querySelectorAll('.ecdlg-mask.pv').forEach(m=>m.remove());
   const mask=document.createElement('div'); mask.className='ecdlg-mask pv';
@@ -5016,7 +5029,7 @@ async function loadOrRecent(){
           ${orCmdLine(r)}${orCmdBtns(r)}</div>
         <div class="a">${Number(r.qty||0).toLocaleString()}개<small style="display:block;color:var(--muted);font-variant-numeric:tabular-nums">${Number(r.amount||0).toLocaleString()}원</small>${r.status!=='void'?`<button class="btn sm ghost" style="display:block;margin-top:6px;width:100%" onclick="orPreview(OR_VIS,OR_VIS.indexOf(${r.id}))">양식 보기</button>`:''}${OR_CAN_SEND&&['ready','failed'].includes(r.status)?`<button class="btn sm ghost" style="display:block;margin-top:6px;width:100%" onclick="orSend([${r.id}])">전송</button>`:''}</div></div>`; }).join('')
       + (every.length>=OR_LIMIT && OR_LIMIT<300 ? `<button class="btn sm ghost ormore" onclick="OR_LIMIT=300;loadOrRecent()">더 보기 (최근 300건)</button>` : '') : `<div class="empty">${(fF||fT)?(fF===fT&&fF===orYmd(new Date())?"오늘 올린 주문서가 아직 없습니다":"이 기간에 올린 주문서가 없습니다")+" — 지난 것은 위에서 [어제] · [지난 1주일] · [전체]":"아직 만든 주문서가 없습니다"}</div>`);
-    orPollSync();
+    orPollSync(); loadOrIssues();
   }catch(e){ $('or_recent').innerHTML=''; }
   finally{ oxBusy(-1); }
 }
