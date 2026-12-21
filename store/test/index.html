@@ -1266,6 +1266,7 @@ html.fs-big .card h2{flex-direction:column;align-items:flex-start;gap:4px}
 .lk-ph{display:inline-flex;align-items:center;gap:6px}.lk-ph a{color:inherit;font-weight:700;text-decoration:none}
 .lk-phb{border:1px solid var(--line-2);background:var(--surface);border-radius:999px;padding:2px 9px;font-size:calc(11.5px * var(--font-scale));font-weight:600;color:var(--muted);cursor:pointer}
 .lk-phb:hover{color:var(--accent);border-color:var(--accent)}
+.lk-fullb{flex:0 0 auto;white-space:nowrap}.lk-fullb.on{background:var(--accent);border-color:var(--accent);color:#fff}
 .lk-hd{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
 .lk-hd small{color:var(--muted);margin-left:auto}
 .lk-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
@@ -2400,7 +2401,8 @@ try{ if(localStorage.getItem('staff_code') && (sessionStorage.getItem('st_open')
     <div class="card" id="lkListCard">
       <h2>참여 고객 <span id="lkCnt">최근 순</span></h2>
       <div class="cbar"><div class="csearchbox"><input class="in" id="lk_q" placeholder="이름 · 번호 뒷자리 · 행운권 번호" autocomplete="off" onkeydown="if(event.key==='Enter')loadLucky(0)"><button type="button" class="go" onclick="loadLucky(0)" aria-label="찾기">⌕</button></div>
-        <select class="in" id="lk_own" style="flex:0 1 auto;min-width:170px;width:auto" aria-label="담당자" onchange="LK_OWN=this.value;loadLucky(0)"><option value="">담당자 전체</option></select></div>
+        <select class="in" id="lk_own" style="flex:0 1 auto;min-width:170px;width:auto" aria-label="담당자" onchange="LK_OWN=this.value;loadLucky(0)"><option value="">담당자 전체</option></select>
+        <button type="button" class="btn ghost sm lk-fullb" id="lkFullBtn" role="switch" aria-checked="false" onclick="lkFullToggle()" title="보이는 참여 고객의 전화번호를 전부 보여 줍니다 — 비밀번호를 다시 확인한 뒤 60분 · 본 기록이 남습니다">번호 전체 보기</button></div>
       <div class="seg sm cflt" id="lk_flt" role="group" aria-label="참여 고객 거르기">
         <button type="button" data-v="all" class="on">전체 <i>0</i></button>
         <button type="button" data-v="mine" title="내가 등록했거나 처음 행운권을 준 고객">내 담당 <i>0</i></button>
@@ -5870,7 +5872,13 @@ const lkMon=ym=>ym?Number(String(ym).slice(5,7))+'월':'';
 function lkPick(id,b){ document.querySelectorAll('#'+id+' button').forEach(x=>{ x.classList.toggle('on',x===b); x.setAttribute('aria-checked',x===b); }); }
 /* 행운권 확인 링크 문자 — 내 폰 문자앱 (템플릿 lucky_link · 관리자 문자 템플릿에서 고침) */
 const LK_SMS_BODY=n=>`[삼성스토어 시흥]\n${n||''} 고객님, 행운권 등록 완료\n\n▶ 내 행운권 확인\n${LK_URL}?look=1\n(이름 · 휴대폰 번호로 확인)\n\n· 1월 31일 추첨\n· 1월 매장 상담 · 구매 시 행운권 추가\n· 추첨 대상: 관심 상품군 등록 + ${lkNeedMem()?'삼성멤버십 회원 + ':''}마케팅 동의${lkNeedMem()?'\n· 삼성멤버십 가입 시 휴대폰 인증이 필요하여 통화나 방문이 필요할 수 있습니다.':''}`;
-function lkSms(name, phone){ smsCompose({name:name||'', phone:/\*/.test(phone||'')?'':String(phone||'').replace(/\D/g,''), template:'lucky_link', body:LK_SMS_BODY(name)}); }
+/* 참여 고객 줄의 [링크 문자] 는 id 를 같이 준다 — 번호가 가려져 있으면 전체 번호를 받아(비밀번호 재확인 60분 · 열람 기록) 받는 사람에 넣는다 (v587) */
+async function lkSms(name, phone, id){ let ph=/\*/.test(phone||'')?'':String(phone||'').replace(/\D/g,'');
+  if(!ph&&id){
+    if(!LK_FULL[id]){ try{ const r=await rpc('fn_store_lucky_phone',{p_code:CODE,p_id:id}); if(r&&r.phone){ LK_FULL[id]=lkPhFmt(r.phone); const el=document.querySelector(`.lk-ph[data-id="${id}"]`); if(el) el.outerHTML=lkPhHtml({id,phone:''}); } }
+      catch(e){ toast('번호를 불러오지 못해 받는 사람은 비워 둡니다 — '+e.message,'err'); } }
+    ph=(LK_FULL[id]||'').replace(/\D/g,''); }
+  smsCompose({name:name||'', phone:ph, template:'lucky_link', body:LK_SMS_BODY(name)}); }
 /* 상담 저장 후 [행운권 등록 · 지급] — 상담 입력 값으로 행운권 탭을 채운다 (동의 · 삼성멤버십은 고객 확인 후 직원이 체크) */
 /* 등록 경로 → 상담 입력 문의 채널 */
 const LK_CH_CODE={'방문':'store_visit','전화':'vms','카카오':'kakao','온라인':'lucky'};
@@ -5960,8 +5968,19 @@ async function loadLucky(off){
   const q=($('lk_q')&&$('lk_q').value.trim())||null;
   try{ LK=await rpc('fn_store_lucky_list',{p_code:CODE,p_q:q,p_flt:LK_FLT,p_limit:pgSize('lk'),p_offset:LK_OFF,p_own:LK_OWN||null}); }catch(e){ $('lkList').innerHTML=`<div class="empty">${esc(e.message)}</div>`; return; }
   if(LK_OFF>0 && !(LK.rows||[]).length && Number(LK.total)>0) return loadLucky(Math.max(0,(Math.ceil(Number(LK.total)/pgSize('lk'))-1)*pgSize('lk')));
+  if(LK_SHOW && !(await lkFullFetch())){ LK_SHOW=false; lkFullBtnSync(); }   /* 번호 전체 보기가 켜져 있으면 새로 보이는 줄의 번호도 받는다 */
   lkRender();
 }
+/* 번호 전체 보기 토글 (v587 · mvp_406) — 켜면 보이는 줄의 번호를 한 번에 받아(fn_store_lucky_phones · 비밀번호 재확인 60분 · 열람 기록) 검색·쪽을 바꿔도 유지, 끄면 전부 다시 가린다 */
+let LK_SHOW=false;
+function lkFullBtnSync(){ const b=$('lkFullBtn'); if(!b) return; b.classList.toggle('on',LK_SHOW); b.setAttribute('aria-checked',LK_SHOW); b.textContent=LK_SHOW?'번호 가리기':'번호 전체 보기'; }
+async function lkFullFetch(){ const ids=((LK&&LK.rows)||[]).filter(r=>r.phone&&!LK_FULL[r.id]).map(r=>r.id); if(!ids.length) return true;
+  try{ for(let i=0;i<ids.length;i+=60){ const r=await rpc('fn_store_lucky_phones',{p_code:CODE,p_ids:ids.slice(i,i+60)}); const m=(r&&r.phones)||{}; Object.keys(m).forEach(k=>{ if(m[k]) LK_FULL[k]=lkPhFmt(m[k]); }); } return true; }
+  catch(e){ toast(e.message,'err'); return false; } }
+async function lkFullToggle(){
+  if(LK_SHOW){ LK_SHOW=false; LK_FULL={}; lkFullBtnSync(); if(LK) lkRender(); return; }
+  const b=$('lkFullBtn'); if(b) b.disabled=true; const ok=await lkFullFetch(); if(b) b.disabled=false; if(!ok) return;
+  LK_SHOW=true; lkFullBtnSync(); if(LK) lkRender(); }
 function lkGo(p){ loadLucky(p*pgSize('lk')); }
 function lkFltInit(){ const el=$('lk_flt'); if(!el||el.dataset.on) return; el.dataset.on=1;
   el.addEventListener('click', e=>{ const b=e.target.closest('button'); if(!b||LK_FLT===b.dataset.v) return; LK_FLT=b.dataset.v; loadLucky(0); }); }
@@ -6047,7 +6066,7 @@ function lkBadges(r){
   h=`<span class="lk-badge ${nd.ok?'ok':'warn'}" title="세부 내용 ${nd.detail?'✓':'✗'}${lkNeedMem()?` · 삼성멤버십 ${nd.member?'✓':'✗'}`:''} · 마케팅 ${nd.marketing?'✓':'✗'}">${nd.ok?'추첨 대상 ✓':'추첨 대상 아님 · '+[nd.detail?'':'세부 내용',nd.member||!lkNeedMem()?'':'멤버십',nd.marketing?'':'마케팅'].filter(Boolean).join(' · ')}</span>`+h;
   h+=r.consult_id?`<a class="lk-badge ok" href="?c=${r.consult_id}" title="구독 문의 (행운권) 상담 열기">구독 문의 #${r.consult_id}</a>`
     :(r.channel==='방문'?'':`<button type="button" class="ghost" onclick="lkMark('entrant',${r.id},'consult')" title="전화 · 카카오 · 온라인 고객 → 순번 배정 · 잔디 알림">구독 문의로 넘기기</button>`);   /* 방문 고객은 응대 직원이 바로 상담 */
-  h+=`<button type="button" class="ghost" onclick="lkSms('${esc(r.name)}','${esc(r.phone||'')}')" title="내 폰 문자앱 · 번호가 가려져 있으면 받는 사람은 직접">링크 문자</button>`;
+  h+=`<button type="button" class="ghost" onclick="lkSms('${esc(r.name)}','${esc(r.phone||'')}',${r.id})" title="내 폰 문자앱 · 받는 사람 번호도 채워집니다 (번호가 가려져 있으면 비밀번호 확인 뒤)">링크 문자</button>`;
   return `<div class="lk-badges">${h}</div>`;
 }
 async function lkIssue(){
