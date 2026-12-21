@@ -192,7 +192,12 @@ textarea.in{min-height:72px;resize:vertical;font-size:calc(15px * var(--font-sca
 .tag.via{background:#F1F3F7;color:#5A6474}                                   /* 유입경로 */
 .tag.hd{background:#0F766E;color:#fff}                                       /* 담당자 — 사람은 진하게 */
 .tag.hd.none{background:#fff;color:#B3261E;box-shadow:inset 0 0 0 1.5px #F0B3AE}  /* 미배정 */
-.tag.re{background:#FFF1E6;color:#B45309} .tag.mth-t{background:#EDF1F6;color:#40546B}
+.tag.re{background:#FFF1E6;color:#B45309} .tag.amt{background:#E8F0FE;color:#1A56B0;font-weight:700}
+.home-kpi.k5{grid-template-columns:repeat(5,1fr)}
+.ce-f{display:grid;grid-template-columns:minmax(0,1fr);gap:10px 12px;margin-bottom:10px}
+.ce-f label{display:flex;flex-direction:column;gap:4px;font-size:calc(12.5px * var(--font-scale));font-weight:600;color:var(--muted);min-width:0}
+.ce-f .in{width:100%;min-height:42px;box-sizing:border-box} .ce-f textarea.in{min-height:120px;resize:vertical;line-height:1.5}
+@media(min-width:600px){.ce-f{grid-template-columns:minmax(0,1fr) minmax(0,1fr)} .ce-f .w{grid-column:1/-1}} .tag.mth-t{background:#EDF1F6;color:#40546B}
 .tag.qt{background:#FBF1DC;color:#8A5D00}                                    /* 견적서 */
 /* 구매 구분 태그 — 구독(청록) · 일반(=일시불) · 직판 (v293) */
 .tag.kd{font-size:calc(11px * var(--font-scale));padding:1px 7px;margin-right:6px;vertical-align:1px;font-weight:800}
@@ -1369,7 +1374,7 @@ html.fs-big .home-kpi{grid-template-columns:1fr 1fr}
   .stg{grid-template-columns:1fr}
   #st_who button,#st_grain button{white-space:nowrap}
   #stBody .slt th,#stBody .slt td{padding:7px 2px}
-  #stBody .home-kpi{grid-template-columns:repeat(2,1fr)}
+  #stBody .home-kpi{grid-template-columns:repeat(2,1fr)} #stBody .home-kpi.k5 button:last-child{grid-column:1/-1}
   .stg .hb .q{white-space:normal;font-size:calc(11px * var(--font-scale))}
   .stg .hb .n{max-width:34vw;overflow:hidden;text-overflow:ellipsis}
   #stBody .slt td:nth-child(3){min-width:0}
@@ -1923,9 +1928,10 @@ try{ if(localStorage.getItem('staff_code') && (sessionStorage.getItem('st_open')
         <button type="button" data-v="done" title="상담이 끝난 건 — 판매완료 포함">상담완료 <i>0</i></button>
         <button type="button" data-v="reject" class="rej">상담거절 <i>0</i></button>
         <button type="button" data-v="sold" title="DPS 판매 전표가 이어진 상담(상담완료에 포함)">판매완료 <i>0</i></button>
+        <button type="button" data-v="amt" title="희망 금액을 적어 둔 상담 — 아직 판매 전">금액등록 <i>0</i></button>
         <button type="button" data-v="trash" title="삭제한 상담 — 7일 안에는 되살릴 수 있습니다">휴지통 <i>0</i></button>
       </div>
-      <div class="legend"><b>전체</b> 모든 상태를 최근 날짜부터 · <b>새 문의</b> 아직 통화 전 · <b>상담중</b> 통화하고 진행 중 · <b>상담보류</b> 고객 사정으로 멈춤 · <b>상담완료</b> 상담이 끝남 · <b>상담거절</b> 고객이 거절 · <b>판매완료</b> DPS 판매 전표가 이어진 상담(상담완료에 포함 · 저절로 바뀜) · <b>할 일</b> = 새 문의 + 상담중<span id="mcDevNote" class="hidden"> · <b>개발 계정</b>이라 테스트 건도 보입니다 (통계·다른 담당자에게는 안 보임)</span></div>
+      <div class="legend"><b>전체</b> 모든 상태를 최근 날짜부터 · <b>새 문의</b> 아직 통화 전 · <b>상담중</b> 통화하고 진행 중 · <b>상담보류</b> 고객 사정으로 멈춤 · <b>상담완료</b> 상담이 끝남 · <b>상담거절</b> 고객이 거절 · <b>판매완료</b> DPS 판매 전표가 이어진 상담(상담완료에 포함 · 저절로 바뀜) · <b>금액등록</b> 희망 금액을 적어 둔 상담(판매 전 · [수정]에서 넣음) · <b>할 일</b> = 새 문의 + 상담중<span id="mcDevNote" class="hidden"> · <b>개발 계정</b>이라 테스트 건도 보입니다 (통계·다른 담당자에게는 안 보임)</span></div>
       <div class="bulkbar">
         <label class="allck"><input type="checkbox" id="mc_all" onchange="mcToggleAll(this.checked)"> 전체선택</label>
         <b id="mc_selN">고른 건 없음</b>
@@ -3215,7 +3221,7 @@ function hyphen(el){ el.value = el.value.replace(/[^0-9]/g,'').replace(/^(\d{0,3
 let toastT; function toast(msg, cls=''){ const t=$('toast'); t.textContent=msg; t.className='toast show '+cls; clearTimeout(toastT); toastT=setTimeout(()=>t.className='toast',2600); }
 /* RPC — 서버가 잠깐 느리거나(statement timeout) 게이트웨이가 5xx 를 주면 짧게 쉬고 두 번 더 보낸다.
    타임아웃으로 끊긴 문장은 롤백되므로 쓰기도 다시 보내도 안전하다. 연결 자체가 끊긴 경우(응답 없음)는 쓰기가 들어갔을 수 있어 읽기만 다시 보낸다. */
-const RPC_WRITE=/submit|update|assign|delete|restore|save|method|leave_(save|delete)|close|confirm|mark|toggle|set_|add|create|insert|log|purchase|share|sale/i;
+const RPC_WRITE=/submit|update|assign|delete|restore|save|method|leave_(save|delete)|close|confirm|mark|toggle|set_|add|create|insert|log|purchase|share|sale|_edit/i;
 const RPC_NO_RETRY=/order_send|sms_send/i;   /* 바깥(이카운트·센드온)으로 나가는 호출 — 끊겨도 절대 자동 재시도하지 않는다 */
 async function rpc(fn, args, tries=2){
   let reauthed=false;
@@ -5444,14 +5450,15 @@ async function loadStats(){
   const pl=v=>v==='day'?'일':v==='year'?'연':'월';
   const fmtP=x=> grain==='day'? x.slice(5).replace('-','/') : grain==='month'? x.slice(2).replace('-','.') : x;
   const nonbuy=(Number(t.hold)||0)+(Number(t.done)||0)+(Number(t.reject)||0);
-  const kpi=`<div class="home-kpi" style="margin:0 0 12px"><button><div class="v">${t.total||0}</div><div class="k">문의</div></button><button class="ok"><div class="v">${t.bought||0}</div><div class="k">구매 (계약)</div></button><button class="${Number(t.rate)>=30?'ok':''}"><div class="v">${t.rate||0}%</div><div class="k">구매 성공률</div></button><button class="${Number(t.open)>0?'warn':''}"><div class="v">${t.open||0}</div><div class="k">진행 중</div></button></div>
+  const kpi=`<div class="home-kpi k5" style="margin:0 0 12px"><button><div class="v">${t.total||0}</div><div class="k">문의</div></button><button class="ok"><div class="v">${t.bought||0}</div><div class="k">구매 (계약)</div></button><button class="${Number(t.rate)>=30?'ok':''}"><div class="v">${t.rate||0}%</div><div class="k">구매 성공률</div></button><button class="${Number(t.open)>0?'warn':''}"><div class="v">${t.open||0}</div><div class="k">진행 중</div></button><button title="희망 금액을 적어 둔 고객 수 (판매 전) · 같은 고객은 한 번만 셉니다"><div class="v">${t.quoted||0}</div><div class="k">금액등록 고객</div></button></div>
+    <div class="st-fail">금액등록 <b>${t.quoted||0}</b>명 = 희망 금액을 적어 둔 고객(아직 판매 전)<span style="margin-left:auto">희망 금액 합계 <b>${won(t.qamount||0)}</b></span></div>
     <div class="st-fail">비계약 <b>${nonbuy}</b>건 = 보류 <b>${t.hold||0}</b> · 완료(구매 없음) <b>${t.done||0}</b> · 거절 <b>${t.reject||0}</b><span style="margin-left:auto">진행 중 <b>${t.open||0}</b> = 아직 새 문의이거나 상담 중</span></div>`;
   const graphs=`<div class="stg"><div class="g"><div class="gt">${pl(grain)}별 문의 → 구매<span class="lg"><span><i style="background:#B7DDD8"></i>문의</span><span><i style="background:#0F766E"></i>구매</span></span></div>${stBars(P,fmtP)}</div><div class="g"><div class="gt">채널별</div>${stHBars(C)}</div></div>`;
-  const th='<th>구분</th><th class="num">문의</th><th class="num">진행중</th><th class="num">보류</th><th class="num">완료</th><th class="num">거절</th><th class="num">구매</th><th class="num">성공률</th>';
-  const row=(k,x)=>`<tr><td>${esc(k)}</td><td class="num">${x.total}</td><td class="num">${x.open}</td><td class="num">${x.hold}</td><td class="num">${x.done}</td><td class="num">${x.reject}</td><td class="num"><b>${x.bought}</b></td><td class="num">${x.rate!=null?x.rate+'%':(x.total?Math.round(100*x.bought/x.total)+'%':'-')}</td></tr>`;
+  const th='<th>구분</th><th class="num">문의</th><th class="num">진행중</th><th class="num">보류</th><th class="num">완료</th><th class="num">거절</th><th class="num" title="희망 금액을 적어 둔 고객 수 (판매 전)">금액등록</th><th class="num">구매</th><th class="num">성공률</th>';
+  const row=(k,x)=>`<tr><td>${esc(k)}</td><td class="num">${x.total}</td><td class="num">${x.open}</td><td class="num">${x.hold}</td><td class="num">${x.done}</td><td class="num">${x.reject}</td><td class="num">${x.quoted!=null?x.quoted:'-'}</td><td class="num"><b>${x.bought}</b></td><td class="num">${x.rate!=null?x.rate+'%':(x.total?Math.round(100*x.bought/x.total)+'%':'-')}</td></tr>`;
   /* v233: 표는 아래 접힌 글(▶ …) 대신 위에 탭 — 무엇을 더 볼 수 있는지 한눈에 보이게 */
   const rate=x=>x.rate!=null?x.rate+'%':(x.total?Math.round(100*x.bought/x.total)+'%':'-');
-  const tbl=(head,body)=>`<div class="tw"><table class="slt"><thead><tr>${head}</tr></thead><tbody>${body||'<tr><td colspan="8" class="empty">없음</td></tr>'}</tbody></table></div>`;
+  const tbl=(head,body)=>`<div class="tw"><table class="slt"><thead><tr>${head}</tr></thead><tbody>${body||'<tr><td colspan="9" class="empty">없음</td></tr>'}</tbody></table></div>`;
   const panes=[];
   panes.push({k:'period', l:pl(grain)+'별', n:P.length, h:tbl(th.replace('구분',pl(grain)+'별'), P.slice().reverse().map(x=>row(fmtP(x.p),x)).join(''))});
   panes.push({k:'channel', l:'채널별', n:C.length, h:tbl(th.replace('구분','채널'), C.map(x=>row(x.ch,x)).join(''))});
@@ -6749,7 +6756,7 @@ function renderMyConsults(){
       esc(x.route||''),
       x.detail&&x.detail!==x.route?`<b style="color:var(--ink-2)">${esc(x.detail)}</b>`:'',
       x.content&&x.content!==x.route&&x.content!==x.detail?esc(x.content):'',
-      x.expected?`예상 ${won(x.expected)}`:'',
+      Number(x.expected)>0?`희망 금액 ${won(x.expected)}`:'',
       x.expect_date?`예정 ${String(x.expect_date).slice(5).replace('-','/')}`:'',
       x.callback_at?`콜백 ${fmtWhen(x.callback_at).join(' ')}`:''
     ].filter(Boolean).join(' · ');
@@ -6770,6 +6777,7 @@ function renderMyConsults(){
     if(x.tel) A.push(`<a class="mini" href="tel:${esc(x.tel)}">📞 전화</a>`);
     if(x.tel) A.push(`<button class="mini" onclick="smsCompose({name:'${nm}',phone:'${esc(x.tel)}',consult_id:${x.id},key:'${esc(x.ref||'')}'})" title="내 폰 문자앱으로 문자 보내기 (내 번호로 나갑니다)">💬 문자</button>`);
     A.push(`<button class="mini" onclick="cdOpen(${x.id})" title="이 상담의 모든 내용 · 기록 · 같은 고객의 다른 상담">상세 보기</button>`);
+    A.push(`<button class="mini" onclick="ceOpen(${x.id})" title="상담일 · 관심 품목 · 상담 내용 · 희망 금액을 고칩니다 (고친 기록이 남습니다)">✏ 수정</button>`);
     if(x.result!=='구매완료') A.push(`<button class="mini" onclick="ocPick(${x.id})" title="다음에 연락할 날짜·시간을 잡습니다 — 홈 [콜백 약속]에 뜹니다">📅 콜백</button>`);
     A.push(`<button class="mini" onclick="openQuote(${qArg}${qIsNew(x.quote)?',true':''})">${x.quote?(qIsNew(x.quote)?'상담 견적 열기':'견적서 열기'):'견적서 만들기'} ↗</button>`);
     A2.push(`<button class="mini" onclick="ocToConsult(${x.id},'${esc(x.ref)}','${nm}','${esc(x.tel||'')}','${esc(x.interest||'')}')" title="이 건은 그대로 두고, 같은 고객으로 새 상담을 하나 더 적습니다">＋ 새 상담</button>`);
@@ -6800,7 +6808,7 @@ function renderMyConsults(){
           <small class="tel"><span class="pf">${esc(x.phone||'')}</span><span class="ps">${esc(String(x.phone||'').slice(-4))}</span></small>
           ${key?`<span class="key">${esc(key)}</span>`:''}
           ${Number(x.prior)>0?`<span class="tag re" title="이 고객의 다른 상담이 ${x.prior}건 더 있습니다">${Number(x.prior)+1}회째</span>`:''}
-          ${qn?`<span class="tag" title="견적서 ${qn}건">견적 ${qn}</span>`:''}
+          ${qn?`<span class="tag" title="견적서 ${qn}건">견적 ${qn}</span>`:''}${amtTag(x)}
           ${cb}${late}
           ${x.handler&&x.handler!==ME?`<span class="tag hd" title="담당자">${esc(x.handler)}</span>`:''}
           <span class="dt">${String(x.at).slice(5,10).replace('-','/')}</span>
@@ -7137,10 +7145,54 @@ function qrShow(u,title,note){ const url=u||(location.origin+location.pathname);
 function qrClose(){ const box=document.getElementById('qrDlg'); if(box) box.classList.add('hidden'); }
 document.addEventListener('keydown',e=>{ if(e.key==='Escape') qrClose(); });
 let CD_ID=null;
-async function cdOpen(id){ CD_ID=id; const dlg=$('cdDlg'), body=$('cdBody'); dlg.classList.remove('hidden'); body.innerHTML='<div class="empty">불러오는 중…</div>';
+async function cdOpen(id){ CD_ID=id; const dlg=$('cdDlg'), body=$('cdBody'); dlg.classList.remove('hidden'); $('cdTitle').textContent='상담 상세'; body.innerHTML='<div class="empty">불러오는 중…</div>';
   try{ const d=await rpc('fn_store_consult_detail',{p_code:CODE,p_id:id}); if(CD_ID!==id) return; body.innerHTML=cdHTML(d); }
   catch(e){ body.innerHTML=`<div class="empty">${esc(e.message)}</div><div class="btns"><button class="btn ghost" onclick="cdClose()">닫기</button></div>`; } }
-function cdClose(){ $('cdDlg').classList.add('hidden'); CD_ID=null; }
+function cdClose(){ $('cdDlg').classList.add('hidden'); CD_ID=null; CE=null; }
+/* ═══ 상담 수정 (v582 · mvp_403) — 상세 창 자리에 고치는 칸을 띄운다 · 바뀐 칸만 fn_store_consult_edit 로 보낸다 · 고친 칸 이름은 진행 기록에 남는다.
+   금액등록 = 희망 금액(expected_amount) > 0 이고 아직 판매 전인 상담 — 내 상담 태그·칩, 상담 현황 카드·표가 같은 기준 ═══ */
+var CE=null;
+function amtTag(x){ return (Number(x.expected)>0 && x.result!=='구매완료' && !x.order_id) ? `<span class="tag amt" title="희망 금액 ${won(x.expected)} (판매 전)">금액등록 ${wonS(x.expected)}</span>` : ''; }
+function ceKst(v){ if(!v) return ''; const t=new Date(v).getTime(); return isNaN(t)?'':new Date(t+9*3600e3).toISOString().slice(0,16); }
+function ceNorm(v){ return String(v==null?'':v).replace(/\r\n/g,'\n').trim(); }
+async function ceOpen(id){ CD_ID=id; CE=null; const dlg=$('cdDlg'), body=$('cdBody'); dlg.classList.remove('hidden'); $('cdTitle').textContent='상담 수정'; body.innerHTML='<div class="empty">불러오는 중…</div>';
+  try{ const d=await rpc('fn_store_consult_detail',{p_code:CODE,p_id:id}); if(CD_ID!==id) return;
+    CE={id, at:ceKst(d.at), name:ceNorm(d.name), route:ceNorm(d.route), interest:ceNorm(d.interest), model:ceNorm(d.model), detail:ceNorm(d.detail), content:ceNorm(d.content),
+        expected:(d.expected==null||d.expected==='')?'':String(Math.round(Number(d.expected)||0)), expect_date:d.expect_date?String(d.expect_date).slice(0,10):''};
+    body.innerHTML=ceHTML(d); ceAmtHint(); }
+  catch(e){ body.innerHTML=`<div class="empty">${esc(e.message)}</div><div class="btns"><button class="btn ghost" onclick="cdClose()">닫기</button></div>`; } }
+function ceHTML(d){ const c=CE, ru=RES_UI[d.result]||['pre',d.result||'-'];
+  return `<div class="hdr"><span class="res ${ru[0]}">${esc(ru[1])}</span><span class="nm">${esc(d.name||'(이름 없음)')}</span><span class="ph">${esc(d.phone||'번호 없음')}</span><span class="ref">${esc(d.ref||'')}</span></div>
+    <div class="note-in" style="margin:0 0 10px">고친 칸은 진행 기록에 '수정'으로 남습니다. 전화번호 · 상태 · 담당은 여기서 바꾸지 않습니다 — 상태는 목록의 상태 줄, 담당은 [넘기기].</div>
+    <div class="ce-f">
+      <label>고객 이름<input class="in" id="ce_name" maxlength="60" value="${esc(c.name)}"></label>
+      <label>상담일<input class="in" id="ce_at" type="datetime-local" value="${esc(c.at)}"></label>
+      <label>관심 품목<input class="in" id="ce_interest" maxlength="300" value="${esc(c.interest)}" placeholder="예: 냉장고, TV"></label>
+      <label>모델<input class="in" id="ce_model" maxlength="200" value="${esc(c.model)}"></label>
+      <label>상세<input class="in" id="ce_detail" maxlength="300" value="${esc(c.detail)}"></label>
+      <label>유입경로<input class="in" id="ce_route" maxlength="120" value="${esc(c.route)}"></label>
+      <label>희망 금액 (원)<input class="in" id="ce_expected" inputmode="numeric" autocomplete="off" value="${c.expected===''?'':Number(c.expected).toLocaleString('ko-KR')}" placeholder="예: 3,040,000 · 모르면 비워 둠" oninput="ceAmtFmt(this)"><small id="ce_amt_h" style="font-weight:500"></small></label>
+      <label>구매 예정일<input class="in" id="ce_expect_date" type="date" value="${esc(c.expect_date)}"></label>
+      <label class="w">상담 내용<textarea class="in" id="ce_content" maxlength="4000">${esc(c.content)}</textarea></label>
+    </div>
+    <div class="btns"><button class="btn ghost" onclick="cdOpen(${d.id})">취소</button><button class="btn" id="ce_save" onclick="ceSave()">저장</button></div>`; }
+function ceAmtFmt(el){ const n=el.value.replace(/[^0-9]/g,'').slice(0,11); el.value=n?Number(n).toLocaleString('ko-KR'):''; ceAmtHint(); }
+function ceAmtHint(){ const el=$('ce_expected'), h=$('ce_amt_h'); if(!el||!h) return; const n=Number(el.value.replace(/[^0-9]/g,''));
+  h.textContent = el.value==='' ? '비워 두면 금액 없음' : n>0 ? `${wonS(n)}원 · 저장하면 '금액등록'으로 표시됩니다` : '0원 = 금액을 말하지 않은 고객'; }
+async function ceSave(){ if(!CE) return; const g=id=>ceNorm($(id).value);
+  const cur={name:g('ce_name'), at:$('ce_at').value, route:g('ce_route'), interest:g('ce_interest'), model:g('ce_model'), detail:g('ce_detail'), content:g('ce_content'),
+             expected:g('ce_expected').replace(/[^0-9]/g,''), expect_date:$('ce_expect_date').value};
+  if(!cur.name&&CE.name) return toast('고객 이름을 적어 주세요','bad');
+  if(!cur.at) return toast('상담일을 넣어 주세요','bad');
+  const data={}; Object.keys(cur).forEach(k=>{ if(cur[k]!==CE[k]) data[k] = k==='at' ? cur.at+':00+09:00' : cur[k]; });
+  const id=CE.id;
+  if(!Object.keys(data).length){ toast('바뀐 내용이 없습니다'); return cdOpen(id); }
+  const b=$('ce_save'); if(b) b.disabled=true;
+  try{ const r=await rpc('fn_store_consult_edit',{p_code:CODE,p_id:id,p_data:data});
+    toast(r&&r.changed?'상담을 고쳤습니다':'바뀐 내용이 없습니다','ok'); CE=null;
+    if(MC_LOADED) loadMyConsults(MC_OFF,true);
+    cdOpen(id); }
+  catch(e){ if(b) b.disabled=false; toast(e.message,'bad'); } }
 function cdHTML(d){
   const ru=RES_UI[d.result]||['pre',d.result||'-']; const nm=esc(d.name||'(이름 없음)');
   const at=v=>v?`${csDt(v)} ${csHm(v)}`:'';
@@ -7154,7 +7206,7 @@ function cdHTML(d){
     ...(d.events||[]).map(e=>[esc(e.date_label||e.label||''), e.date?csDt(e.date):'']),
     ['희망 배송일',d.delivery_at?csDt(d.delivery_at):''],['증빙',esc(proofText(d.proof_status,d.proof_at))],
     ['상담 방법',esc(d.method||'')],['출처 번호',esc(d.ref||'')]]);
-  const what=kv([['관심 품목',esc(d.interest||'')],['모델',esc(d.model||'')],['상세',esc(d.detail||'')],['예상 금액',d.expected?won(d.expected):''],['구매 예정',d.expect_date?csDt(d.expect_date):''],['멤버십',esc(d.membership||'')],['수신 동의',d.consent?'동의':''],['사은품',d.gift?esc(d.gift)+(d.gift_amount?` (${won(d.gift_amount)})`:''):'']]);
+  const what=kv([['관심 품목',esc(d.interest||'')],['모델',esc(d.model||'')],['상세',esc(d.detail||'')],['희망 금액',Number(d.expected)>0?won(d.expected):''],['구매 예정',d.expect_date?csDt(d.expect_date):''],['멤버십',esc(d.membership||'')],['수신 동의',d.consent?'동의':''],['사은품',d.gift?esc(d.gift)+(d.gift_amount?` (${won(d.gift_amount)})`:''):'']]);
   const next=(d.next_cat||d.next_model||d.next_date||d.next_note)?kv([['다음 관심',esc([d.next_cat,d.next_model].filter(Boolean).join(' '))],['예정',d.next_date?csDt(d.next_date):''],['메모',esc(d.next_note||'')]]):'';
   const buy=(d.bought||d.order)?kv([['구매 품목',esc(d.bought||(d.order&&d.order.product)||'')],['주문',d.order?`${esc(d.order.no||'')} · ${csDt(d.order.at)} · ${won(d.order.amount)}${d.order.status?' · '+esc(d.order.status):''}`:'']]):'';
   const quotes=(d.quotes||[]).length?`<div class="acts">${d.quotes.map(q=>`<button type="button" class="mini" onclick="openQuote({no:'${esc(q.no)}',ver:${q.ver||1},name:'${nm}',tel:'${esc(d.tel||'')}'},${qIsNew(q)})">${esc(q.no)}${q.ver>1?' v'+q.ver:''}${q.final?` · ${won(q.final)}`:''}${q.monthly?` · 월 ${won(q.monthly)}`:''} ↗</button>${qKind(q,true)}${qUntil(q.until,true)}`).join('')}</div>`:'';
@@ -7175,7 +7227,7 @@ function cdHTML(d){
     ${moves?`<div class="sec a"><div class="st">배정 이력</div>${moves}</div>`:''}
     <div class="sec"><div class="st">같은 고객의 다른 상담 ${others.length}건</div>${others.length?others.map(csRow).join(''):'<div class="empty sm">이 고객의 다른 상담이 없습니다</div>'}</div>
     ${canEdit&&!d.deleted_at&&d.result!=='구매완료'?`<p class="cd-sold">판매는 DPS 전표가 들어오면 저절로 판매완료가 됩니다. 전표가 안 이어지는 판매(다른 명의 등록 · 구독 · DPS 밖 판매)만 <button type="button" class="linkbtn" onclick="cdClose();soldOpen(${d.id},'${nm}')">직접 판매 완료로 표시</button></p>`:''}
-    <div class="btns"><button class="btn ghost" onclick="cdClose()">닫기</button>${canEdit&&!d.deleted_at?`<button class="btn" onclick="cdClose();ocToConsult(${d.id},'${esc(d.ref||'')}','${nm}','${esc(d.tel||'')}','${esc(d.interest||'')}')">＋ 이 고객으로 새 상담</button>`:''}</div>`;
+    <div class="btns"><button class="btn ghost" onclick="cdClose()">닫기</button>${canEdit&&!d.deleted_at?`<button class="btn ghost" onclick="ceOpen(${d.id})">✏ 수정</button>`:''}${canEdit&&!d.deleted_at?`<button class="btn" onclick="cdClose();ocToConsult(${d.id},'${esc(d.ref||'')}','${nm}','${esc(d.tel||'')}','${esc(d.interest||'')}')">＋ 이 고객으로 새 상담</button>`:''}</div>`;
 }
 function histHTML(x){ if(!x.history||!x.history.length) return ''; return `<div class="h">이전 이력 ${x.consults?`· 상담 ${x.consults}건`:''} ${x.orders?`· 구매 ${x.orders}건`:''} ${x.handler?`· 담당 ${esc(x.handler)}${x.handler===ME?'<span class="mine">내 고객</span>':''}`:''}</div>`+
   x.history.map(h=>`<div class="e"><div class="d">${String(h.at).slice(2,10).replace(/-/g,'.')}</div><div class="t ${h.type==='구매'?'buy':'talk'}">${h.type}</div><div class="b">${esc(h.title)}<small>${esc(h.detail||'')}${h.handler?' · '+esc(h.handler):''}</small></div></div>`).join(''); }
