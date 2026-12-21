@@ -129,7 +129,50 @@
       })
       .catch(function () { /* 데이터센터를 못 읽으면 아무것도 안 한다 */ });
   }
+  /* ── 시흥몰 상품 상세 이벤트 알림 (2026-12-21) ──
+     오른쪽 아래 작은 카드 — 혼수·입주·이사 사전예약 혜택 + 행운권 이벤트. × 로 닫으면 그날은 안 뜬다.
+     12/31 까지: 사전예약 + 행운권 · 1/1~1/31: 행운권만 · 2/1 부터 표시 안 함. 주소에 evtnt=off 면 안 뜬다. */
+  function evtNotice() {
+    if ((C.mall || '') !== 'sh' || document.getElementById('samEvtNt')) return;
+    if (/[?&]evtnt=off(&|$)/.test(location.search)) return;
+    var now = Date.now(), end = Date.parse('2027-02-01T00:00:00+09:00');
+    if (now >= end) return;
+    var kst = new Date(now + 9 * 3600000).toISOString().slice(0, 10);
+    try { if (localStorage.getItem('sam_evt_nt_hide') === kst) return; } catch (e) {}
+    var pre = now < Date.parse('2027-01-01T00:00:00+09:00');
+    var left = Math.ceil((Date.parse('2027-01-31T00:00:00+09:00') - Date.parse(kst + 'T00:00:00+09:00')) / 86400000);
+    var dd = left > 0 ? 'D-' + left : 'D-DAY';
+    var LUCKY = 'https://www.samsungsh.co.kr/data/r.html?shpdp';
+    var PRE = 'https://www.samsungsh.co.kr/board/view.php?bdId=blog&sno=213&utm_source=samsungsh&utm_medium=banner&utm_campaign=2612_yearend&utm_content=detail_notice';
+    var st = document.createElement('style');
+    st.textContent = '#samEvtNt{position:fixed;right:84px;bottom:96px;width:250px;background:#0b1b3a;color:#fff;border-radius:14px;box-shadow:0 8px 24px rgba(0,0,0,.22);padding:14px 16px;z-index:9990;box-sizing:border-box;text-align:left;word-break:keep-all;line-height:1.4;opacity:0;transform:translateY(12px);transition:opacity .35s,transform .35s}' +
+      '#samEvtNt.on{opacity:1;transform:none}' +
+      '#samEvtNt .x{position:absolute;right:2px;top:0;width:32px;height:32px;border:0;background:none;color:#9fb0d0;font-size:18px;line-height:32px;cursor:pointer;padding:0}' +
+      '#samEvtNt .k{font-size:11px;color:#f3cf7a;font-weight:700;padding-right:20px}' +
+      '#samEvtNt .dd{display:inline-block;background:#e5484d;color:#fff;font-size:10px;font-weight:800;border-radius:9px;padding:1px 6px;margin-left:4px}' +
+      '#samEvtNt .t{font-size:15px;font-weight:800;line-height:1.35;margin:4px 0 6px;color:#fff}' +
+      '#samEvtNt .d{font-size:12px;color:#c9d4ea}' +
+      '#samEvtNt .b{display:flex;gap:6px;margin-top:10px}' +
+      '#samEvtNt .b a{flex:1;text-align:center;font-size:12px;font-weight:700;padding:7px 0;border-radius:8px;text-decoration:none!important;line-height:1.4}' +
+      '#samEvtNt .b1{background:#f3cf7a;color:#0b1b3a!important}#samEvtNt .b2{background:rgba(255,255,255,.12);color:#fff!important}' +
+      '@media (max-width:767px){#samEvtNt{left:12px;right:auto;bottom:90px;width:210px;padding:10px 12px}#samEvtNt .t{font-size:13px;margin:2px 0 3px}#samEvtNt .d{font-size:11px}#samEvtNt .b{margin-top:7px}#samEvtNt .b a{padding:6px 0;font-size:11px}}';
+    document.head.appendChild(st);
+    var el = document.createElement('div'); el.id = 'samEvtNt';
+    el.innerHTML = '<button type="button" class="x" aria-label="알림 닫기">×</button>' +
+      '<div class="k">삼성스토어 시흥 ' + (pre ? '사전예약 이벤트' : '새해 이벤트') + '<span class="dd">' + dd + '</span></div>' +
+      (pre ? '<div class="t">혼수·입주·이사<br>사전예약 혜택 최대 3배</div><div class="d">행운권 참여 혜택 · 1등 삼성 무선청소기</div>'
+           : '<div class="t">행운권 참여 혜택<br>1등 삼성 무선청소기</div><div class="d">1. 31 추첨</div>') +
+      '<div class="b"><a class="b1" href="' + LUCKY + '" target="_blank" rel="noopener">행운권 받기</a>' +
+      (pre ? '<a class="b2" href="' + PRE + '">사전예약 혜택</a>' : '') + '</div>';
+    document.body.appendChild(el);
+    el.querySelector('.x').addEventListener('click', function () {
+      try { localStorage.setItem('sam_evt_nt_hide', kst); } catch (e) {}
+      el.parentNode && el.parentNode.removeChild(el);
+    });
+    setTimeout(function () { el.className = 'on'; }, 1200);
+  }
   window.GoodsNote = { html: html, place: place, addCss: addCss, POS: POS, POS_LABEL: POS_LABEL, TONES: TONES };
   if (C.auto === false) return;
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', evtNotice); else evtNotice();
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', run); else run();
 })();
