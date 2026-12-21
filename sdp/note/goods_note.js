@@ -129,11 +129,11 @@
       })
       .catch(function () { /* 데이터센터를 못 읽으면 아무것도 안 한다 */ });
   }
-  /* ── 시흥몰 상품 상세: 행운권 선물 단추 (2026-12-21) — 왼쪽 아래 작은 🎁 단추(lucky_gift.js · 누르면 안내 카드) ── */
+  /* ── 시흥몰 상품 상세: 행운권 선물 단추 (2026-12-21) — 오른쪽 플로팅 메뉴 맨 위 작은 🎁 단추(lucky_gift.js · 누르면 안내 카드) ── */
   function luckyGift() {
     if ((C.mall || '') !== 'sh' || window.__luckyGift) return;
     var s = document.createElement('script'); s.async = true; s.charset = 'utf-8';
-    s.src = 'https://db.samsungat.co.kr/sdp/note/lucky_gift.js?v=261221b';
+    s.src = 'https://db.samsungat.co.kr/sdp/note/lucky_gift.js?v=261221c';
     document.head.appendChild(s);
   }
   window.GoodsNote = { html: html, place: place, addCss: addCss, POS: POS, POS_LABEL: POS_LABEL, TONES: TONES };

@@ -1,9 +1,10 @@
-/* ===== 행운권 선물 단추 (2026-12-21) — 모든 페이지 왼쪽 아래 작은 🎁 단추 =====
+/* ===== 행운권 선물 단추 (2026-12-21) — 모든 페이지 오른쪽 플로팅 메뉴 맨 위 작은 🎁 단추 =====
    흔들리는 선물 단추 → 누르면 작은 안내 카드(행운권 받기 · 내 행운권 확인).
    쓰는 곳: 시흥몰 상품 상세(goods_note.js 가 부름) · 구독센터(sub_shop.js 가 부름) · 시흥몰 나머지 페이지(스킨 side_floating.js 가 부름)
    - 2027-02-01 부터 표시 안 함 · 12/31 까지는 사전예약 혜택 링크 한 줄 같이
    - 주문·결제 화면(/order/)과 행운권 화면에서는 안 뜬다 · 주소에 lkgift=off 면 안 뜬다
-   - 설정(선택): window.LUCKY_GIFT = { slug: '단축 링크', bottom: 24 } */
+   - 설정(선택): window.LUCKY_GIFT = { slug: '단축 링크' }
+   - 위치: 오른쪽 플로팅 메뉴(시흥몰 .custom-floating-wrap · .floating-help-btn / 구독센터 #ssFloat · #ssChatFab) 중 가장 위에 있는 것 바로 위. 메뉴가 없으면 오른쪽 아래 */
 (function () {
   'use strict';
   if (window.__luckyGift || document.getElementById('lkGift')) return;
@@ -20,19 +21,18 @@
   var slug = C.slug || (gudok ? 'gdgift' : /goods_view/.test(L.pathname) ? 'shpdp' : 'shgift');
   var LUCKY = 'https://www.samsungsh.co.kr/data/r.html?' + slug;
   var PRE = 'https://www.samsungsh.co.kr/board/view.php?bdId=blog&sno=213&utm_source=samsungsh&utm_medium=banner&utm_campaign=2612_yearend&utm_content=lucky_gift';
-  var bottom = C.bottom != null ? C.bottom : 24;
 
   function run() {
     if (document.getElementById('lkGift')) return;
     var st = document.createElement('style');
     st.textContent =
-      '#lkGift{position:fixed;left:16px;bottom:' + bottom + 'px;z-index:9990;font-family:inherit;text-align:left;word-break:keep-all;line-height:1.4}' +
-      '#lkGift .g{position:relative;width:50px;height:50px;border-radius:50%;border:1px solid #e6e9f0;background:#fff;box-shadow:0 4px 14px rgba(11,27,58,.2);cursor:pointer;padding:0;font-size:26px;line-height:50px;text-align:center;display:block}' +
+      '#lkGift{position:fixed;right:22px;bottom:24px;z-index:99998;font-family:inherit;text-align:left;word-break:keep-all;line-height:1.4}' +
+      '#lkGift .g{position:relative;width:52px;height:52px;border-radius:50%;border:1px solid #e6e9f0;background:#fff;box-shadow:0 4px 14px rgba(11,27,58,.2);cursor:pointer;padding:0;font-size:26px;line-height:52px;text-align:center;display:block}' +
       '#lkGift .g span{display:inline-block;transform-origin:50% 80%;animation:lkGiftWig 3.2s ease-in-out infinite}' +
       '#lkGift .g i{position:absolute;right:-6px;top:-6px;background:#e5484d;color:#fff;font-style:normal;font-size:10px;font-weight:800;border-radius:9px;padding:1px 5px;line-height:1.4}' +
       '@keyframes lkGiftWig{0%,62%,100%{transform:rotate(0)}66%{transform:rotate(-16deg) scale(1.1)}72%{transform:rotate(14deg) scale(1.1)}78%{transform:rotate(-10deg)}84%{transform:rotate(8deg)}90%{transform:rotate(-4deg)}}' +
       '@media (prefers-reduced-motion:reduce){#lkGift .g span{animation:none}}' +
-      '#lkGift .c{display:none;position:absolute;left:0;bottom:60px;width:256px;background:#0b1b3a;color:#fff;border-radius:14px;box-shadow:0 8px 24px rgba(0,0,0,.25);padding:14px 16px;box-sizing:border-box}' +
+      '#lkGift .c{display:none;position:absolute;right:62px;bottom:0;width:256px;background:#0b1b3a;color:#fff;border-radius:14px;box-shadow:0 8px 24px rgba(0,0,0,.25);padding:14px 16px;box-sizing:border-box}' +
       '#lkGift.open .c{display:block}' +
       '#lkGift .x{position:absolute;right:2px;top:0;width:32px;height:32px;border:0;background:none;color:#9fb0d0;font-size:18px;line-height:32px;cursor:pointer;padding:0}' +
       '#lkGift .k{font-size:11px;color:#f3cf7a;font-weight:700;padding-right:22px}' +
@@ -42,7 +42,7 @@
       '#lkGift .b a{flex:1;text-align:center;font-size:12px;font-weight:700;padding:7px 0;border-radius:8px;text-decoration:none!important;line-height:1.4}' +
       '#lkGift .b1{background:#f3cf7a;color:#0b1b3a!important}#lkGift .b2{background:rgba(255,255,255,.12);color:#fff!important}' +
       '#lkGift .p{display:block;margin-top:9px;font-size:11px;color:#c9d4ea!important;text-decoration:none!important}' +
-      '@media (max-width:767px){#lkGift{left:12px}#lkGift .g{width:44px;height:44px;line-height:44px;font-size:22px}#lkGift .c{bottom:52px;width:240px}}';
+      '@media (max-width:767px){#lkGift .c{width:236px;right:60px}}';
     document.head.appendChild(st);
     var el = document.createElement('div'); el.id = 'lkGift';
     el.innerHTML =
@@ -60,13 +60,22 @@
     g.addEventListener('click', function () { set(el.className !== 'open'); });
     el.querySelector('.x').addEventListener('click', function () { set(false); });
     document.addEventListener('click', function (e) { if (el.className === 'open' && !el.contains(e.target)) set(false); });
-    // 구독센터 아래 문의 바(#ssBubble)가 있으면 그 위로 — 바 높이가 화면 폭·접힘에 따라 달라서 그때그때 잰다
+    // 오른쪽 플로팅 메뉴 중 가장 위에 있는 것 바로 위로 — 메뉴가 접히고 펴지거나 화면 폭이 바뀌면 다시 잰다
+    var ANCH = ['.custom-floating-wrap', '.floating-help-btn', '#ssFloat', '#ssChatFab'];
     function fit() {
-      var b = document.getElementById('ssBubble'), r = b && b.getBoundingClientRect(), vh = window.innerHeight;
-      var up = r && r.height > 0 && r.top < vh && r.bottom > vh - 4 ? Math.round(vh - r.top) + 10 : 0;
-      el.style.bottom = Math.max(bottom, up) + 'px';
+      var top = null, right = null, vw = document.documentElement.clientWidth, vh = window.innerHeight;
+      for (var i = 0; i < ANCH.length; i++) {
+        var a = document.querySelector(ANCH[i]); if (!a) continue;
+        var r = a.getBoundingClientRect(), cs = window.getComputedStyle(a);
+        if (r.width < 1 || r.height < 1 || cs.visibility === 'hidden' || +cs.opacity === 0 || r.top >= vh || r.bottom <= 0) continue;
+        if (top === null || r.top < top) { top = r.top; right = vw - r.right; }
+      }
+      if (top === null || top < 140) { el.style.right = ''; el.style.bottom = ''; return; }   // 메뉴가 없거나 위에 자리가 없으면 오른쪽 아래 기본 자리
+      el.style.right = Math.max(8, Math.round(right)) + 'px';
+      el.style.bottom = Math.round(vh - top + 12) + 'px';
     }
-    if (gudok || slug === 'gdgift') { fit(); window.addEventListener('resize', fit); window.addEventListener('scroll', fit, { passive: true }); setInterval(fit, 1500); }
+    fit(); window.addEventListener('resize', fit); window.addEventListener('scroll', fit, { passive: true });
+    document.addEventListener('click', function () { setTimeout(fit, 350); }); setInterval(fit, 1200);
   }
   if (document.body) run(); else document.addEventListener('DOMContentLoaded', run);
 })();

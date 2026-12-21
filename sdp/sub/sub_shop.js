@@ -1314,11 +1314,11 @@ window.SUB_SHOP_READY = true;
   function start() {
     drawTrustBar();
     drawYearBar();
-    // 행운권 선물 단추 (2026-12-21) — 모든 구독센터 화면 왼쪽 아래 작은 🎁 단추 (lucky_gift.js · 2/1 부터 안 뜸)
+    // 행운권 선물 단추 (2026-12-21) — 모든 구독센터 화면 오른쪽 플로팅 메뉴 맨 위 작은 🎁 단추 (lucky_gift.js · 2/1 부터 안 뜸)
     if (CFG.luckyGift !== false && !window.__luckyGift) {
       window.LUCKY_GIFT = window.LUCKY_GIFT || { slug: 'gdgift' };
       var lg = document.createElement('script'); lg.async = true; lg.charset = 'utf-8';
-      lg.src = 'https://db.samsungat.co.kr/sdp/note/lucky_gift.js?v=261221b';
+      lg.src = 'https://db.samsungat.co.kr/sdp/note/lucky_gift.js?v=261221c';
       document.head.appendChild(lg);
     }
     drawLuckyDrop();
