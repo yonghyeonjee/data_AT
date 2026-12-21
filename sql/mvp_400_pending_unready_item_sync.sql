@@ -1,0 +1,11 @@
+-- mvp_400 (2026-12-21) — DB 에는 이미 적용됨 (기록용 · 원본 core.fn_src_backup tag 'before mvp_400')
+-- 1) public.fn_store_order_unready(p_code, p_ids, p_reason)
+--    전송 대기(ready · failed · draft) 온라인 주문서를 취소(void) → [주문서 발송] 목록에 다시 '발행 전'으로. 보낸 전표(sent)는 손대지 않음.
+--    core.f_order_void_many 를 그대로 씀. grant anon, authenticated, service_role.
+-- 2) public.fn_store_ec_item_sync(p_code)
+--    이카운트 품목 다시 읽기 요청. 품목 조회(core.f_ec_product_sync)가 2~3초라 화면 RPC(anon 3초 제한)에서 못 돌려
+--    core.app_setting 'ec_item_sync_req' 에 요청만 남기고, 2분 안에 읽었으면 recent 로 돌려줌.
+-- 3) core.f_ec_item_sync_req_run() + pg_cron 'ecount-item-sync-req' (* * * * *)
+--    요청이 있으면 지우고 core.f_ec_product_sync('상담센터 요청 · 직원') 실행. 실패는 ec.sync_log 에 남김.
+-- 4) public.fn_store_orders 에 'pending_days' 추가
+--    전송 대기를 io_date(= 수집일)별로 [{day, n, amt, ids, failed}] (amt = 주문서 줄 수량×단가, 택배비 줄 포함)
