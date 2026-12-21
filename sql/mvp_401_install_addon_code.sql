@@ -1,0 +1,12 @@
+-- mvp_401 (2026-12-21) — DB 에는 이미 적용됨 (기록용 · 원본 core.fn_src_backup tag 'before mvp_401' / 'before mvp_400b')
+-- 1) core.f_sl_cands: 설치비 추가상품 줄은 이카운트 AS-00176 회수및설치 하나로 (사용자 결정 2026-12-21)
+--    대상: 추가상품 줄(core.f_is_addon) 이름에 방문설치 · 배송/설치 · 물류설치 · 교체/설치 — 벽걸이 설치는 제외
+--    예: ┗[추가상품]삼성물류 배송/설치 · 프린터 방문설치 · 삼성기사 방문설치비 · 삼성물류설치요청 · 전산소모품 방문 교체/설치
+--    결과: 12/18 수집 31건 모두 바로 가능 (② 이카운트에 없는 상품에서 빠짐)
+--    맨 앞에 넣은 부분:
+--      if core.f_is_addon(p_name) and coalesce(p_name,'') !~ '벽걸이'
+--         and coalesce(p_name,'') ~ '(방문\s*설치|배송\s*/\s*설치|물류\s*설치|교체\s*/\s*설치)' then
+--        return jsonb_build_array(jsonb_build_object('code','AS-00176','name','회수및설치','opt',false));
+--      end if;
+-- 2) mvp_400b: public.fn_store_order_unready — core.f_order_void_many 가 (3인자)·(4인자 기본값) 두 개라
+--    'is not unique' 오류 → 네 번째 인자 false 를 넣어 호출 (화면 [목록으로 되돌리기] 실패 고침)
