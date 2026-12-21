@@ -20,7 +20,7 @@
   var slug = C.slug || (gudok ? 'gdgift' : /goods_view/.test(L.pathname) ? 'shpdp' : 'shgift');
   var LUCKY = 'https://www.samsungsh.co.kr/data/r.html?' + slug;
   var PRE = 'https://www.samsungsh.co.kr/board/view.php?bdId=blog&sno=213&utm_source=samsungsh&utm_medium=banner&utm_campaign=2612_yearend&utm_content=lucky_gift';
-  var bottom = C.bottom != null ? C.bottom : (gudok ? 92 : 24);
+  var bottom = C.bottom != null ? C.bottom : 24;
 
   function run() {
     if (document.getElementById('lkGift')) return;
@@ -60,6 +60,13 @@
     g.addEventListener('click', function () { set(el.className !== 'open'); });
     el.querySelector('.x').addEventListener('click', function () { set(false); });
     document.addEventListener('click', function (e) { if (el.className === 'open' && !el.contains(e.target)) set(false); });
+    // 구독센터 아래 문의 바(#ssBubble)가 있으면 그 위로 — 바 높이가 화면 폭·접힘에 따라 달라서 그때그때 잰다
+    function fit() {
+      var b = document.getElementById('ssBubble'), r = b && b.getBoundingClientRect(), vh = window.innerHeight;
+      var up = r && r.height > 0 && r.top < vh && r.bottom > vh - 4 ? Math.round(vh - r.top) + 10 : 0;
+      el.style.bottom = Math.max(bottom, up) + 'px';
+    }
+    if (gudok || slug === 'gdgift') { fit(); window.addEventListener('resize', fit); window.addEventListener('scroll', fit, { passive: true }); setInterval(fit, 1500); }
   }
   if (document.body) run(); else document.addEventListener('DOMContentLoaded', run);
 })();

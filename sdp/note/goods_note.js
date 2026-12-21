@@ -133,7 +133,7 @@
   function luckyGift() {
     if ((C.mall || '') !== 'sh' || window.__luckyGift) return;
     var s = document.createElement('script'); s.async = true; s.charset = 'utf-8';
-    s.src = 'https://db.samsungat.co.kr/sdp/note/lucky_gift.js?v=261221';
+    s.src = 'https://db.samsungat.co.kr/sdp/note/lucky_gift.js?v=261221b';
     document.head.appendChild(s);
   }
   window.GoodsNote = { html: html, place: place, addCss: addCss, POS: POS, POS_LABEL: POS_LABEL, TONES: TONES };
