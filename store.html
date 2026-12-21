@@ -1579,6 +1579,10 @@ html.fs-big .home-kpi{grid-template-columns:1fr 1fr}
 .cquick .cq-sum b{color:var(--navy);margin-right:6px}
 .cquick .btn{width:auto;flex:none;white-space:nowrap}
 #tab-consult.cq .adv{display:none !important}
+/* 예상 금액 안내 줄 (v608) — 일반가 자동 입력 · 가격 자료 없음 */
+.amth{margin-top:6px;font-size:calc(12px * var(--font-scale));color:var(--ink-2);line-height:1.5;overflow-wrap:anywhere}
+.amth b{color:var(--navy)} .amth small{color:var(--muted)} .amth .mini{margin-left:6px;min-height:30px}
+@media(max-width:719px){ .amth .mini{min-height:40px;margin:6px 0 0;display:inline-flex;align-items:center} }
 #tab-consult.cq .grid3{grid-template-columns:1fr}
 #tab-consult .cq-only{display:none} #tab-consult.cq .cq-only{display:inline} #tab-consult.cq .cq-not{display:none}
 #tab-consult:not(.cq) .cquick .cq-sum b{display:none}
@@ -2778,7 +2782,7 @@ try{ if(localStorage.getItem('staff_code') && (sessionStorage.getItem('st_open')
             <option value="구매완료">판매 완료</option>
             <option value="거절">상담거절</option>
           </select></div>
-        <div class="f adv"><label>예상 금액</label><input class="in num" inputmode="numeric" id="c_amount" placeholder="0" oninput="comma(this)"></div>
+        <div class="f"><label>예상 금액 <span class="req">*</span> <span class="hint">금액 얘기가 없었으면 0</span></label><input class="in num" inputmode="numeric" id="c_amount" placeholder="금액 입력 · 없으면 0" aria-required="true" oninput="comma(this);cAmtTyped()"><div class="amth hidden" id="c_amtHint" aria-live="polite"></div></div>
         <div class="f adv"><label>구매 예정일</label><input class="in" type="date" id="c_expect"></div>
       </div>
       <!-- v251 (mvp_259): [판매 완료] 스위치(= 상태 판매 완료) + 구분만. 판매 날짜·제품·금액은 DPS 판매가 고객명·전화번호로 이 상담에 이어 준다 — 판매 입력을 따로 하지 않는다.
@@ -5433,7 +5437,7 @@ $('r_mode').addEventListener('click', e=>{ const b=e.target.closest('button'); i
 /* 관심 모델도 여러 개 — Enter·쉼표·탭으로 칩에 넣고, 저장은 쉼표로 이어서 */
 function cModels(){ return [...$('c_models').querySelectorAll('.chip')].map(c=>c.dataset.v); }
 function cModelAdd(v){ v=(v||'').trim().toUpperCase().replace(/,+$/,''); if(!v) return; if(cModels().includes(v)) return;
-  const c=document.createElement('span'); c.className='chip'; c.dataset.v=v; c.textContent=v; c.title='빼기'; c.onclick=()=>{ c.remove(); subQuoteRender(); }; $('c_models').appendChild(c); subQuoteFetch(v); }
+  const c=document.createElement('span'); c.className='chip'; c.dataset.v=v; c.textContent=v; c.title='빼기'; c.onclick=()=>{ c.remove(); subQuoteRender(); cAmtKick(); }; $('c_models').appendChild(c); subQuoteFetch(v); cAmtKick(); }
 /* 구독 상품이 등록된 모델이면 요금·케어 구성을 참고로 보여준다 */
 const SUBQ={};
 async function subQuoteFetch(m){ if(SUBQ[m]!==undefined) return subQuoteRender(); SUBQ[m]=null;
@@ -5442,7 +5446,49 @@ async function subQuoteFetch(m){ if(SUBQ[m]!==undefined) return subQuoteRender()
 function subQuoteRender(){ const box=$('c_subq'); if(!box) return;
   box.innerHTML=cModels().filter(m=>(SUBQ[m]||[]).length).map(m=>{ const x=SUBQ[m][0];
     return `<div><b>${esc(x.name||m)}</b> <small>${esc(x.category||'')} · 구독 가능</small></div>`; }).join(''); }
-function cModelsSet(list){ $('c_models').innerHTML=''; (list||[]).forEach(cModelAdd); subQuoteRender(); }
+function cModelsSet(list){ $('c_models').innerHTML=''; (list||[]).forEach(cModelAdd); subQuoteRender(); cAmtKick(); }
+/* ═══ 예상 금액 = 필수 · 일반가 자동 채움 (v608) ═══
+   관심 모델이 있으면 일반가(삼성닷컴 판매가 fn_sec_lookup → 없으면 DPS 출고가 fn_pop_dps_price — 가격표(POP)·구독료 간편 보기와 같은 순서)를 더해 예상 금액에 넣는다.
+   사람이 넣은 값은 건드리지 않는다 — 칸이 비어 있거나 직전에 자동으로 넣은 값일 때만 바꾼다. 구독 문의에서 열면 그 문의의 제품이 관심 모델로 들어와 여기를 탄다 */
+var C_PR={}, C_AMT_AUTO='', C_AMT_NOTE='', C_AMT_T=0;
+const C_MODEL_RE=/[A-Z]{2,4}[0-9]{2,3}[A-Z0-9\-]{4,14}/g;
+async function cPriceLoad(ms){ const want=(ms||[]).filter(m=>!(m in C_PR)); if(!want.length) return;
+  want.forEach(m=>{ C_PR[m]=null; }); let sec=null, dps=null;
+  await Promise.all([ rpc('fn_sec_lookup',{p_models:want}).then(d=>{ if(d&&typeof d==='object') sec=d; }).catch(()=>{}),
+                      rpc('fn_pop_dps_price',{p_models:want}).then(d=>{ if(d&&typeof d==='object') dps=d; }).catch(()=>{}) ]);
+  const cut=v=>Math.floor(Number(v)/10)*10;   /* 끝자리 1~9원은 뗀다 (가격표와 같게) */
+  want.forEach(m=>{ const a=sec&&sec[m], d=dps&&dps[m];
+    if(a&&+a.sale>0) C_PR[m]={p:cut(a.sale), s:'삼성닷컴 판매가'};
+    else if(d&&+d.p>0) C_PR[m]={p:cut(d.p), s:'DPS 출고가'};
+    else if(sec&&dps) C_PR[m]={p:0};     /* 둘 다 답했는데 없음 = 가격 자료 없음 */
+    else delete C_PR[m]; });              /* 조회 실패 — 다음에 다시 묻는다 */
+}
+function cAmtKick(){ clearTimeout(C_AMT_T); C_AMT_T=setTimeout(cAmtAuto,180); }
+function cAmtTyped(){ C_AMT_NOTE=''; cAmtHint(); }
+function cAmtSum(){ const now=cModels(), hit=now.filter(m=>C_PR[m]&&C_PR[m].p>0); return { hit, miss:now.filter(m=>C_PR[m]&&C_PR[m].p===0), sum:hit.reduce((a,m)=>a+C_PR[m].p,0) }; }
+async function cAmtAuto(force){ const am=$('c_amount'); if(!am) return;
+  const ms=cModels(); if(ms.length){ try{ await cPriceLoad(ms); }catch(e){} }
+  const { sum }=cAmtSum(), mine = !am.value.trim() || (!!C_AMT_AUTO && am.value===C_AMT_AUTO);
+  if(sum>0 && (mine || force===true)){ am.value=sum.toLocaleString('ko-KR'); C_AMT_AUTO=am.value; C_AMT_NOTE=''; }
+  else if(!sum && C_AMT_AUTO && am.value===C_AMT_AUTO){ am.value=''; C_AMT_AUTO=''; }   /* 자동으로 넣었던 모델을 다 뺐다 */
+  cAmtHint(); }
+function cAmtHint(){ const am=$('c_amount'), h=$('c_amtHint'); if(!am||!h) return;
+  const { hit, miss, sum }=cAmtSum(); let t='';
+  if(sum>0){ const src=[...new Set(hit.map(m=>C_PR[m].s))].join(' · ');
+    const list=hit.length<=3 ? hit.map(m=>`${esc(m)} ${won(C_PR[m].p)}`).join(' + ') : `모델 ${hit.length}개 합계`;
+    t = (C_AMT_AUTO && am.value===C_AMT_AUTO)
+      ? `<b>일반가로 자동 입력</b> · ${list} <small>(${esc(src)})</small> — 고객이 말한 금액이 다르면 고쳐 주세요`
+      : `일반가 <b>${won(sum)}</b> · ${list} <small>(${esc(src)})</small> <button type="button" class="mini" onclick="cAmtAuto(true)">이 금액 넣기</button>`;
+    if(miss.length) t+=`<br>가격 자료 없음: ${esc(miss.join(', '))} — 이 모델 금액은 빠져 있습니다`; }
+  else if(miss.length) t=`${esc(miss.join(', '))} 의 일반가 자료가 없습니다 — 금액을 직접 넣어 주세요`;
+  else if(C_AMT_NOTE && am.value.trim()) t=esc(C_AMT_NOTE);
+  h.innerHTML=t; h.classList.toggle('hidden', !t); }
+/* 문의에 들어 있는 제품 : 관심 모델 칸 → 구독 문의의 '[1위 추천 모델]' 줄(상품상세 구독탭·구독 상품 페이지·다품목 계산기가 채움) → 문의 글에 적힌 모델 중 가격 자료가 있는 것 */
+async function inqModels(d){ const out=[], add=s=>{ (String(s||'').toUpperCase().match(C_MODEL_RE)||[]).forEach(x=>{ if(!out.includes(x)) out.push(x); }); };
+  add(d.model); const m=/\[1위 추천 모델\]\s*([^\n]+)/.exec(String(d.content||'')); if(m) add(m[1]);
+  if(!out.length){ const cand=[]; (String([d.detail,d.content].filter(Boolean).join(' ')).toUpperCase().match(C_MODEL_RE)||[]).forEach(x=>{ if(!cand.includes(x)) cand.push(x); });
+    if(cand.length){ try{ await cPriceLoad(cand.slice(0,20)); }catch(e){} cand.forEach(x=>{ if(C_PR[x]&&C_PR[x].p>0) out.push(x); }); } }
+  return out.slice(0,12); }
 function cModelFlush(){ const i=$('c_model'); i.value.split(',').forEach(cModelAdd); i.value=''; }
 $('c_model').addEventListener('keydown', e=>{ if(e.key==='Enter'||e.key===','||e.key==='Tab'){ if($('c_model').value.trim()){ e.preventDefault(); cModelFlush(); } } });
 $('c_model').addEventListener('blur', ()=>{ if($('c_model').value.trim()) cModelFlush(); });
@@ -5543,7 +5589,7 @@ function consultClearForm(){
   loadGifts(); custClear('c'); tpRender('c_vsPick');
   $('c_cat').querySelectorAll('.chip').forEach(x=>x.classList.remove('on'));
   $('c_cat_etc').classList.add('hidden');
-  cModelsSet([]); $('c_result').value='진행중'; cResultChanged(); $('c_consent').classList.remove('on');
+  cModelsSet([]); C_AMT_AUTO=''; C_AMT_NOTE=''; cAmtHint(); $('c_result').value='진행중'; cResultChanged(); $('c_consent').classList.remove('on');
   if($('c_route').value==='__etc') $('c_route').value='';
   C_TYS=['product']; C_EV={}; C_PROOF=''; C_CHS=['store_visit']; C_CH='store_visit';   /* v370 — 새로 적는 상담의 채널은 늘 매장 직접 방문부터 */
   if($('c_xd_rows')) $('c_xd_rows').innerHTML=''; if(INQ) renderInqChips();
@@ -7262,6 +7308,10 @@ async function csLoadFromConsult(id){
     /* 아직 열려 있는 문의(새 상담·상담중·상담보류)를 이어 적는 것이면 문의 채널도 그 문의 것 (v373) — 끝난 상담에서 [＋ 새 상담] 은 매장 직접 방문부터 */
     if(INQ && d.channel && ['진행전','진행중','보류'].includes(d.result)){ const ch=(INQ.channels||[]).find(c=>c.label===d.channel);
       if(ch){ C_CHS=[ch.code]; cChSync(); if(ch.etc && d.ch_etc) $('c_ch_etc').value=d.ch_etc; renderInqChips(); } }
+    /* 열려 있는 문의를 이어 적는 것이면 그 문의의 제품(관심 모델)과 예상 금액도 이어받는다 (v608) — 제품에 일반가 자료가 있으면 예상 금액이 저절로 찬다 */
+    if(['진행전','진행중','보류'].includes(d.result)){ const am=$('c_amount');
+      if(am && !am.value.trim() && +d.expected>0){ am.value=Math.round(+d.expected).toLocaleString('ko-KR'); C_AMT_AUTO=''; C_AMT_NOTE='이 문의에 적혀 있던 예상 금액을 가져왔습니다 — 확인해 주세요'; cAmtHint(); }
+      if(!cModels().length){ try{ (await inqModels(d)).forEach(cModelAdd); }catch(e){} } }
     const list=[{id:d.id,ref:d.ref,at:d.at,result:d.result,done_at:d.done_at,handler:d.handler,channel:d.channel,interest:d.interest,model:d.model,content:d.content,bought:d.bought,callback_at:d.callback_at}].concat(d.others||[])
       .sort((a,b)=>String(b.at).localeCompare(String(a.at)));
     /* 고객 명부의 번호·과거 구매도 같이 (상담에 번호가 없던 건 · DPS 고객) (v292) */
@@ -7772,6 +7822,7 @@ function consultCollect(){
     if(C_PROOF==='추후' && !C_EV.proof_at) return cGo('c_proof_at','추후 가능이면 증빙 가능 날짜를 입력하세요');
     if(C_TYS.includes('wedding') && !C_EV.deliv) return cGo('c_deliv','혼수는 희망 배송일이 필수입니다'); }
   if(p.extra_dates.some(x=>!x.label||!x.date)) return cGo('c_xd_rows','추가 날짜는 이름과 날짜를 둘 다 적어 주세요');
+  if(!$('c_amount').value.trim()) return cGo('c_amount','예상 금액을 입력하세요 — 금액 얘기가 없었으면 0을 넣어 주세요');   /* 필수 (v608) · 0 은 '금액 얘기 없음' */
   return { p };
 }
 /* 상담 한 건 보내기 — 판매 완료면 구분만 같이 간다. 판매 내역은 DPS 판매가 이어 준다 (mvp_259 · 판매 입력을 따로 하지 않는다) */
@@ -7791,7 +7842,7 @@ function submitConsult(){
   const x=consultCollect(); if(!x) return;
   C_SAVE=x; const p=x.p;
   $('cSaveName').textContent=p.customer_name||$('c_name').value.trim()||'';
-  $('cSaveSum').innerHTML=[['채널',cChNames()+(cChEtcOn()&&$('c_ch_etc').value.trim()?' ('+$('c_ch_etc').value.trim()+')':'')],['관심 품목',p.interest_category],['콜백',p.callback_at?fmtWhen(p.callback_at).join(' '):'']]
+  $('cSaveSum').innerHTML=[['채널',cChNames()+(cChEtcOn()&&$('c_ch_etc').value.trim()?' ('+$('c_ch_etc').value.trim()+')':'')],['관심 품목',p.interest_category],['예상 금액',won(p.expected_amount||0)],['콜백',p.callback_at?fmtWhen(p.callback_at).join(' '):'']]
     .filter(r=>r[1]).map(r=>`<span><b>${r[0]}</b> ${esc(r[1])}</span>`).join('');
   segPick('cSaveKind', p.sale_kind||cKindVal()); $('cSaveSold').classList.toggle('hidden', p.result!=='구매완료'); cSavePick(p.result||'진행중');   /* 판매 완료는 스위치로 골랐을 때만 (v384) */
   $('cSaveDlg').classList.remove('hidden'); setTimeout(()=>{ const b=$('cSaveBtn'); if(b) b.focus(); },50);
@@ -7945,7 +7996,7 @@ const GCOLS={
       ['ch','문의 채널',124,'req core','sel','CH'],['ch_etc','기타 채널',120,'','text'],['ty','문의 유형',110,'req core','sel','TY'],['ev','행사일 (결혼·입주·이사)',150,'','date'],['deliv','희망 배송일',136,'','date'],
       ['proof','증빙 여부',112,'','sel',[['','-'],['가능','가능'],['불가능','불가능'],['추후','추후 가능']]],['proof_at','증빙 가능일',136,'','date'],['route','유입경로',150,'core','sel','RT'],
       ['cat','관심 품목',124,'req core','sel','CAT'],['detail','상세 관심 품목',170,'core wide'],['model','관심 모델',124],['res','상담 상태',100,'core','sel','RES'],
-      ['amount','예상 금액',108,'','amt'],['expect','구매 예정일',136,'','date'],
+      ['amount','예상 금액',108,'req core','amt'],['expect','구매 예정일',136,'','date'],
       ['buy_kind','판매 구분',92,'','sel',KIND_OPTS],
       ['next','다음 구매 관심 제품',150],['next_date','다음 구매 예정일',136,'','date'],['next_note','다음 구매 메모',160,'wide'],
       ['content','상담 내용',220,'core wide'],['cb_date','콜백 날짜',136,'','date'],['cb_time','콜백 시간',100,'','time'],
@@ -8023,6 +8074,7 @@ function gridCheck(pfx,r){
   const etc=((INQ&&INQ.channels)||[]).find(c=>c.code===r.ch&&c.etc); if(etc && !(r.ch_etc||'').trim()) return '기타 채널은 어디로 들어왔는지 [기타 채널] 칸에 적어 주세요';
   const tm=tyMeta(r.ty); if(tm.date_label && !r.ev) return `${tm.date_label}을 [행사일] 칸에 넣어 주세요 (${tm.label})`;
   if(tm.proof){ if(!r.proof) return '혼수·입주·이사는 [증빙 여부]를 골라 주세요'; if(r.proof==='추후' && !r.proof_at) return '추후 가능이면 [증빙 가능일]을 넣어 주세요'; if(r.ty==='wedding' && !r.deliv) return '혼수는 [희망 배송일]이 필수입니다'; }
+  if(String(r.amount??'').trim()==='') return '예상 금액을 입력하세요 — 금액 얘기가 없었으면 0';   /* 필수 (v608) */
   return '';
 }
 function gridRowP(pfx,r){
