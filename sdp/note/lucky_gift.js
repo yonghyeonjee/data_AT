@@ -61,7 +61,7 @@
     el.querySelector('.x').addEventListener('click', function () { set(false); });
     document.addEventListener('click', function (e) { if (el.className === 'open' && !el.contains(e.target)) set(false); });
     // 오른쪽 플로팅 메뉴 중 가장 위에 있는 것 바로 위로 — 메뉴가 접히고 펴지거나 화면 폭이 바뀌면 다시 잰다
-    var ANCH = ['.custom-floating-wrap', '.floating-help-btn', '#ssFloat', '#ssChatFab'];
+    var ANCH = ['.custom-floating-wrap', '.floating-help-btn', '#floatTopBtn', '#ssFloat', '#ssChatFab'];   // #floatTopBtn = 시흥몰 맨 위로 단추(내리면 상담 단추 위에 생긴다)
     function fit() {
       var top = null, right = null, vw = document.documentElement.clientWidth, vh = window.innerHeight;
       for (var i = 0; i < ANCH.length; i++) {
@@ -76,6 +76,13 @@
     }
     fit(); window.addEventListener('resize', fit); window.addEventListener('scroll', fit, { passive: true });
     document.addEventListener('click', function () { setTimeout(fit, 350); }); setInterval(fit, 1200);
+    // 메뉴 단추가 나타나거나 자리를 옮기면 바로 다시 잰다 (맨 위로 단추 · 구독센터 문의 바에 밀리는 단추)
+    document.addEventListener('transitionend', function (e) { if (!el.contains(e.target)) fit(); }, true);
+    if (window.MutationObserver) {
+      var mo = new MutationObserver(function () { fit(); setTimeout(fit, 400); });
+      for (var k = 0; k < ANCH.length; k++) { var n = document.querySelector(ANCH[k]); if (n) mo.observe(n, { attributes: true, attributeFilter: ['class', 'style'] }); }
+      var bb = document.getElementById('ssBubble'); if (bb) mo.observe(bb, { attributes: true, attributeFilter: ['class', 'style'] });
+    }
   }
   if (document.body) run(); else document.addEventListener('DOMContentLoaded', run);
 })();
