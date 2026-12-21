@@ -10,3 +10,7 @@
 --      end if;
 -- 2) mvp_400b: public.fn_store_order_unready — core.f_order_void_many 가 (3인자)·(4인자 기본값) 두 개라
 --    'is not unique' 오류 → 네 번째 인자 false 를 넣어 호출 (화면 [목록으로 되돌리기] 실패 고침)
+
+-- mvp_402 (2026-12-21) public.fn_store_order_preview(p_code text, p_id bigint) — 이카운트 양식 미리보기 (보내지 않음)
+--   core.f_order_body(p_id) 를 그대로 읽어 머리 칸(일자 · 거래처 · 담당자 · 출하창고 · 거래유형 · 구분 · 특이사항 · 모바일 · 주소 · 판매담당자 · 주문No. · 납기일자)
+--   과 품목 줄(품목코드 · 이카운트 품목명 · 규격 · 수량 · 단가 · 공급가액 · 부가세 · 적요)로 돌려준다. 권한 'order'. grant anon, authenticated, service_role.
