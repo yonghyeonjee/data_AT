@@ -869,6 +869,11 @@ details.salebox>summary .hint{margin-left:0;flex-basis:100%;padding-left:18px}
 .ecpv table{width:100%;border-collapse:collapse;margin-top:10px;font-size:calc(12.5px * var(--font-scale))}.ecpv th{background:#EEF1F8;text-align:left;padding:6px 8px;font-weight:600;white-space:nowrap}.ecpv td{border-top:1px solid #E5E8F0;padding:6px 8px;vertical-align:top}.ecpv td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .ecpv tr.miss td{background:#FFF0E3}.ecpv .pvnote{font-size:calc(12px * var(--font-scale));color:var(--muted);margin:0 0 8px}
 .ecpv .pvnav{display:flex;gap:8px;align-items:center}
+.ecireg{max-width:1080px!important}.ecireg .bd{max-height:72vh;overflow:auto;padding:0 20px 12px}.ecireg .ir-sec{margin-top:12px}.ecireg .ir-h{display:flex;gap:10px;align-items:center;margin-bottom:6px}.ecireg .ir-h small{color:var(--muted)}
+.ecireg textarea{width:100%;box-sizing:border-box;font-size:calc(12.5px * var(--font-scale));resize:vertical;background:#FAFBFC}
+.ecireg .ir-t{width:100%;border-collapse:collapse;font-size:calc(12.5px * var(--font-scale))}.ecireg .ir-t th{background:#F1F3F7;text-align:left;padding:6px 8px;white-space:nowrap}.ecireg .ir-t td{border-top:1px solid #E5E8F0;padding:6px 8px;vertical-align:top}
+.ecireg .ir-p small{display:block;color:var(--muted)}.ecireg .ir-cd{display:flex;gap:4px}.ecireg .ir-cd select{width:78px}.ecireg .ir-cd input{width:112px}.ecireg .ir-t input.in{padding:5px 8px;min-height:30px}.ecireg .ir-res small{display:block;color:var(--bad);max-width:220px}
+.ecireg .ft{display:flex;gap:8px;align-items:center;padding:12px 20px;border-top:1px solid #E5E8F0}.ecireg .ft small{color:var(--muted)}
 .ecpv{max-width:1180px!important}.ecform{display:grid;grid-template-columns:110px 1fr 120px 1fr;gap:7px 10px;align-items:center;background:#fff;border:1px solid #E3E6EE;border-radius:8px;padding:14px 16px}
 .ecform .el{color:#4B5563;font-size:calc(12.5px * var(--font-scale))}.ecform .ew{grid-column:2 / -1}
 .ecform .eb{display:block;border:1px solid #D5D9E2;border-radius:4px;padding:5px 9px;min-height:30px;box-sizing:border-box;font-size:calc(12.5px * var(--font-scale));background:#fff;word-break:break-all}
@@ -4622,7 +4627,7 @@ function renderSlList(){
 function slAllStore(on){ const all=slVisible(); all.slice(SL_PG*SL_PAGE(),(SL_PG+1)*SL_PAGE()).forEach(({r})=>{ if(r.ready){ on?SL_PICK.add(r.order_no):SL_PICK.delete(r.order_no); } }); renderSlList(); }
 function slRowStore(i,e){ if(e.target.tagName==='INPUT') return; const r=SL_ROWS[i]; if(!r||!r.ready) return; SL_PICK.has(r.order_no)?SL_PICK.delete(r.order_no):SL_PICK.add(r.order_no); renderSlList(); }
 /* ── 새 판 알림 — 열어 둔 화면이 옛 판이면 아래에 띠를 띄운다. 배포할 때 DC_BUILD 를 VERSION.txt 맨 위 번호로 ── */
-const DC_BUILD=591;
+const DC_BUILD=592;
 async function dcVerCheck(){ try{ if(document.hidden) return; const t=await (await fetch('/VERSION.txt?t='+Date.now(),{cache:'no-store'})).text(); const m=/^\uFEFF?\s*v(\d+)/.exec(t); if(!m) return; const n=Number(m[1]), seen=Number(sessionStorage.getItem('dc_seen_v')||0); if(n>Math.max(DC_BUILD,seen)) dcVerBar(n); }catch(e){} }
 function dcVerBar(n){ let b=document.getElementById('dcVerBar'); if(!b){ b=document.createElement('div'); b.id='dcVerBar'; b.setAttribute('role','status'); b.style.cssText='position:fixed;left:50%;bottom:84px;transform:translateX(-50%);z-index:9999;background:#14204F;color:#fff;padding:10px 12px 10px 16px;border-radius:14px;box-shadow:0 8px 28px rgba(0,0,0,.28);font-size:14px;display:flex;gap:10px;align-items:center;max-width:92vw'; document.body.appendChild(b); }
   b.innerHTML=`<span>화면이 새 판(v${n})으로 바뀌었습니다 — 입력 중인 것을 저장한 뒤 눌러 주세요</span><button type="button" onclick="dcVerGo(${n})" style="min-height:40px;padding:0 14px;border-radius:10px;border:0;background:#fff;color:#14204F;font-weight:800;white-space:nowrap;cursor:pointer">새로 고침</button><button type="button" aria-label="닫기" onclick="sessionStorage.setItem('dc_seen_v',${n});this.parentNode.remove()" style="min-width:40px;min-height:40px;border:0;background:transparent;color:#fff;font-size:18px;cursor:pointer">✕</button>`; }
@@ -4685,11 +4690,59 @@ function oxCodeNote(d){ const e=$('sl_codeNote'); if(e){ e.classList.add('hidden
   if(fb) fb.classList.add('hidden'); const fn0=$('sl_fixNote'); if(fn0) fn0.remove();
   fx.classList.toggle('ox-fxv',!!(fi.ckN+fi.nwN));
   fx.innerHTML=!(fi.ckN+fi.nwN)?'없음':(fi.ckN?`<div class="ox-fx1 c1"><b>① 코드 확인 ${fi.keys.length}개 모델</b><small>주문 ${fi.ckN}건 · 이카운트에 품목은 있음 — 코드를 골라 [확인]하면 바로 보낼 수 있음</small><button class="btn sm pri" onclick="oxCodeHere()">코드 맞추기</button></div>`:'')
-    +(fi.nwN?`<div class="ox-fx1 c2"><b>② 이카운트에 없는 상품 ${fi.items.length}개</b><small>주문 ${fi.nwN}건 · 이카운트에 품목을 먼저 등록한 뒤 [품목 다시 읽기]</small><button class="btn sm" onclick="oxNewXls('sl')">등록용 엑셀</button><ul class="ox-fxl">${fi.items.map(x=>'<li>'+esc(oxItemLine(x))+'</li>').join('')}</ul><div class="ox-fxb"><button type="button" class="btn sm ghost" onclick="oxItemCopy()">목록 복사</button><button type="button" class="btn sm ghost" id="ox_isync" onclick="oxItemSync()">이카운트 품목 다시 읽기</button></div></div>`:''); if(ft) ft.classList.toggle('need',!!(miss||amb)); }
+    +(fi.nwN?`<div class="ox-fx1 c2"><b>② 이카운트에 없는 상품 ${fi.items.length}개</b><small>주문 ${fi.nwN}건 · 이카운트에 품목을 먼저 등록한 뒤 [품목 다시 읽기]</small><button class="btn sm" onclick="oxNewXls('sl')">등록용 엑셀</button><ul class="ox-fxl">${fi.items.map(x=>'<li>'+esc(oxItemLine(x))+'</li>').join('')}</ul><div class="ox-fxb"><button type="button" class="btn sm ghost" onclick="oxItemPop()">목록 복사 · 등록</button><button type="button" class="btn sm ghost" id="ox_isync" onclick="oxItemSync()">이카운트 품목 다시 읽기</button></div></div>`:''); if(ft) ft.classList.toggle('need',!!(miss||amb)); }
 /* 코드 맞추기를 이 화면 안에서 — 코드 확인(/store/code/) 화면을 그대로 창으로 띄운다 (양식 같음 · 저장도 그쪽 그대로). 닫으면 목록을 다시 읽는다 (v557) */
 /* v578 이카운트에 없는 상품 — 복사해 바로 붙여 넣을 글 · 품목 다시 읽기 (mvp_400 fn_store_ec_item_sync · 1분 안에 cron 이 읽음) */
 function oxItemLine(x){ const m=String(x.model||'').trim(), p=String(x.product||'').replace(/^[\s┗]+/,'').trim(); return (m&&p.toUpperCase().indexOf(m.toUpperCase())<0?m+' · ':'')+p.slice(0,60)+' (주문 '+x.n+'줄)'; }
 function oxItemText(items){ items=items||oxNewSl(); return '이카운트에 품목코드가 없는 '+items.map(x=>String(x.model||x.product||'').replace(/^[\s┗]+/,'').trim().slice(0,30)).join(', ')+' 관련 주문은 처리되지 않았습니다.\n아래 내용을 이카운트 품목으로 등록 후 다시 시도해 주시기 바랍니다.\n\n품목명\t규격(모델명)\t주문 줄\n'+items.map(x=>[String(x.product||'').replace(/^[\s┗]+/,'').trim(),String(x.model||''),x.n].join('\t')).join('\n'); }
+/* v592 [목록 복사 · 등록] 레이어 — 안내 글 복사 + 이카운트 품목 등록(SaveBasicProduct) → 성공한 것만 데이터센터에도 (mvp_404) */
+let OX_IREG=null;
+function oxItemGuess(x){ const p=String(x.product||'').replace(/^[\s┗]+/,'').trim(); const m=String(x.model||'').trim()||((p.toUpperCase().match(/[A-Z]{2,}[-]?[A-Z0-9]*[0-9][A-Z0-9-]{2,}/)||[])[0]||''); return {name:(m||p).slice(0,100), spec:''}; }
+async function oxItemPop(items){ items=items||oxNewSl(); if(!items.length) return toast('이카운트에 없는 상품이 없습니다','ok');
+  document.querySelectorAll('.ecdlg-mask.ireg').forEach(m=>m.remove());
+  const mask=document.createElement('div'); mask.className='ecdlg-mask ireg';
+  const close=()=>{ mask.remove(); document.removeEventListener('keydown',onKey,true); };
+  const onKey=e=>{ if(e.key==='Escape'){ e.stopPropagation(); close(); } }; document.addEventListener('keydown',onKey,true);
+  mask.addEventListener('click',e=>{ if(e.target===mask) close(); });
+  let nx={}; try{ nx=(await rpc('fn_store_item_reg_info',{p_code:CODE})).next||{}; }catch(e){}
+  const PF=['AT','CLT','MLT','INK','PRT','DMFP','AS','AC','AX','DT'].filter(p=>nx[p]);
+  const used={}; const nextOf=p=>{ const base=nx[p]; if(!base) return ''; const n0=parseInt(base.split('-')[1],10); const k=used[p]||0; used[p]=k+1; return p+'-'+String(n0+k).padStart(5,'0'); };
+  const rows=items.map(x=>{ const g=oxItemGuess(x); return {x, pf:'AT', code:nextOf('AT'), name:g.name, spec:g.spec, on:true}; });
+  OX_IREG={rows,nx,used};
+  const txt=oxItemText(items);
+  mask.innerHTML=`<div class="ecdlg ecireg" role="dialog" aria-modal="true">
+   <div class="hd"><div><h4>이카운트에 없는 상품 ${items.length}개</h4><p>안내 글을 복사해 보내거나, 아래에서 바로 <b>이카운트와 데이터센터에 품목 등록</b>합니다</p></div></div>
+   <div class="bd">
+    <div class="ir-sec"><div class="ir-h"><b>① 안내 글</b><button type="button" class="btn sm" id="ir_copy">복사</button></div><textarea class="in" id="ir_txt" rows="6" readonly>${esc(txt)}</textarea></div>
+    <div class="ir-sec"><div class="ir-h"><b>② 품목 등록</b><small>품목코드는 다음 빈 번호로 채워 둡니다 · 품목명은 보통 모델명 · 품목구분 상품 · 단위 EA · 그룹 00001</small></div>
+     <table class="ir-t"><thead><tr><th></th><th>샵링커 상품</th><th>품목코드</th><th>품목명</th><th>규격</th><th>결과</th></tr></thead><tbody>${rows.map((r,i)=>`<tr data-i="${i}"><td><input type="checkbox" class="ir-on" checked></td>
+       <td class="ir-p">${esc(String(r.x.product||'').replace(/^[\s┗]+/,'').slice(0,70))}<small>주문 ${r.x.n}줄${r.x.option?' · '+esc(String(r.x.option).slice(0,30)):''}</small></td>
+       <td><div class="ir-cd"><select class="in ir-pf">${PF.map(p=>`<option${p===r.pf?' selected':''}>${p}</option>`).join('')}</select><input class="in ir-code" value="${esc(r.code)}" maxlength="11"></div></td>
+       <td><input class="in ir-name" value="${esc(r.name)}" maxlength="100"></td><td><input class="in ir-spec" value="" maxlength="100" placeholder="(비움)"></td><td class="ir-res"></td></tr>`).join('')}</tbody></table>
+    </div>
+   </div>
+   <div class="ft"><small id="ir_msg">이카운트에 먼저 등록하고, 성공한 품목만 데이터센터에 넣습니다 (1분 안)</small><span style="flex:1"></span><button type="button" class="btn sm ghost" data-x="1">닫기</button><button type="button" class="btn sm" id="ir_go">선택한 품목 등록</button></div></div>`;
+  document.body.appendChild(mask);
+  mask.querySelector('[data-x]').onclick=close;
+  mask.querySelector('#ir_copy').onclick=()=>{ const ta=mask.querySelector('#ir_txt'); ta.removeAttribute('readonly'); ta.select(); let ok=false; try{ ok=document.execCommand('copy'); }catch(e){} ta.setAttribute('readonly',''); if(!ok&&navigator.clipboard) navigator.clipboard.writeText(ta.value).then(()=>toast('복사했습니다','ok')); else toast(ok?'복사했습니다 — 메신저나 엑셀에 붙여 넣으세요':'복사하지 못했습니다 — 글을 직접 골라 복사하세요',ok?'ok':'bad'); };
+  mask.querySelectorAll('.ir-pf').forEach(sel=>sel.onchange=()=>{ const tr=sel.closest('tr'); tr.querySelector('.ir-code').value=nextOf(sel.value); });
+  let armed=false; const go=mask.querySelector('#ir_go');
+  go.onclick=async()=>{ const pick=[...mask.querySelectorAll('tbody tr')].filter(tr=>tr.querySelector('.ir-on').checked).map(tr=>({code:tr.querySelector('.ir-code').value.trim().toUpperCase(),name:tr.querySelector('.ir-name').value.trim(),spec:tr.querySelector('.ir-spec').value.trim(),tr}));
+    if(!pick.length) return toast('등록할 품목을 체크하세요','bad');
+    if(!armed){ armed=true; go.textContent=`한 번 더 누르면 ${pick.length}개를 이카운트에 등록합니다`; go.classList.add('warn'); setTimeout(()=>{ if(armed){ armed=false; go.textContent='선택한 품목 등록'; go.classList.remove('warn'); } },6000); return; }
+    armed=false; go.disabled=true; go.classList.remove('warn'); go.textContent='등록 요청 중…';
+    let id; try{ id=(await rpc('fn_store_item_register',{p_code:CODE,p_rows:pick.map(({tr,...r})=>r)})).id; }catch(e){ toast(String(e.message||e),'bad'); go.disabled=false; go.textContent='선택한 품목 등록'; return; }
+    pick.forEach(p=>{ p.tr.querySelector('.ir-res').innerHTML='<span class="st">대기</span>'; p.tr.querySelectorAll('input,select').forEach(el=>el.disabled=true); });
+    const msg=mask.querySelector('#ir_msg'); msg.textContent='이카운트에 등록하는 중 — 1분쯤 걸립니다';
+    for(let k=0;k<30;k++){ await new Promise(r=>setTimeout(r,5000)); if(!document.body.contains(mask)) break;
+      let s; try{ s=await rpc('fn_store_item_reg_status',{p_code:CODE,p_id:id}); }catch(e){ continue; }
+      if(s.status==='run') msg.textContent='이카운트에 등록하는 중…';
+      if(s.status==='done'){ const res=s.result||[]; let ok=0;
+        res.forEach(r=>{ const p=pick.find(x=>x.code===r.code); if(!p) return; if(r.ok) ok++; p.tr.querySelector('.ir-res').innerHTML=r.ok?'<span class="st ok">등록됨</span>':`<span class="st bad">실패</span><small>${esc(r.msg||'')}</small>`; });
+        msg.textContent=ok===res.length?`${ok}개 모두 이카운트와 데이터센터에 등록했습니다 — 발송 목록을 다시 읽습니다`:`${ok}개 등록 · ${res.length-ok}개 실패 — 실패 이유를 보고 고친 뒤 다시 등록하거나 [등록용 엑셀]로 올리세요`;
+        go.textContent='끝'; if(ok&&typeof loadSlList==='function') loadSlList(); return; } }
+    msg.textContent='아직 끝나지 않았습니다 — 잠시 뒤 [이카운트 품목 다시 읽기]로 확인하세요'; go.textContent='확인 대기'; };
+}
 async function oxItemCopy(items){ const t=oxItemText(items); try{ await navigator.clipboard.writeText(t); toast('복사했습니다 — 메신저나 엑셀에 붙여 넣으세요','ok'); }catch(e){ const ta=document.createElement('textarea'); ta.value=t; document.body.appendChild(ta); ta.select(); try{ document.execCommand('copy'); toast('복사했습니다','ok'); }catch(e2){ toast('복사하지 못했습니다','bad'); } ta.remove(); } }
 let OX_ISYNC=false;
 async function oxItemSync(){ if(OX_ISYNC) return; OX_ISYNC=true; const b=()=>$('ox_isync'), say=t=>{ const x=b(); if(x){ x.disabled=true; x.textContent=t; } };
@@ -4749,7 +4802,7 @@ async function slMakeStore(send){
     if(sk.length && sk0) sk0.innerHTML=`<b>건너뛴 주문 ${sk.length}건</b>${sk.map(x=>`<div>${esc(x.order_no)} — ${esc(x.reason||'')}</div>`).join('')}`;
     SL_PICK.clear(); STK_LOADED=false; OR_LAST=null; await loadSlList(); loadOrRecent();
     /* v578 같은 기간에 이카운트 품목이 없어 못 보낸 주문이 있으면 알린다 (복사해 붙여 넣을 수 있게) */
-    const nw=oxNewSl(); if(nw.length && sk0){ sk0.insertAdjacentHTML('beforeend', `<div class="ox-nwmsg"><pre>${esc(oxItemText(nw))}</pre><div class="ox-fxb"><button type="button" class="btn sm" onclick="oxItemCopy()">이 안내 복사</button><button type="button" class="btn sm" onclick="oxItemSync()">등록했으면 — 이카운트 품목 다시 읽기</button></div></div>`); }
+    const nw=oxNewSl(); if(nw.length && sk0){ sk0.insertAdjacentHTML('beforeend', `<div class="ox-nwmsg"><pre>${esc(oxItemText(nw))}</pre><div class="ox-fxb"><button type="button" class="btn sm" onclick="oxItemCopy()">이 안내 복사</button><button type="button" class="btn sm" onclick="oxItemPop()">이카운트에 품목 등록</button><button type="button" class="btn sm" onclick="oxItemSync()">등록했으면 — 이카운트 품목 다시 읽기</button></div></div>`); }
     const ids=r.ids||[];
     if(send && ids.length && PERMS.includes('send')) ecSend({count:ids.length, ids, run:x=>rpc('fn_store_order_send',{p_code:CODE,p_ids:x}), onDone:()=>{ oxTab('status'); }});
     else if(ids.length){ toast('전송 대기로 만들어 두었습니다 — 이카운트엔 아직 안 올라갔습니다','ok'); if(sk0) sk0.insertAdjacentHTML('afterbegin', `<div class="ox-nwmsg" style="background:#FFF8E6;border-left-color:#C99A06"><b>전송 대기 ${ids.length}건을 만들었습니다 — 이카운트엔 아직 안 올라갔습니다</b><div class="ox-fxb"><button type="button" class="btn sm" onclick="orPreview(${JSON.stringify(ids)},0)">이카운트 양식 보기</button><button type="button" class="btn sm ghost" onclick="oxTab('status')">발송 현황으로</button></div></div>`); }

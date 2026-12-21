@@ -20,3 +20,11 @@
 --   예: 옵션 '토너 MLT-K200L 1+1 (3,000매)' → MLT-00097 MLT-K200L 1+1 · 옵션 '토너 CLT-K2430L (검정)'(4색 세트 상품에서 검정만) → CLT-00329
 --   결과: 12/08~12/21 확인 필요 0건 (전 2건). 10/01~ 옵션별 결과 훑어 봄 — 단품 · 1+1 · 재생 각각 맞게.
 -- mvp_402b (2026-12-21) fn_store_order_preview 를 VOLATILE 로 — pii.f_get 이 읽기 기록을 남겨 STABLE 에서 'read-only transaction' 오류
+
+-- mvp_404 (2026-12-21) 상담센터에서 이카운트 품목 등록 — DB 에는 이미 적용됨
+--   ec.api_def 'product_save' = /OAPI/V2/InventoryBasic/SaveBasicProduct (ProductList[].BulkDatas: PROD_CD · PROD_DES · SIZE_DES · UNIT · PROD_TYPE · CLASS_CD)
+--   ec.item_reg_req (요청 줄 · RLS 켬) · public.fn_store_item_reg_info(p_code) 머리글자별 다음 번호
+--   public.fn_store_item_register(p_code, p_rows) 형식·중복 검사 후 요청만 남김 (권한 order · 20개까지)
+--   public.fn_store_item_reg_status(p_code, p_id) · core.f_item_reg_run() + pg_cron 'ecount-item-register' (* * * * *)
+--     이카운트 등록 성공한 품목만 inv.item 에 넣고, 끝나면 ec_item_sync_req 로 품목 전체 다시 읽기
+--   이카운트에서 이 API 를 아직 '사용 신청(검증)' 하지 않았으면 실패 이유가 화면에 나온다 → [등록용 엑셀] 로 대신
