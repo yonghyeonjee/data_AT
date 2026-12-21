@@ -5488,9 +5488,9 @@ async function loadStats(){
   /* 온라인 문의(폼으로 들어온 문의) / 매장 입력(상담센터에서 직접 입력) — 서버 src.online · src.store (mvp_404) */
   const srcOf=(x,k)=>((x&&x.src&&x.src[k])||{total:0,open:0,hold:0,done:0,reject:0,bought:0,quoted:0,rate:0});
   const srcMini=x=>(x&&x.src)?`<small><span class="s-on">온라인 ${srcOf(x,'online').total}</span> · <span class="s-st">매장 ${srcOf(x,'store').total}</span></small>`:'';
-  const kpi=`<div class="home-kpi k6" style="margin:0 0 12px"><button><div class="v">${t.total||0}</div><div class="k">문의</div></button><button class="ok"><div class="v">${t.bought||0}</div><div class="k">구매 (계약)</div></button><button class="${Number(t.rate)>=30?'ok':''}"><div class="v">${t.rate||0}%</div><div class="k">구매 성공률</div></button><button class="${Number(t.open)>0?'warn':''}"><div class="v">${t.open||0}</div><div class="k">진행 중</div></button><button title="희망 금액을 적어 둔 고객 수 (판매 전) · 같은 고객은 한 번만 셉니다"><div class="v">${t.quoted||0}</div><div class="k">금액등록 고객</div></button><button class="amt" title="금액등록 고객이 적어 둔 희망 금액을 모두 더한 값 (아직 판매 전)"><div class="v">${won(t.qamount||0)}</div><div class="k">희망 금액 합계</div></button></div>
+  const kpi=`<div class="home-kpi k6" style="margin:0 0 12px"><button><div class="v">${t.total||0}</div><div class="k">문의</div></button><button class="ok"><div class="v">${t.bought||0}</div><div class="k">구매 (계약)</div></button><button class="${Number(t.rate)>=30?'ok':''}"><div class="v">${t.rate||0}%</div><div class="k">구매 성공률</div></button><button class="${Number(t.open)>0?'warn':''}"><div class="v">${t.open||0}</div><div class="k">진행 중</div></button><button onclick="stAmtList()" title="희망 금액을 적어 둔 고객 수 (판매 전) · 같은 고객은 한 번만 셉니다 — 누르면 아래에 목록"><div class="v">${t.quoted||0}</div><div class="k">금액등록 고객</div></button><button class="amt" onclick="stAmtList()" title="금액등록 고객이 적어 둔 희망 금액을 모두 더한 값 (아직 판매 전) — 누르면 아래에 목록"><div class="v">${won(t.qamount||0)}</div><div class="k">희망 금액 합계</div></button></div>
     ${t.src?`<div class="st-fail">문의 <b>${t.total||0}</b>건 = <span class="s-on">온라인 문의 <b>${srcOf(t,'online').total}</b></span> · <span class="s-st">매장 입력 <b>${srcOf(t,'store').total}</b></span><span style="margin-left:auto">구매 <b>${t.bought||0}</b> = <span class="s-on">온라인 문의 <b>${srcOf(t,'online').bought}</b></span> · <span class="s-st">매장 입력 <b>${srcOf(t,'store').bought}</b></span></span></div>`:''}
-    <div class="st-fail">금액등록 <b>${t.quoted||0}</b>명 = 희망 금액을 적어 둔 고객(아직 판매 전) · 희망 금액 합계는 그 고객들의 금액을 더한 값</div>
+    <div class="st-fail">금액등록 <b>${t.quoted||0}</b>명 = 희망 금액을 적어 둔 고객(아직 판매 전) · 희망 금액 합계는 그 고객들의 금액을 더한 값<span style="margin-left:auto"><a href="javascript:void 0" onclick="stAmtList()">금액등록 내역 보기 ↓</a></span></div>
     <div class="st-fail">비계약 <b>${nonbuy}</b>건 = 보류 <b>${t.hold||0}</b> · 완료(구매 없음) <b>${t.done||0}</b> · 거절 <b>${t.reject||0}</b><span style="margin-left:auto">진행 중 <b>${t.open||0}</b> = 아직 새 문의이거나 상담 중</span></div>`;
   const graphs=`<div class="stg"><div class="g"><div class="gt">${pl(grain)}별 문의 → 구매<span class="lg"><span><i style="background:#B7DDD8"></i>문의</span><span><i style="background:#0F766E"></i>구매</span></span></div>${stBars(P,fmtP)}</div><div class="g"><div class="gt">채널별</div>${stHBars(C)}</div></div>`;
   const th='<th>구분</th><th class="num">문의</th><th class="num">진행중</th><th class="num">보류</th><th class="num">완료</th><th class="num">거절</th><th class="num" title="희망 금액을 적어 둔 고객 수 (판매 전)">금액등록</th><th class="num">구매</th><th class="num">성공률</th>';
@@ -5517,7 +5517,7 @@ async function loadStats(){
     h:tbl('<th>상담 방법</th><th class="num">문의</th><th class="num">구매</th><th class="num">성공률</th>', M.map(x=>`<tr><td>${esc(x.m)}</td><td class="num">${x.total}</td><td class="num"><b>${x.bought}</b></td><td class="num">${rate(x)}</td></tr>`).join(''))});
   /* 입력 내역 — 이 기간·범위에 들어온 상담 한 줄씩 (담당자들이 '입력한 거 어디서 보냐' — mvp_259). 탭을 열 때 불러온다 */
   ST_EN={who, scope, off:0, flt:ST_EN.flt||'all'};
-  panes.push({k:'entries', l:'입력 내역', n:t.total||0, h:`<div class="seg sm cflt" id="ste_flt" role="group" aria-label="거르개" style="margin:0 0 8px"><button type="button" data-v="all" class="on">전체 <i>0</i></button><button type="button" data-v="sold">판매 완료 <i>0</i></button><button type="button" data-v="need">전표 미확인 <i>0</i></button></div><div class="list" id="steList"><div class="empty">불러오는 중…</div></div><div id="ste_pg"></div>`});
+  panes.push({k:'entries', l:'입력 내역', n:t.total||0, h:`<div class="seg sm cflt" id="ste_flt" role="group" aria-label="거르개" style="margin:0 0 8px"><button type="button" data-v="all" class="on">전체 <i>0</i></button><button type="button" data-v="sold">판매 완료 <i>0</i></button><button type="button" data-v="need">전표 미확인 <i>0</i></button><button type="button" data-v="amt" title="희망 금액을 적어 둔 상담 (아직 판매 전)">금액등록 <i>0</i></button></div><div class="list" id="steList"><div class="empty">불러오는 중…</div></div><div id="ste_pg"></div>`});
   ST_PANES=panes; if(!panes.some(x=>x.k===ST_TAB)) ST_TAB=panes[0].k;
   box.innerHTML=kpi+graphs+`<div class="st-dt">자세히 보기 <small>탭을 누르면 표가 바뀝니다</small></div><div class="sttabs" id="stTabs" role="tablist" aria-label="상담 현황 표"></div><div id="stPane" role="tabpanel"></div>`;
   stTabPaint();
@@ -5536,11 +5536,13 @@ async function stEntries(off){
   let d; try{ d=await rpc('fn_store_sale_consults',{p_code:CODE,p_state:ST_EN.flt||'all',p_from:periodOf('st').from,p_to:periodOf('st').to,
                                                 p_handler: ST_EN.who===''?'':ME, p_scope:ST_EN.scope||null, p_limit:pgSize('ste'), p_offset:ST_EN.off}); }
   catch(e){ box.innerHTML=`<div class="empty">${esc(e.message)}</div>`; return; }
-  const c=d.counts||{}; segPick('ste_flt', ST_EN.flt||'all'); segCount('ste_flt',{all:c.all, sold:c.sold, need:c.need});
+  const c=d.counts||{}; segPick('ste_flt', ST_EN.flt||'all'); segCount('ste_flt',{all:c.all, sold:c.sold, need:c.need, amt:c.amt});
   box.innerHTML=(d.rows||[]).length ? d.rows.map(x=>skRowHtml(x)).join('') : '<div class="empty">이 기간에 입력된 상담이 없습니다</div>';
   $('ste_pg').innerHTML = Number(d.total) > pgSize('ste') ? `<div class="pager">${pgBar('ste', Math.floor(ST_EN.off/pgSize('ste')), Number(d.total), 'stEnGo')}</div>` : '';
 }
 function stEnGo(p){ stEntries(p*pgSize('ste')); }
+/* 금액등록 내역 (mvp_407) — 카드 [금액등록 고객]·[희망 금액 합계] 를 누르면 자세히 보기 › 입력 내역 을 [금액등록] 거르개로 연다 */
+function stAmtList(){ ST_EN.flt='amt'; ST_EN.off=0; ST_TAB='entries'; stTabPaint(); setTimeout(()=>{ const el=$('stTabs'); if(el) el.scrollIntoView({behavior:'smooth',block:'start'}); },60); }
 function stTab(k){ ST_TAB=k; stTabPaint(); }
 /* ═══ 판매 완료 · 전표 미확인 (mvp_259) ═══
    상담에서 [판매 완료] + 구분만 고르면 판매 날짜·제품·금액은 DPS 판매가 고객명·전화번호로 이어 준다(core.f_consult_link_sales).
@@ -5579,8 +5581,9 @@ const skDt=v=>v?String(new Date(v).toLocaleDateString('sv-SE',{timeZone:'Asia/Se
 /* 한 줄 — 상태 · 고객 · 상담일 · 구분 / 채널 · 유형 · 관심 / 이어진 DPS 판매 */
 function skRowHtml(x,o){ o=o||{};
   const st = x.st && x.st!=='other' ? SK_ST[x.st] : null;
-  const res = st ? `<span class="tag ${st[0]==='bad'?'new':st[0]==='warn'?'hold':'buy'}">${st[1]}</span>` : `<span class="tag">${esc((RES_UI[x.result]||[0,x.result])[1])}</span>`;
+  let res = st ? `<span class="tag ${st[0]==='bad'?'new':st[0]==='warn'?'hold':'buy'}">${st[1]}</span>` : `<span class="tag">${esc((RES_UI[x.result]||[0,x.result])[1])}</span>`;
   const od = x.order;
+  if(Number(x.expected)>0 && x.result!=='구매완료' && !od) res+=` <span class="tag amt" title="희망 금액 ${won(x.expected)} (판매 전)">금액등록 ${won(x.expected)}</span>`;   /* mvp_407 */
   const sale = od ? `<div class="meta sksale">✅ ${skSrcNm(od.src)} <b>${skDt(od.at)}</b>${od.product?` · ${esc(String(od.product).slice(0,60))}`:''}${od.amount!=null?` · <b>${won(od.amount)}</b>`:''}${od.no?` <small>#${esc(od.no)}</small>`:''}</div>`
     : x.st==='need' ? `<div class="meta" style="color:var(--bad,#B3261E)">판매 내역(DPS·이카운트)에서 이 고객 이름·전화번호의 판매를 못 찾았습니다 — ${o.acts?'[판매 고르기]로':'<a href="javascript:void 0" onclick="goTab(\'salechk\')">전표 미확인</a>에서'} 맞는 판매를 고르고, 판매가 아니었으면 [판매 아님]</div>`
     : x.st==='wait' ? `<div class="meta" style="color:var(--warn,#8A5D00)">DPS 는 아침에 전날까지 들어옵니다 — 기다리면 저절로 이어집니다</div>` : '';
