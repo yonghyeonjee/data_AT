@@ -587,7 +587,7 @@ body.show{background:radial-gradient(55% 65% at 30% 55%,rgba(80,185,230,.55),tra
         <li><i>02</i><div><span class="st">STEP 2</span><br><b>매장 방문 · 상담 완료</b><span class="plus">2장</span><p>구독 상담 네이버페이 1만원 · 혼수·입주·이사 상담 와인 (성인 확인 후)</p></div></li>
         <li><i>03</i><div><span class="st">STEP 3</span><br><b>구매 예약</b><span class="plus">2장</span><p>구매 예약 시</p></div></li>
         <li><i>04</i><div><span class="st">STEP 4</span><br><b>구매 완료</b><span class="plus">3장</span><p>구매 완료 시</p></div></li>
-        <li><i>05</i><div><span class="st">STEP 5</span><br><b>세부 내용</b><span class="plus g">추첨 대상</span><p>관심 상품군 등록 + 마케팅 정보 수신 동의</p></div></li>
+        <li><i>05</i><div><span class="st">STEP 5</span><br><b>세부 내용</b><span class="plus g">추첨 대상</span><p>관심 상품군 · 배송 주소 등록 + 마케팅 정보 수신 동의</p></div></li>
         <li><i>06</i><div><span class="st">STEP 6</span><br><b>1월 31일 럭키드로우</b><span class="plus g">자동 참여</span><p>추첨 대상 고객의 행운권 모두 참여 · 결과는 이 화면에서 확인 (1인 1경품)</p></div></li>
       </ol>
     </section>
@@ -759,7 +759,7 @@ const RULE_DS={join:'이 화면 또는 매장 · 전화 · 카카오 등록',con
 const MEM_NOTE='삼성멤버십 가입 시 휴대폰 인증이 필요하여 통화나 방문이 필요할 수 있습니다.';
 /* 추첨 대상에 삼성멤버십(DPS)이 필요한지 — 행사 설정 need.member (mvp_402 부터 행사 1 은 필요 없음) */
 const NEED_MEM=()=>!(EV&&EV.need&&EV.need.member===false);
-const needTxt=()=>'관심 상품군 등록'+(NEED_MEM()?' + 삼성멤버십 회원':'')+' + 마케팅 정보 수신 동의';
+const needTxt=()=>'관심 상품군 · 배송 주소 등록'+(NEED_MEM()?' + 삼성멤버십 회원':'')+' + 마케팅 정보 수신 동의';
 /* 시작 월이 남은 항목(mvp_391 — 구매 완료 1월부터)은 '(1월부터)' */
 const ruleFrom=r=>r&&r.now===false&&r.from?` (${Number(String(r.from).slice(5,7))}월부터)`:'';
 function ruleTxt(){ return (EV&&EV.rules||[]).map(r=>`<b>${esc(r.label)} ${r.n}장</b>${ruleFrom(r)}`).join(' · '); }
@@ -771,7 +771,7 @@ function renderHow(){
     +li(`${fmtD(EV.draw_date)||'1월 31일'} 럭키드로우`,'자동 참여','추첨 대상 고객의 행운권 모두 참여 · 결과는 이 화면에서 확인 (1인 1경품)',true);
   $('joinLead').innerHTML=rs.map(r=>`${esc(r.code==='join'?'등록':r.code==='consult'?'매장 상담 완료':r.label)} 시 <b>${r.n}장</b>${ruleFrom(r)}`).join(' · ')+` · 추첨 <b>${fmtD(EV.draw_date)||'1월 31일'}</b>`;
 }
-/* 추첨 대상 알림 + 세부 내용 등록 (관심 상품군 필수 · 주소 선택 · 삼성멤버십 · 마케팅 동의) — mvp_390 주소 선택 */
+/* 추첨 대상 알림 + 세부 내용 등록 (관심 상품군 필수 · 배송 주소 필수 mvp_412 · 삼성멤버십 · 마케팅 동의) — mvp_390 주소 선택 */
 const ICATS=['TV','냉장고','김치냉장고','세탁기·건조기','에어컨','식기세척기','청소기','공기청정기','정수기','에어드레서','인덕션·오븐','휴대폰·PC','기타'];
 function renderNeed(){
   const box=$('needBox'); if(!ME||!EV||EV.drawn){ box.hidden=true; return; }
@@ -781,7 +781,7 @@ function renderNeed(){
   const row=(ok,t,d)=>`<li class="${ok?'y':''}"><i>${ok?'✓':'!'}</i><div><b>${t}</b><span>${d}</span></div></li>`;
   const nm=NEED_MEM();
   let h=`<b class="t">추첨을 위해 세부 내용을 등록해 주세요</b><div class="d">행운권은 그대로 · 아래 ${nm?3:2}가지 충족 시 추첨 대상</div><ul class="nl">`
-    +row(n.detail,'세부 내용',n.detail?'관심 상품군 등록 완료':'관심 상품군 선택 (주소는 선택)')
+    +row(n.detail,'세부 내용',n.detail?'관심 상품군 · 배송 주소 등록 완료':'관심 상품군 · 당첨 경품 배송 주소')
     +(nm?row(n.member,'삼성멤버십 회원',n.member?'회원 확인 완료':'매장에서 회원 확인 후 표시'):'')
     +row(n.marketing,'마케팅 정보 수신 동의',n.marketing?'동의 완료':'아래에서 동의')+'</ul>';
   if(!n.detail||!n.marketing) h+=detailForm(n);
@@ -793,7 +793,7 @@ function detailForm(n){
   let h='<div class="f dform">';
   if(!n.detail){
     h+=`<label>관심 있는 상품군 <small style="color:var(--tx2)">(여러 개 선택)</small></label><div class="ichips" id="dCats">${ICATS.map(c=>`<button type="button" data-v="${esc(c)}" onclick="this.classList.toggle('on')">${esc(c)}</button>`).join('')}</div>`
-      +`<label for="dAdr">주소 <small style="color:var(--tx2)">(선택 · 삼성멤버십 가입 시 필요 · 모르면 비워 두기)</small></label><div class="adr"><input class="in" id="dAdr" autocomplete="street-address" maxlength="150" placeholder="도로명 주소"><button type="button" class="btn ghost sm" onclick="adrFind()">주소 찾기</button></div>`
+      +`<label for="dAdr">배송 주소 <small style="color:var(--tx2)">(필수 · 당첨 경품 배송용)</small></label><div class="adr"><input class="in" id="dAdr" autocomplete="street-address" maxlength="150" placeholder="도로명 주소"><button type="button" class="btn ghost sm" onclick="adrFind()">주소 찾기</button></div>`
       +`<input class="in" id="dAdr2" maxlength="50" placeholder="상세 주소 (동 · 호수)" style="margin-top:6px">`;
   }
   if(!n.member&&NEED_MEM()){
@@ -819,6 +819,7 @@ async function detailSave(){
     d.interest=[...document.querySelectorAll('#dCats button.on')].map(b=>b.dataset.v);
     d.address=[$('dAdr').value.trim(),$('dAdr2').value.trim()].filter(Boolean).join(' ');
     if(!d.interest.length) return $('dErr').textContent='관심 있는 상품군을 하나 이상 골라 주세요';
+    if(!$('dAdr').value.trim()) return $('dErr').textContent='당첨 경품 배송을 위해 주소를 적어 주세요';
   }
   if(!n.member){ const b=document.querySelector('#dMem button.on'); if(b) d.member_answer=b.dataset.v; const c=$('dMc'); if(c) d.member_consent=c.checked; }
   if(!n.marketing){ if(!$('dMk').checked) return $('dErr').textContent='추첨 대상이 되려면 마케팅 정보 수신 동의가 필요합니다'; d.marketing=true; }
@@ -1181,7 +1182,7 @@ function demoApi(fn,a){ return new Promise(res=>setTimeout(()=>{
   const D=DEMO_JOIN||DEMO_ME, me=()=>Object.assign(JSON.parse(JSON.stringify(D)),{name:WHO?WHO.name:D.name});
   if(fn==='fn_lucky_detail'){ const p=a.p_data||{};
     if(p.interest&&!p.interest.length) return res({ok:false,error:'관심 상품군을 하나 이상 골라 주세요'});
-    if(p.interest) D.need.detail=true; if(p.marketing){ D.need.marketing=true; D.marketing_ok=true; } if(p.member_answer) D.member_answer=p.member_answer;
+    if(p.interest&&p.address) D.need.detail=true; if(p.marketing){ D.need.marketing=true; D.marketing_ok=true; } if(p.member_answer) D.member_answer=p.member_answer;
     D.need.ok=D.need.detail&&(D.need.member||!NEED_MEM())&&D.need.marketing; return res({ok:true,event:ev,me:me()}); }
   if(fn==='fn_lucky_consult'){ const al=!!D.consult_at; D.consult_at=D.consult_at||new Date().toISOString(); return res({ok:true,already:al,me:me()}); }
   res({ok:false,error:'알 수 없는 요청'}); },350)); }
