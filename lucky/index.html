@@ -645,6 +645,8 @@ const DEMO=QS.get('demo')==='1';
 const SHOW=QS.get('show')==='draw';
 /* 접속 환경 — 매장 QR(?at=store)·직원이 방문으로 등록한 고객 = 매장 (상담은 응대한 직원이 바로) · 그 밖 = 온라인 (상담 신청 → 구독 문의 (행운권)) */
 const AT_STORE=(()=>{ try{ if(QS.get('at')==='store') sessionStorage.setItem('lucky_at','store'); return sessionStorage.getItem('lucky_at')==='store'; }catch(e){ return QS.get('at')==='store'; } })();
+/* 담당자 QR (?by=core.staff.id · 지갑 카드) — 처음 들어온 담당자를 등록 때 같이 보냄 (mvp_405) */
+const QR_BY=(()=>{ const v=(QS.get('by')||'').replace(/\D/g,'').slice(0,6); try{ if(v) sessionStorage.setItem('lucky_by',v); return sessionStorage.getItem('lucky_by')||''; }catch(e){ return v; } })();
 const inStore=()=>AT_STORE||!!(typeof ME!=='undefined'&&ME&&ME.channel==='방문');
 const $=id=>document.getElementById(id);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -700,7 +702,7 @@ async function join(){
   if(!$('agPrivacy').checked) return $('joinErr').textContent='[필수] 개인정보 수집·이용에 동의해 주셔야 참여할 수 있어요';
   if(!$('agMkt').checked && !confirm('행운권은 마케팅 정보 수신 동의 고객께 드립니다.\n동의 없이 등록하면 행운권 0장입니다.\n\n이대로 등록할까요?')) return $('joinErr').textContent='[행운권 필수] 마케팅 정보 수신 동의에 체크해 주세요';
   $('joinBtn').disabled=true;
-  try{ const r=await api('fn_lucky_join',{p_name:n,p_phone:p,p_data:{privacy:true,marketing:$('agMkt').checked,member_consent:$('agMem').checked,member_answer:mv,channel:AT_STORE?'방문':'온라인'}});
+  try{ const r=await api('fn_lucky_join',{p_name:n,p_phone:p,p_data:{privacy:true,marketing:$('agMkt').checked,member_consent:$('agMem').checked,member_answer:mv,channel:AT_STORE?'방문':'온라인',...(QR_BY?{by:QR_BY}:{})}});
     if(!r||!r.ok) return $('joinErr').textContent=(r&&r.error)||'등록하지 못했습니다';
     WHO={name:n,phone:p}; ss.set('lucky_who',WHO); EV=r.event||EV; ME=r.me; renderEvent(); renderMe(); regMark();
     window.scrollTo({top:0,behavior:'smooth'});
@@ -967,6 +969,14 @@ function chkOpen(){
 }
 function logout(){ ME=null; WHO=null; if(POLL){ clearInterval(POLL); POLL=null; } ss.set('lucky_who',null); $('inName').value=''; $('inPhone').value=''; $('jName').value=''; $('jPhone').value='';
   memPick(null); document.querySelectorAll('#jAgree input').forEach(x=>x.checked=false); renderMe(); setMode('join'); $('jName').focus(); }
+/* 내 행운권 바로 보기 링크 (?k= · mvp_408) — 등록 완료 문자에 사람마다 들어가는 링크 · 이름·번호를 다시 적지 않아도 바로 내 행운권 */
+async function keyLook(k){
+  try{ const r=await api('fn_lucky_key',{p_key:k});
+    if(!r||!r.ok){ setMode('look'); $('lookErr').textContent=(r&&r.error)||'확인하지 못했습니다'; return; }
+    WHO={name:r.who.name,phone:r.who.phone}; ss.set('lucky_who',WHO); setMode('look'); $('inName').value=WHO.name; $('inPhone').value=fmtPhone(WHO.phone);
+    EV=r.event||EV; ME=r.me; renderEvent(); renderMe(); regMark();
+  }catch(e){ setMode('look'); $('lookErr').textContent=e.message; }
+}
 function fmtPhone(v){ const d=v.replace(/\D/g,'').slice(0,11); if(d.length<4) return d; if(d.length<8) return d.slice(0,3)+'-'+d.slice(3); return d.slice(0,3)+'-'+d.slice(3,d.length-4)+'-'+d.slice(-4); }
 async function lookup(name,phone,silent){
   $('lookErr').textContent=''; $('lookBtn').disabled=true;
@@ -1191,7 +1201,9 @@ function demoApi(fn,a){ return new Promise(res=>setTimeout(()=>{
   $('lookForm').addEventListener('submit',e=>{ e.preventDefault(); const n=$('inName').value.trim(), p=$('inPhone').value.trim();
     if(!n||p.replace(/\D/g,'').length<10){ $('lookErr').textContent='이름과 휴대폰 번호를 정확히 적어 주세요'; return; } lookup(n,p); });
   try{ const r=await api('fn_lucky_info',{}); if(r&&r.ok){ EV=r.event; renderEvent(); } else { $('evPer').textContent=(r&&r.error)||''; } }catch(e){ $('evPer').textContent=e.message; }
-  const w=ss.get('lucky_who'); if(w&&w.name&&w.phone){ setMode('look'); $('inName').value=w.name; $('inPhone').value=fmtPhone(w.phone); lookup(w.name,w.phone,true); }
+  const w=ss.get('lucky_who'), LK=(QS.get('k')||'').trim();
+  if(LK) keyLook(LK);
+  else if(w&&w.name&&w.phone){ setMode('look'); $('inName').value=w.name; $('inPhone').value=fmtPhone(w.phone); lookup(w.name,w.phone,true); }
   /* 링크 문자(?look=1 · #look) 또는 이 기기에서 등록한 적 있으면 [내 행운권 확인]부터 */
   else if(QS.get('look')==='1'||location.hash==='#look'||regSeen()) setMode('look');
 })();
