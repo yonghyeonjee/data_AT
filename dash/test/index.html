@@ -735,6 +735,8 @@ body.embed .mast .seg button[aria-pressed="true"]{background:var(--navy);color:#
 .q .bar i.sb{background:#F26B1D}
 .q .cx{display:inline-block;text-align:right}.q .cx b{margin:0}.q .cx small{display:block;line-height:1.2}
 .q.sm td{padding:5px 8px;font-size:13px}
+.sf-m{margin-left:auto;min-height:28px;font-size:12.5px;padding:2px 6px}.sf-m+.more{margin-left:4px}
+.nm .tg{display:inline-block;margin-left:6px;padding:0 5px;border-radius:4px;background:var(--navy-soft);color:var(--navy);font-size:10.5px;font-weight:700;vertical-align:1px}
 .more{font-family:var(--sans);font-size:12.5px;font-weight:700;color:var(--navy);background:none;border:0;cursor:pointer;padding:4px 2px;margin-left:auto;white-space:nowrap}.more:hover{text-decoration:underline}
 #dpool{display:none}
 #shmask{position:fixed;inset:0;background:rgba(14,17,22,.5);z-index:70;display:none}
@@ -838,7 +840,7 @@ body.pres #sheet .step{display:block}
   <section class="step" data-title="채널 · 사원">
     <div class="c2">
       <div class="card"><div class="card-h"><h2>채널 순위</h2><span class="note" id="rk-note"></span></div><div class="card-b"><div class="mx-scroll"><table class="q" id="rank"></table></div></div></div>
-      <div class="card" id="sf-card"><div class="card-h"><h2>매장 사원</h2><span class="note" id="sf-note"></span><button class="more" data-sheet="staff">자세히 ›</button></div><div class="card-b"><div class="mx-scroll" id="sf-b"></div></div></div>
+      <div class="card" id="sf-card"><div class="card-h"><h2>사원</h2><span class="note" id="sf-note"></span><select class="fsel sf-m" id="sf-m" title="보일 사원"><option value="all">전체</option><option value="store">매장</option></select><button class="more" data-sheet="staff">자세히 ›</button></div><div class="card-b"><div class="mx-scroll" id="sf-b"></div></div></div>
     </div>
   </section>
   <section class="step" data-title="많이 팔린 모델">
@@ -1078,7 +1080,7 @@ function dashSrc(){ if(!GAS_READY){ try{ if(sessionStorage.getItem('dash_src')==
 const DC_URL_AUTH = 'https://wdahskrcpjooqhwwxjiu.supabase.co/rest/v1/rpc/fn_dash_payload';
 /* v516 — 판 번호. 관리자 콘솔(admin#dash)은 DASH_V 를 붙여 늘 새 판을 받지만, 따로 연 /dash/ 는 GitHub Pages 캐시(10분) 때문에 옛 판이 보일 수 있다.
    → 따로 열면 /dash/ver.txt(캐시 안 탐)를 보고 더 새 판이 있으면 ?v=판 을 붙여 다시 연다. 배포 때 DASH_BUILD · dash/ver.txt · admin 의 DASH_V 를 같은 수로 올린다 */
-const DASH_BUILD='560';
+const DASH_BUILD='575';
 (function(){ if(/[?&]embed=1/.test(location.search)) return;
   fetch('/dash/ver.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{ t=String(t||'').trim();
     if(!/^\d+$/.test(t)||+t<=+DASH_BUILD) return; const u=new URL(location.href); if(u.searchParams.get('v')===t) return;
@@ -2972,18 +2974,19 @@ function rkBind(el){ el.querySelectorAll('tr[data-go]').forEach(tr=>{ const go=(
 function drawRank(){ const R=rkRows(), el=$('#rank'); el.innerHTML=R.length?rkHtml(R):'<tbody><tr><td class="l">이 기간엔 판매가 없습니다</td></tr></tbody>'; rkBind(el);
   $('#rk-note').textContent='누르면 자세히'+(SSUB?' · 매장(구독) = 계약 총구독료(순판매 합계와 별도)':''); }
 /* ── 매장 사원 ── */
-function sfRows(){ if(!EX)return []; const T=RG, M=new Map(), z=()=>({a:0,p:0,s:0,sn:0}), g=n=>{ if(!M.has(n))M.set(n,{n:n,c:z(),p:z(),y:z()}); return M.get(n); }, Q=[['c',T.r],['p',T.p],['y',T.y]].filter(q=>q[1]), inR=(i,r)=>i>=r.lo&&i<=r.hi;
-  for(const r of EX.perf){ if(!EX.store[r[1]])continue; const i=r[0]+EX.off; for(const q of Q)if(inR(i,q[1])){ const o=g(EX.names[r[1]])[q[0]]; o.a+=+r[2]; o.p+=+r[3]; } }
-  for(const r of ((SUBC&&SUBC.staff)||[]))for(const q of Q)if(inR(r[0],q[1])){ const o=g(r[1])[q[0]]; o.s+=+r[3]; o.sn+=+r[2]; }
+let SFM=ssGet('dash_sfm','all')==='store'?'store':'all';   /* 사원 카드 · 상세: 전체 사원 / 매장 사원만 (2026-12-21) */
+function sfRows(){ if(!EX)return []; const T=RG, M=new Map(), z=()=>({a:0,p:0,s:0,sn:0}), g=(n,st)=>{ if(!M.has(n))M.set(n,{n:n,st:!!st,c:z(),p:z(),y:z()}); const o=M.get(n); if(st)o.st=true; return o; }, Q=[['c',T.r],['p',T.p],['y',T.y]].filter(q=>q[1]), inR=(i,r)=>i>=r.lo&&i<=r.hi;
+  for(const r of EX.perf){ const st=!!EX.store[r[1]]; if(SFM==='store'&&!st)continue; const i=r[0]+EX.off; for(const q of Q)if(inR(i,q[1])){ const o=g(EX.names[r[1]],st)[q[0]]; o.a+=+r[2]; o.p+=+r[3]; } }
+  for(const r of ((SUBC&&SUBC.staff)||[]))for(const q of Q)if(inR(r[0],q[1])){ const o=g(r[1],EX.names.some((nm,i)=>nm===r[1]&&EX.store[i]))[q[0]]; o.s+=+r[3]; o.sn+=+r[2]; }
   const m=isMonthSel()?DAYS[a].slice(0,7):null, L=[...M.values()].filter(x=>x.c.a||x.c.p||x.c.s);
   L.forEach(x=>{ x.tg=m?EX.tg[m+'|'+x.n]||0:0; x.pf=x.c.p+x.c.s*SUB_RATE; }); return L.sort((x,y)=>(y.c.a+y.c.s)-(x.c.a+x.c.s)); }
 function sfHtml(L,full){ const T=RG, z=()=>({a:0,p:0,s:0,sn:0}), S={c:z(),p:z(),y:z(),tg:0,pf:0}; L.forEach(x=>{ ['c','p','y'].forEach(k=>['a','p','s','sn'].forEach(j=>S[k][j]+=x[k][j])); S.tg+=x.tg; S.pf+=x.pf; });
   const n=v=>'<td'+(v<0?' class="neg"':'')+'>'+(v?sgnW(v):'–')+'</td>', rate=x=>x.tg?'<b>'+(x.c.a/x.tg*100).toFixed(0)+'%</b>':'–';
-  const row=(x,nm,cls)=>'<tr'+(cls?' class="'+cls+'"':'')+'><td class="l nm">'+esc(nm)+'</td>'+n(x.c.a)+'<td>'+rate(x)+'</td>'+(full?n(x.tg)+n(x.c.p)+'<td>'+(x.c.a>0?(x.c.p/x.c.a*100).toFixed(1)+'%':'–')+'</td>':'')+'<td>'+(x.c.s?wonS(x.c.s)+(full&&x.c.sn?' <small class="note">'+x.c.sn+'건</small>':''):'–')+'</td>'+(full?n(x.c.s*SUB_RATE):'')+'<td class="b'+(x.pf<0?' neg':'')+'">'+(x.pf?sgnW(x.pf):'–')+'</td>'
+  const row=(x,nm,cls)=>'<tr'+(cls?' class="'+cls+'"':'')+'><td class="l nm">'+esc(nm)+(SFM==='all'&&x.st&&!cls?'<span class="tg">매장</span>':'')+'</td>'+n(x.c.a)+'<td>'+rate(x)+'</td>'+(full?n(x.tg)+n(x.c.p)+'<td>'+(x.c.a>0?(x.c.p/x.c.a*100).toFixed(1)+'%':'–')+'</td>':'')+'<td>'+(x.c.s?wonS(x.c.s)+(full&&x.c.sn?' <small class="note">'+x.c.sn+'건</small>':''):'–')+'</td>'+(full?n(x.c.s*SUB_RATE):'')+'<td class="b'+(x.pf<0?' neg':'')+'">'+(x.pf?sgnW(x.pf):'–')+'</td>'
     +(T.pn?'<td>'+cx(' ',{v:x.c.a},T.p?{v:x.p.a}:null,!full)+'</td>':'')+'<td>'+cx(' ',{v:x.c.a},T.y?{v:x.y.a}:null,!full)+'</td></tr>';
-  return '<table class="q"><thead><tr><th class="l">사원</th><th>판매</th><th title="판매 ÷ DPS 목표">달성률</th>'+(full?'<th>목표</th><th>판매이익</th><th>이익률</th>':'')+'<th>구독</th>'+(full?'<th>구독이익 8%</th>':'')+'<th>매장이익</th>'+(T.pn?'<th title="판매 기준">'+T.pn+'</th>':'')+'<th title="판매 기준">작년비</th></tr></thead><tbody>'+L.map(x=>row(x,x.n)).join('')+(L.length?row(S,'합계','sum'):'<tr><td class="l" colspan="7">이 기간엔 실적이 없습니다</td></tr>')+'</tbody></table>'; }
-function drawSf(){ const on=STORE_CH>=0&&inScope(STORE_CH)&&(focus===null||focus===STORE_CH), el=$('#sf-b'); if(!el)return; $('#sf-card').style.display=on?'':'none'; $('#sf-card').parentNode.classList.toggle('one',!on);
-  el.innerHTML=EX?sfHtml(sfRows()):'<div class="empty">'+(EXS==='wait'?'불러오는 중…':'사원 자료를 불러오지 못했습니다')+'</div>'; $('#sf-note').textContent='매장이익 = 판매이익 + 구독 8%'; }
+  return '<table class="q"><thead><tr><th class="l">사원</th><th>판매</th><th title="판매 ÷ DPS 목표">달성률</th>'+(full?'<th>목표</th><th>판매이익</th><th>이익률</th>':'')+'<th>구독</th>'+(full?'<th>구독이익 8%</th>':'')+'<th>'+(SFM==='store'?'매장이익':'이익')+'</th>'+(T.pn?'<th title="판매 기준">'+T.pn+'</th>':'')+'<th title="판매 기준">작년비</th></tr></thead><tbody>'+L.map(x=>row(x,x.n)).join('')+(L.length?row(S,'합계','sum'):'<tr><td class="l" colspan="7">이 기간엔 실적이 없습니다</td></tr>')+'</tbody></table>'; }
+function drawSf(){ const on=true, el=$('#sf-b'); if($('#sf-m'))$('#sf-m').value=SFM; if(!el)return; $('#sf-card').style.display=on?'':'none'; $('#sf-card').parentNode.classList.toggle('one',!on);
+  el.innerHTML=EX?sfHtml(sfRows()):'<div class="empty">'+(EXS==='wait'?'불러오는 중…':'사원 자료를 불러오지 못했습니다')+'</div>'; $('#sf-note').textContent=(SFM==='store'?'매장이익':'이익')+' = 판매이익 + 구독 8%'; }
 /* ── 서버 묶음 받기 ── */
 async function exCall(fn,body){ const base='https://wdahskrcpjooqhwwxjiu.supabase.co/rest/v1/rpc/', tk=dcToken(), pw=ssGet('dash_pw','');
   const call=async(f,au,bd)=>{ const r=await fetch(base+f,{method:'POST',headers:{'Content-Type':'application/json','apikey':DC_ANON,'Authorization':'Bearer '+au},body:JSON.stringify(bd)}); if(!r.ok)throw new Error(String(r.status)); let j=await r.json(); if(typeof j==='string')j=JSON.parse(j); return j; };
@@ -3060,7 +3063,7 @@ const SH={tot:{f:()=>shK([kTop('tot'),['주문',cnt(ps('ord',RG.r))+'<small>건<
   on:{f:()=>shK([kTop('on')])+monCard('on')+shCard('온라인 채널','누르면 채널 상세','<div class="mx-scroll"><table class="q" id="sh-rk">'+rkHtml(rkRows(i=>ONCH[i]))+'</table></div>')+dayCard('on')},
   st:{f:()=>shK([kTop('st')])+monCard('st')+(EX?shCard('사원별','',sfWrap()):'')+dayCard('st'),mv:['#kd-sec']},
   sub:{f:subSheet}, pf:{f:pfSheet}, pl:{f:plSheet,mv:['#pnl-sec']}, buy:{f:buySheet}, rb:{f:rbSheet},
-  staff:{f:()=>EX?shCard('사원별 매장이익','판매 = DPS 실적 · 달성률 = 판매 ÷ DPS 목표(한 달을 골랐을 때)',sfWrap()):WAIT(),mv:['#st-sec']}, prod:{f:()=>'',mv:['#bm-sec','#tp-sec']}};
+  staff:{f:()=>EX?shCard(SFM==='store'?'매장 사원별 매장이익':'사원별 이익 (전체)','판매 = DPS 실적 · 위 사원 카드의 [전체/매장]을 따름 · 달성률 = 판매 ÷ DPS 목표(한 달을 골랐을 때)',sfWrap()):WAIT(),mv:['#st-sec']}, prod:{f:()=>'',mv:['#bm-sec','#tp-sec']}};
 function shBack(){ const p=$('#dpool'), m=$('#sh-mv'); while(m.firstChild)p.appendChild(m.firstChild); }
 function paintSheet(){ if(!SHEET)return; $('#sh-t').textContent=tlNm(SHEET); $('#sh-s').textContent=perLabel()+' · '+dot(DAYS[RG.r.lo])+' – '+dot(DAYS[RG.r.hi]); $('#sh-go').value=SHEET; $('#sh-cmp').value=CMP3;
   $('#sh-top').innerHTML=SH[SHEET].f(); if($('#sh-rk'))rkBind($('#sh-rk'));
@@ -3074,7 +3077,7 @@ function closeSheet(){ if(!SHEET)return; shBack(); SHEET=null; $('#sh-top').inne
 function syncSel(){ $('#f-cmp').value=CMP3; $('#f-unit').value=UNIT; $('#f-metric').value=metric; $('#f-basis').value=DATA.mode||'ledger';
   const k=scopeKind(), s=$('#f-scope'), o=s.querySelector('[value=custom]'); o.hidden=k!=='custom'; o.textContent='고른 채널 '+SEL.size+'개'; s.value=k; s.classList.toggle('on',k!=='all'); }
 { const go=$('#sh-go'); go.innerHTML=TL.map(t=>t[0]).concat(['staff','prod']).map(k=>'<option value="'+k+'">'+esc(tlNm(k))+'</option>').join(''); go.onchange=()=>openSheet(go.value);
-  const re=()=>{ syncSel(); drawSum(); if(SHEET)paintSheet(); }, setC=e=>{ CMP3=e.target.value; ssSet('dash_cmp3',CMP3); re(); }; $('#f-cmp').onchange=setC; $('#sh-cmp').onchange=setC;
+  const re=()=>{ syncSel(); drawSum(); if(SHEET)paintSheet(); }, setC=e=>{ CMP3=e.target.value; ssSet('dash_cmp3',CMP3); re(); }; $('#f-cmp').onchange=setC; if($('#sf-m'))$('#sf-m').onchange=e=>{ SFM=e.target.value==='store'?'store':'all'; ssSet('dash_sfm',SFM); drawSf(); if(SHEET)paintSheet(); }; $('#sh-cmp').onchange=setC;
   $('#f-unit').onchange=e=>{ UNIT=e.target.value; ssSet('dash_unit',UNIT); re(); };
   $('#f-scope').onchange=e=>{ const v=e.target.value; if(v==='pick')syncSel(); if(v!=='custom')setScope(v); };
   $('#f-metric').onchange=e=>setMetric(e.target.value); $('#f-basis').onchange=e=>{ const x=$('#m-'+e.target.value); if(x)x.click(); };
