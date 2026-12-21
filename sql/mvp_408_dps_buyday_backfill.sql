@@ -58,3 +58,22 @@ begin
   select count(*) into n_off from pg_trigger where tgrelid = 'crm.consult'::regclass and not tgisinternal and tgenabled::text <> 'O';
   if n_i <> n_c or n_off > 0 then raise exception 'mismatch cand % ins % trig_off %', n_c, n_i, n_off; end if;
 end $$;
+
+/* 같은 날 추가 — "관심상품은 모두 기타로" : DPS 구매로 만든 상담(이번 68건 + mvp_403 의 dps_only_backfill 116건)의 관심 품목을 '기타'로.
+   바뀐 169건 · 옛 값은 core.consult_bulk_log tag 'bulk_20261221c' kind 'interest_etc' old. 사용자 트리거를 끄고 했다(끝난 뒤 켬). */
+do $$
+declare v_tag text := 'bulk_20261221c';
+begin
+  if exists (select 1 from core.consult_bulk_log where tag = v_tag) then raise exception 'already applied'; end if;
+  alter table crm.consult disable trigger user;
+  with t as (
+    select c.id, c.interest_category old_cat from crm.consult c
+     where c.id in (select consult_id from core.consult_bulk_log where (tag = 'bulk_20261221b' and kind = 'dps_buyday_backfill') or (tag = 'bulk_20261221' and kind = 'dps_only_backfill'))
+       and c.raw_payload->>'backfill' = 'dps_only' and c.interest_category is distinct from '기타'
+  ), u as (
+    update crm.consult c set interest_category = '기타' from t where c.id = t.id returning c.id
+  )
+  insert into core.consult_bulk_log (tag, kind, consult_id, old, new)
+  select v_tag, 'interest_etc', t.id, jsonb_build_object('interest_category', t.old_cat), '{"interest_category":"기타"}'::jsonb from t join u on u.id = t.id;
+  alter table crm.consult enable trigger user;
+end $$;
