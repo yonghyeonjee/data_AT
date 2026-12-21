@@ -869,6 +869,11 @@ details.salebox>summary .hint{margin-left:0;flex-basis:100%;padding-left:18px}
 .ecpv table{width:100%;border-collapse:collapse;margin-top:10px;font-size:calc(12.5px * var(--font-scale))}.ecpv th{background:#EEF1F8;text-align:left;padding:6px 8px;font-weight:600;white-space:nowrap}.ecpv td{border-top:1px solid #E5E8F0;padding:6px 8px;vertical-align:top}.ecpv td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .ecpv tr.miss td{background:#FFF0E3}.ecpv .pvnote{font-size:calc(12px * var(--font-scale));color:var(--muted);margin:0 0 8px}
 .ecpv .pvnav{display:flex;gap:8px;align-items:center}
+.ecpv{max-width:1180px!important}.ecform{display:grid;grid-template-columns:110px 1fr 120px 1fr;gap:7px 10px;align-items:center;background:#fff;border:1px solid #E3E6EE;border-radius:8px;padding:14px 16px}
+.ecform .el{color:#4B5563;font-size:calc(12.5px * var(--font-scale))}.ecform .ew{grid-column:2 / -1}
+.ecform .eb{display:block;border:1px solid #D5D9E2;border-radius:4px;padding:5px 9px;min-height:30px;box-sizing:border-box;font-size:calc(12.5px * var(--font-scale));background:#fff;word-break:break-all}
+.ecform .eb.ph{background:#FAFBFC}.ecform .eb.fx{color:#374151}.ecform .ef2{display:grid;grid-template-columns:1fr 1fr;gap:0}.ecform .ef2 .eb:first-child{border-radius:4px 0 0 4px}.ecform .ef2 .eb.nm{border-left:0;border-radius:0 4px 4px 0}
+.ecpv .ectbl{border:1px solid #D5D9E2;margin-top:12px}.ecpv .ectbl th{background:#F1F3F7;text-align:center;border-left:1px solid #E3E6EE}.ecpv .ectbl td{border-left:1px solid #EEF0F4}.ecpv .ectbl td.no{color:var(--faint);text-align:center;width:28px}.ecpv .ectbl tfoot td{background:#F7F8FA;font-weight:700;border-top:1px solid #D5D9E2}
 .ox-acthint{display:block;color:var(--muted);font-size:calc(12px * var(--font-scale));margin:6px 2px 0;line-height:1.5}
 .ecdlg{background:#fff;border-radius:16px;width:100%;max-width:520px;box-shadow:0 20px 60px rgba(0,0,0,.3);overflow:hidden;animation:ecIn .15s ease}
 @keyframes ecIn{from{transform:translateY(8px);opacity:0}to{transform:none;opacity:1}}
@@ -4617,7 +4622,7 @@ function renderSlList(){
 function slAllStore(on){ const all=slVisible(); all.slice(SL_PG*SL_PAGE(),(SL_PG+1)*SL_PAGE()).forEach(({r})=>{ if(r.ready){ on?SL_PICK.add(r.order_no):SL_PICK.delete(r.order_no); } }); renderSlList(); }
 function slRowStore(i,e){ if(e.target.tagName==='INPUT') return; const r=SL_ROWS[i]; if(!r||!r.ready) return; SL_PICK.has(r.order_no)?SL_PICK.delete(r.order_no):SL_PICK.add(r.order_no); renderSlList(); }
 /* ── 새 판 알림 — 열어 둔 화면이 옛 판이면 아래에 띠를 띄운다. 배포할 때 DC_BUILD 를 VERSION.txt 맨 위 번호로 ── */
-const DC_BUILD=586;
+const DC_BUILD=591;
 async function dcVerCheck(){ try{ if(document.hidden) return; const t=await (await fetch('/VERSION.txt?t='+Date.now(),{cache:'no-store'})).text(); const m=/^\uFEFF?\s*v(\d+)/.exec(t); if(!m) return; const n=Number(m[1]), seen=Number(sessionStorage.getItem('dc_seen_v')||0); if(n>Math.max(DC_BUILD,seen)) dcVerBar(n); }catch(e){} }
 function dcVerBar(n){ let b=document.getElementById('dcVerBar'); if(!b){ b=document.createElement('div'); b.id='dcVerBar'; b.setAttribute('role','status'); b.style.cssText='position:fixed;left:50%;bottom:84px;transform:translateX(-50%);z-index:9999;background:#14204F;color:#fff;padding:10px 12px 10px 16px;border-radius:14px;box-shadow:0 8px 28px rgba(0,0,0,.28);font-size:14px;display:flex;gap:10px;align-items:center;max-width:92vw'; document.body.appendChild(b); }
   b.innerHTML=`<span>화면이 새 판(v${n})으로 바뀌었습니다 — 입력 중인 것을 저장한 뒤 눌러 주세요</span><button type="button" onclick="dcVerGo(${n})" style="min-height:40px;padding:0 14px;border-radius:10px;border:0;background:#fff;color:#14204F;font-weight:800;white-space:nowrap;cursor:pointer">새로 고침</button><button type="button" aria-label="닫기" onclick="sessionStorage.setItem('dc_seen_v',${n});this.parentNode.remove()" style="min-width:40px;min-height:40px;border:0;background:transparent;color:#fff;font-size:18px;cursor:pointer">✕</button>`; }
@@ -4853,13 +4858,23 @@ async function orPreview(ids, i){ ids=(ids||[]).filter(Boolean); if(!ids.length)
   const ymd=v=>/^\d{8}$/.test(String(v||''))?String(v).replace(/(\d{4})(\d{2})(\d{2})/,'$1/$2/$3'):(v||'');
   const num=v=>v==null||v===''?'':Number(v).toLocaleString();
   const sent=d.status==='sent';
-  const head=(d.head||[]).map(h=>{ const v=['IO_DATE','TIME_DATE'].includes(h.k)?ymd(h.v):(h.v||''); return `<div><small>${esc(h.label)}</small><b>${v?esc(v):'<span class="e">(비움)</span>'}${h.name?` <span class="e">${esc(h.name)}</span>`:''}</b></div>`; }).join('');
-  const lines=(d.lines||[]); const tot=lines.reduce((a,l)=>a+Number(l.supply||0)+Number(l.vat||0),0);
-  const tbl=lines.length?`<table><thead><tr><th>품목코드</th><th>품목명</th><th>규격</th><th>수량</th><th>단가(VAT 포함)</th><th>공급가액</th><th>부가세</th><th>적요</th></tr></thead><tbody>${lines.map(l=>`<tr class="${l.known?'':'miss'}"><td class="mono">${esc(l.code||'')}${l.known?'':'<br><small style="color:#B4570F">이카운트에 없음</small>'}</td><td>${esc(l.ec_name||l.name||'')}</td><td>${esc(l.spec||'')}</td><td class="n">${num(l.qty)}</td><td class="n">${num(l.price)}</td><td class="n">${num(l.supply)}</td><td class="n">${num(l.vat)}</td><td>${esc(l.remark||'')}</td></tr>`).join('')}<tr><td colspan="5"><b>합계</b></td><td class="n" colspan="2"><b>${tot.toLocaleString()}원</b></td><td></td></tr></tbody></table>`:'';
+  /* v591 이카운트 판매주문서 입력 화면과 같은 배치 — 왼쪽/오른쪽 칸 · 코드 + 이름 상자 · 아래 품목 표 */
+  const H={}; (d.head||[]).forEach(h=>H[h.k]=h);
+  const fv=(k,two)=>{ const h=H[k]||{}; let v=h.v||''; if(['IO_DATE','TIME_DATE'].includes(k)) v=ymd(v); const ph=v?'':' ph';
+    return two?`<div class="ef2"><span class="eb${ph}">${v?esc(v):'&nbsp;'}</span><span class="eb nm">${esc(h.name||'')}</span></div>`
+      : `<span class="eb${ph}">${v?esc(h.name&&k!=='CUST'?h.name:v):'&nbsp;'}</span>`; };
+  const fx=t=>`<span class="eb fx">${esc(t)}</span>`, em='<span class="eb ph">&nbsp;</span>';
+  const row=(l1,v1,l2,v2)=>`<div class="el">${l1}</div><div>${v1}</div><div class="el">${l2||''}</div><div>${v2||''}</div>`;
+  const wide=(l,v)=>`<div class="el">${l}</div><div class="ew">${v}</div>`;
+  const head='<div class="ecform">'+row('일자',fv('IO_DATE'),'거래처',fv('CUST',1))+row('영업담당',fv('EMP_CD',1),'출하창고',fv('WH_CD',1))
+    +row('판매담당자',fv('U_MEMO2'),'거래유형',fv('IO_TYPE'))+row('통화',fx('내자'),'참조(계좌등기재)',em)+row('기기명',em,'구분',fv('ADD_CD_01_T'))
+    +wide('특이사항',fv('ADD_TXT_01_T'))+row('모바일',fv('U_MEMO1'),'일반전화',em)+wide('주소1',fv('U_TXT1'))+wide('주소2',em)+row('주문No.',fv('DOC_NO'),'납기일자',fv('TIME_DATE'))+'</div>';
+  const lines=(d.lines||[]); const sq=lines.reduce((a,l)=>a+Number(l.qty||0),0), ss=lines.reduce((a,l)=>a+Number(l.supply||0),0), sv=lines.reduce((a,l)=>a+Number(l.vat||0),0);
+  const tbl=lines.length?`<table class="ectbl"><thead><tr><th></th><th>품목코드</th><th>품목명</th><th>규격</th><th>수량</th><th>단가(vat포함)</th><th>공급가액</th><th>부가세</th><th>적요</th></tr></thead><tbody>${lines.map((l,j)=>`<tr class="${l.known?'':'miss'}"><td class="no">${j+1}</td><td>${esc(l.code||'')}${l.known?'':'<br><small style="color:#B4570F">이카운트에 없음</small>'}</td><td>${esc(l.ec_name||l.name||'')}</td><td>${esc(l.spec||'')}</td><td class="n">${num(l.qty)}</td><td class="n">${num(l.price)}</td><td class="n">${num(l.supply)}</td><td class="n">${num(l.vat)}</td><td>${esc(l.remark||'')}</td></tr>`).join('')}</tbody><tfoot><tr><td></td><td colspan="3"></td><td class="n">${num(sq)}</td><td></td><td class="n">${num(ss)}</td><td class="n">${num(sv)}</td><td class="n" style="color:var(--muted)">합계 ${(ss+sv).toLocaleString()}원</td></tr></tfoot></table>`:'';
   const nav=ids.length>1?`<div class="pvnav"><button type="button" class="btn sm ghost" data-go="-1" ${i?'':'disabled'}>◀ 이전</button><span>${i+1} / ${ids.length}</span><button type="button" class="btn sm ghost" data-go="1" ${i<ids.length-1?'':'disabled'}>다음 ▶</button></div>`:'<span></span>';
   mask.querySelector('.ecdlg').innerHTML=`<div class="hd"><div><h4>이카운트 판매주문서 양식${d.channel||d.order_no?` · ${esc(d.channel||'')} ${esc(d.order_no||'')}`:''}</h4>
       <p>${sent?`이카운트에 이 값으로 올라갔습니다${d.slip?` — 전표 <b>${esc(d.slip)}</b>`:''}`:'<b>아직 보내지 않았습니다</b> — [이카운트로 전송]을 누르면 아래 값 그대로 이카운트 판매주문서에 들어갑니다'}</p></div></div>
-    <div class="bd">${d.ok?`<p class="pvnote">위 칸 = 주문서 머리(모든 줄 같음) · 아래 표 = 품목 줄 · (비움) 칸은 보내지 않아 이카운트 거래처 기본값이 들어갑니다</p><div class="pvh">${head}</div>${tbl}`:`<div class="ox-err"><b>이 주문서는 지금 보낼 수 없습니다</b><ul><li>${esc(d.err||'')}</li></ul></div>`}</div>
+    <div class="bd">${d.ok?`<p class="pvnote">이카운트 <b>판매 › 주문서 입력</b> 화면에 이렇게 채워집니다 · 빈 칸은 보내지 않아 이카운트 기본값(거래처 설정 등)이 들어갑니다</p>${head}${tbl}`:`<div class="ox-err"><b>이 주문서는 지금 보낼 수 없습니다</b><ul><li>${esc(d.err||'')}</li></ul></div>`}</div>
     <div class="ft" style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:12px 20px;border-top:1px solid #E5E8F0">${nav}<button type="button" class="btn sm" data-x="1">닫기</button></div>`;
   mask.querySelector('[data-x]').onclick=close;
   mask.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{ close(); orPreview(ids,i+Number(b.dataset.go)); });
