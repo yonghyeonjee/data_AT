@@ -1,5 +1,5 @@
--- mvp_408 행운권 — ① QR 담당자 구분 ② 내 행운권 바로 보기 링크 ③ 등록 완료 안내 문자 (2026-12-21)
---   (① 은 feat/lucky-qr-staff 의 mvp_405 였으나 main 에 mvp_405_lucky_list_page 가 먼저 들어가 408 로 옮김)
+-- mvp_409 행운권 — ① QR 담당자 구분 ② 내 행운권 바로 보기 링크 ③ 등록 완료 안내 문자 (2026-12-21)
+--   (① 은 feat/lucky-qr-staff 의 mvp_405 였으나 main 에 mvp_405_lucky_list_page·mvp_408_dps_buyday_backfill 이 먼저 들어가 409 로 옮김 · DB 적용 기록 이름은 mvp_408_lucky_qr_staff_join_sms)
 -- ① 사용자 "QR에 담당자 구분 넣어줘"
 --   지갑 카드 QR = https://db.samsungat.co.kr/lucky/?at=store&by=<core.staff.id>
 --   고객이 그 QR 로 처음 등록하면 ev.entrant.qr_staff 에 담당자를 남김
@@ -66,7 +66,7 @@ revoke all on ev.v_qr_staff from public, anon, authenticated;
 --   키는 처음 필요할 때 만든다(ev.f_look_key) · 틀린 키는 ev.lookup_fail 에 남겨 이름·번호 조회와 같은 횟수 제한
 alter table ev.entrant add column if not exists look_key text;
 create unique index if not exists entrant_look_key_uq on ev.entrant(look_key) where look_key is not null;
-comment on column ev.entrant.look_key is '내 행운권 바로 보기 링크 키 /lucky/?k= — mvp_408';
+comment on column ev.entrant.look_key is '내 행운권 바로 보기 링크 키 /lucky/?k= — mvp_409';
 
 create or replace function ev.f_look_key(p_ent bigint) returns text
 language plpgsql security definer set search_path to 'pg_catalog', 'public' as $$
@@ -117,20 +117,20 @@ grant execute on function public.fn_lucky_key(text) to anon, authenticated;
 --   {이름} · {내행운권링크}(사람마다 ?k=) · 문의 링크 2개는 단축 링크(crm.link · 클릭 집계)
 --   보내기 = ev.f_join_sms(entrant, kind) — 지금은 kind 'test'(시험 번호 1통)로만 쓴다. 등록 때 자동 발송은 아직 안 붙임.
 insert into crm.campaign (code, name, medium, landing, note, created_by) values
- ('2612_lucky_sms', '행운권 등록 완료 안내 문자', 'lms', 'https://db.samsungat.co.kr/lucky/', 'mvp_408', 'mvp_408')
+ ('2612_lucky_sms', '행운권 등록 완료 안내 문자', 'lms', 'https://db.samsungat.co.kr/lucky/', 'mvp_409', 'mvp_409')
 on conflict (code) do nothing;
 insert into crm.link (slug, campaign, label, landing, url, utm_source, utm_medium, utm_campaign, utm_content, active, created_by) values
  ('lksub', '2612_lucky_sms', '행운권 등록 완료 문자 · 구독 상담신청', 'https://www.samsungsh.co.kr/main/html.php?htmid=service/SamSungSubscription.html',
   'https://www.samsungsh.co.kr/main/html.php?htmid=service/SamSungSubscription.html&utm_source=crm_auto&utm_medium=lms&utm_campaign=2612_lucky_sms&utm_content=sub_consult',
-  'crm_auto','lms','2612_lucky_sms','sub_consult', true, 'mvp_408'),
+  'crm_auto','lms','2612_lucky_sms','sub_consult', true, 'mvp_409'),
  ('lkwed', '2612_lucky_sms', '행운권 등록 완료 문자 · 혼수/입주/이사 상담신청', 'https://www.samsungsh.co.kr/main/html.php?htmid=service/SamSungSubscription.html?evt=wedding',
   'https://www.samsungsh.co.kr/main/html.php?htmid=service/SamSungSubscription.html?evt=wedding&utm_source=crm_auto&utm_medium=lms&utm_campaign=2612_lucky_sms&utm_content=wedding_consult',
-  'crm_auto','lms','2612_lucky_sms','wedding_consult', true, 'mvp_408')
+  'crm_auto','lms','2612_lucky_sms','wedding_consult', true, 'mvp_409')
 on conflict (slug) do nothing;
 
 insert into crm.sms_template (code, label, body, scope, is_ad, sort, active, note) values
  ('lucky_join_done', '행운권 등록 완료 안내', E'[삼성스토어 시흥]\n{이름} 고객님, 행운권 등록이 완료되었습니다.\n\n▶ 내 행운권 바로 보기\n{내행운권링크}\n\n★ 12월 사전예약 시 혜택 최대 3배\n· 구독 상담 신청\n{구독링크}\n· 혼수·입주·이사 상담 신청\n{혼수링크}\n\n■ 행운권 경품\n1등 삼성 Bespoke AI 제트 무선청소기\n2등 블루스카이 5500 공기청정기\n3등 AGK 스빙 전동 채칼\n4등 카누 바리스타 캡슐커피머신\n5등 블랙앤데커 두유 제조기\n\n■ 추첨일 2027년 1월 31일\n\n문의 1588-4861',
-  'admin', false, 50, true, 'mvp_408 · 행운권 등록 완료 고객 안내 (ev.f_join_sms)')
+  'admin', false, 50, true, 'mvp_409 · 행운권 등록 완료 고객 안내 (ev.f_join_sms)')
 on conflict (code) do nothing;
 
 create or replace function ev.f_join_sms(p_ent bigint, p_kind text default 'test', p_by text default null) returns jsonb
@@ -143,6 +143,6 @@ begin
   return core.f_sms_send(
     jsonb_build_array(jsonb_build_object('phone', v_ph, 'name', v_nm,
       'vars', jsonb_build_object('내행운권링크', ev.f_look_url(p_ent), '구독링크', v_sb || 'lksub', '혼수링크', v_sb || 'lkwed'))),
-    t.body, '삼성스토어 시흥 행운권', '2612_lucky_sms', p_kind, t.is_ad, coalesce(p_by, 'mvp_408'), '{}'::jsonb);
+    t.body, '삼성스토어 시흥 행운권', '2612_lucky_sms', p_kind, t.is_ad, coalesce(p_by, 'mvp_409'), '{}'::jsonb);
 end $$;
 revoke all on function ev.f_join_sms(bigint, text, text) from public, anon, authenticated;
