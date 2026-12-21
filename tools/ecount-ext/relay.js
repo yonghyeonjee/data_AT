@@ -2,7 +2,7 @@
 // 데이터센터 store 화면에서 넣은 명령(확인·삭제·수정·판매 확인)을 1분마다 받아, 로그인된 이카운트 주문서조회 탭에서 처리하고
 // 단계·결과를 데이터센터에 남긴다. 확장은 전달만 한다 — 무엇을 할지는 데이터센터 명령이 정한다.
 // 확장 창이 닫혀 있어도 크롬만 켜져 있으면 돈다. 손으로 [지금 처리]도 같은 함수를 부른다.
-/* global ecRunCmd, ecSetDate, ecReadOrderList, ecLoggedTabs */
+/* global ecRunCmd, ecSetDate, ecReadOrderList, ecLoggedTabs, ecProbe, ecTwoFaRun, ecAfterLogin, ecTabIsLogged, ecOtpUrlOk, ecFillLogin, ecSleep, EC_ANY */
 const RL_SB_URL = 'https://wdahskrcpjooqhwwxjiu.supabase.co';
 const RL_SB_KEY = 'sb_publishable_O74WxjCsacx4G7Dtemgvlw_M9_6VtlW'; // 공개 키 (check.js 와 같음)
 const RL_ORDER_HASH = 'menuType=MENUTREE_000004&menuSeq=MENUTREE_000489&groupSeq=MENUTREE_000030&prgId=E040204&depth=4'; // 주문서조회
@@ -74,9 +74,63 @@ async function rlExec(tabId, func, args) { // 프레임마다 돌려 주문서�
 function rlHasList() {
   return Array.from(document.querySelectorAll('table.table-list')).some(t => Array.from(t.querySelectorAll('thead th')).some(th => (th.textContent || '').replace(/\s+/g, '') === '일자-No.'));
 }
+// ── 0.8.0 사람 없이 이카운트 로그인 — PC 의 이카운트 자동 수집기와 같은 방식 ──
+// 확장 창 [계정 · 로그인]에 저장해 둔 계정으로 로그인하고, 추가 인증은 메일 방식 + Gmail 웹 앱에서 6자리를 받아 넣는다.
+// 이카운트 탭이 닫혔거나 세션이 끝나 로그인 화면이 떠도 저절로 다시 들어간다. 계정이 잠기지 않게
+// 20분에 한 번까지만 시도하고, 두 번 연달아 실패하면 6시간 쉰다(사람이 확장 창에서 로그인하면 바로 풀림).
+async function rlCred() {
+  let c = null, url = '', how = 'mail';
+  try { const s = await chrome.storage.sync.get(['ecCred', 'ecOtpUrl', 'ecHow']); c = s.ecCred || null; url = s.ecOtpUrl || ''; if (s.ecHow === 'sms') how = 'sms'; } catch (e) { /* 없음 */ }
+  try { const l = await chrome.storage.local.get(['ecCred', 'ecOtpUrl']); if (!c && l.ecCred) c = l.ecCred; if (!url && l.ecOtpUrl) url = l.ecOtpUrl; } catch (e) { /* 없음 */ }
+  return { c, url, how };
+}
+async function rlAutoLogin() {
+  const now = Date.now();
+  let st = {}; try { st = (await chrome.storage.local.get('rlLogin')).rlLogin || {}; } catch (e) { /* 없음 */ }
+  const hm = t => new Date(t).toTimeString().slice(0, 5);
+  if ((st.fail || 0) >= 2 && now - (st.at || 0) < 6 * 3600e3) return { err: '이카운트 자동 로그인이 두 번 실패해 쉬는 중입니다 (마지막 ' + hm(st.at) + ' · ' + (st.msg || '') + ') — 확장 창에서 한 번 로그인하면 다시 저절로 합니다' };
+  if (st.at && now - st.at < 20 * 60e3) return { err: '이카운트 로그인이 풀려 ' + hm(st.at) + ' 에 자동 로그인했지만 아직 안 됐습니다 — 20분 뒤 다시 시도합니다' + (st.msg ? ' (' + st.msg + ')' : '') };
+  const { c, url, how } = await rlCred();
+  if (!c || !c.com || !c.id || !c.pw) return { err: '이카운트 로그인 필요 — 확장 창 [계정 · 로그인]에 이카운트 계정과 Gmail 인증번호 주소를 저장해 두면 사람이 없어도 저절로 로그인합니다' };
+  await chrome.storage.local.set({ rlLogin: { at: now, fail: st.fail || 0, msg: '시도 중' } });
+  const cfg = { how, url };
+  let tab = null, twofa = false, res;
+  try {
+    for (const t of await chrome.tabs.query({ url: EC_ANY })) { // 로그인 · 추가 인증 화면이 떠 있는 탭이 있으면 그 탭에서 이어 간다
+      const s = await ecProbe(t.id);
+      if (s.twofa) { tab = t; twofa = true; break; }
+      if (s.login && !tab) tab = t;
+    }
+    if (!tab) { // 보던 탭은 그대로 두고 뒤에서 연다 · 크롬 창이 하나도 없으면 작은 창으로
+      const wins = await chrome.windows.getAll({ windowTypes: ['normal'] });
+      if (wins.length) tab = await chrome.tabs.create({ url: 'https://login.ecount.com/Login/', active: false, windowId: wins[0].id });
+      else { const w = await chrome.windows.create({ url: 'https://login.ecount.com/Login/', state: 'minimized' }); tab = w.tabs[0]; }
+      await new Promise(ok => { const f = (id, info) => { if (id === tab.id && info.status === 'complete') { chrome.tabs.onUpdated.removeListener(f); ok(); } }; chrome.tabs.onUpdated.addListener(f); setTimeout(ok, 20000); });
+      await ecSleep(800);
+      try { await chrome.storage.local.set({ rlOwnTab: tab.id }); } catch (e) { /* 없음 */ } // 로그인 뒤 이 탭을 주문서조회로 쓴다
+    }
+    if (twofa) res = await ecTwoFaRun(tab.id, cfg, () => {}, now);
+    else {
+      let r = null; try { [r] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: ecFillLogin, args: [c] }); } catch (e) { /* 아래 */ }
+      if (r && r.result === 'clicked') res = await ecAfterLogin(tab.id, cfg, () => {});
+      else if (await ecTabIsLogged(tab.id)) res = { kind: 'good', msg: '이미 로그인돼 있었습니다' }; // 기억된 로그인으로 바로 ERP 가 열린 경우
+      else res = { kind: 'bad', msg: '로그인 칸을 못 찾았습니다' };
+    }
+  } catch (e) { res = { kind: 'bad', msg: String(e.message || e) }; }
+  const msg = String((res && res.msg) || '').split('\n')[0].slice(0, 120);
+  if (res && res.kind === 'good') { await chrome.storage.local.set({ rlLogin: { at: now, fail: 0, ok: Date.now(), msg: '자동 로그인 성공' } }); return { ok: true }; }
+  await chrome.storage.local.set({ rlLogin: { at: now, fail: (st.fail || 0) + 1, msg } });
+  return { err: '이카운트 자동 로그인 실패: ' + msg + (how !== 'mail' || !ecOtpUrlOk(url) ? ' (추가 인증을 저절로 넘기려면 확장 창에서 인증 방식 [메일]과 Gmail 인증번호 주소를 저장하세요)' : '') };
+}
+
 async function rlOrderTab() {
-  const tabs = await ecLoggedTabs();
-  if (!tabs.length) return { err: '이카운트 로그인 필요 — 확장 창 이카운트 칸의 [로그인](추가 인증까지 진행)이나 크롬에서 로그인해 두면 저절로 처리합니다' };
+  let tabs = await ecLoggedTabs();
+  if (!tabs.length) { // 0.8.0 — 이카운트가 닫혔거나 로그인이 풀렸으면 저절로 로그인
+    const a = await rlAutoLogin();
+    if (a.err) return { err: a.err };
+    tabs = await ecLoggedTabs();
+    if (!tabs.length) return { err: '이카운트 자동 로그인 뒤에도 로그인된 탭을 찾지 못했습니다' };
+  }
   const order = tabs.filter(t => /prgId=E040204/.test(t.url || ''));
   for (const t of order) { const r = await rlExec(t.id, rlHasList); if (r === true) return { tab: t }; }
   // 0.7.9 — 이카운트 탭이 늘어나지 않게: 예전에는 목록이 안 보이면(크롬이 재운 탭 · 화면이 덜 뜬 탭) 그 탭은 두고 새 탭을 또 열어
@@ -181,7 +235,8 @@ async function relayTick(opt) {
   RL.busy = true; await chrome.storage.session.set({ relayLock: Date.now() });
   try {
     // 보낸 뒤 아직 판매 확인이 안 된 날이 있으면 데이터센터가 scan 명령을 만든다 (간격은 데이터센터 설정 · 이카운트에 로그인돼 있을 때만)
-    try { if ((await ecLoggedTabs()).length) await rlRpc('fn_store_ec_scan_due', { p_client: rlClient() }); } catch (e) { /* 다음 번에 */ }
+    // 0.8.0 — 로그인이 풀려 있어도 대조 요청은 만든다 (처리할 때 저절로 로그인)
+    try { await rlRpc('fn_store_ec_scan_due', { p_client: rlClient() }); } catch (e) { /* 다음 번에 */ }
     let list;
     try { list = await rlRpc('fn_store_ec_cmd_list', { p_open: true, p_limit: 50 }); }
     catch (e) { return await rlState({ kind: 'bad', msg: String(e.message || e), pending: 0 }); }

@@ -22,6 +22,13 @@ function ecUrlLogged(t) {
 function ecIsLoginDom() {
   return !!(document.getElementById('divLoginForm') && document.getElementById('passwd')) || !!document.querySelector('.wrapper-2fa');
 }
+function ecFillLogin(c) { // 이카운트 로그인 화면 안에서 돈다 — 화면이 값을 알아채도록 원래 setter 로 넣는다
+  const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
+  const set = (id, v) => { const el = document.getElementById(id); if (!el) return false; el.focus(); setter.call(el, v); el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); el.blur(); return true; };
+  if (!set('com_code', c.com) || !set('id', c.id) || !set('passwd', c.pw)) return 'noform';
+  const b = document.getElementById('save'); if (!b) return 'nobutton';
+  b.click(); return 'clicked';
+}
 async function ecLoggedTabs() {
   let tabs = [];
   try { tabs = (await chrome.tabs.query({ url: EC_ANY })).filter(ecUrlLogged); } catch (e) { return []; }
