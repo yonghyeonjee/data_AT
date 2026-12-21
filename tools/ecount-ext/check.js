@@ -206,13 +206,7 @@ async function ecOtpResolve(st) { // 새로 넣은 주소가 있으면 검사해
   }
   return CRED.otp || '';
 }
-function ecFillLogin(c) { // 이카운트 로그인 화면 안에서 돈다 — 화면이 값을 알아채도록 원래 setter 로 넣는다
-  const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
-  const set = (id, v) => { const el = document.getElementById(id); if (!el) return false; el.focus(); setter.call(el, v); el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); el.blur(); return true; };
-  if (!set('com_code', c.com) || !set('id', c.id) || !set('passwd', c.pw)) return 'noform';
-  const b = document.getElementById('save'); if (!b) return 'nobutton';
-  b.click(); return 'clicked';
-}
+/* ecFillLogin 은 eclogin.js 로 옮김 (0.8.0 · 배경 자동 로그인도 같이 씀) */
 let EC_BUSY = false;
 $('ecLoginGo').onclick = async () => {
   const st = $('ecSt');
@@ -256,6 +250,7 @@ $('ecLoginGo').onclick = async () => {
       res = await ecAfterLogin(tabId, cfg, say);
     }
     say(res.msg, res.kind);
+    if (res.kind === 'good') { try { await chrome.storage.local.remove('rlLogin'); } catch (e) { /* 없음 */ } } // 0.8.0 자동 로그인 쉬기 풀기
     if (res.show) await front(tabId);
   } catch (e) { say('이카운트 로그인 중 오류: ' + (e.message || e), 'bad'); }
   finally { EC_BUSY = false; $('ecLoginGo').disabled = false; ecCheck(); }
