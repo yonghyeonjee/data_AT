@@ -79,13 +79,29 @@ async function rlOrderTab() {
   if (!tabs.length) return { err: '이카운트 로그인 필요 — 확장 창 이카운트 칸의 [로그인](추가 인증까지 진행)이나 크롬에서 로그인해 두면 저절로 처리합니다' };
   const order = tabs.filter(t => /prgId=E040204/.test(t.url || ''));
   for (const t of order) { const r = await rlExec(t.id, rlHasList); if (r === true) return { tab: t }; }
-  // 주문서조회가 열린 탭이 없으면 로그인된 탭 주소로 뒤에 하나 연다 (보던 탭은 그대로)
+  // 0.7.9 — 이카운트 탭이 늘어나지 않게: 예전에는 목록이 안 보이면(크롬이 재운 탭 · 화면이 덜 뜬 탭) 그 탭은 두고 새 탭을 또 열어
+  //   2시간마다 탭이 하나씩 쌓였다. 이제는 ① 확장이 전에 연 탭 ② 이미 열린 주문서조회 탭을 새로 고쳐 다시 쓰고,
+  //   그런 탭이 없을 때만 하나 연다. 확장이 연 탭이 끝내 목록을 못 띄우면 그 탭은 닫는다 (사람이 연 탭은 닫지 않음)
+  let own = null; try { own = (await chrome.storage.local.get('rlOwnTab')).rlOwnTab || null; } catch (e) { /* 없음 */ }
+  const wait = async id => { for (let i = 0; i < 25; i++) { await new Promise(r => setTimeout(r, 2000)); const r = await rlExec(id, rlHasList); if (r === true) return true; } return false; };
+  const reuse = order.find(t => t.id === own) || tabs.find(t => t.id === own) || order[0] || null;
+  if (reuse) {
+    try {
+      if (/prgId=E040204/.test(reuse.url || '')) await chrome.tabs.reload(reuse.id);
+      else { const u0 = new URL(reuse.url); u0.hash = RL_ORDER_HASH; await chrome.tabs.update(reuse.id, { url: u0.toString() }); }
+      if (await wait(reuse.id)) return { tab: reuse, reloaded: true };
+    } catch (e) { /* 탭이 닫혔으면 아래에서 새로 */ }
+    if (reuse.id === own) { try { await chrome.tabs.remove(own); } catch (e) { /* 이미 닫힘 */ } try { await chrome.storage.local.remove('rlOwnTab'); } catch (e) { /* 없음 */ } }
+    return { err: '이카운트 주문서조회 탭을 새로 고쳤지만 목록이 뜨지 않았습니다 — 이카운트 로그인이 풀렸는지 확인하세요' };
+  }
   const base = tabs.find(t => /\/view\/erp/i.test(t.url || ''));
   if (!base) return { err: '이카운트 주문서조회 화면을 한 번 열어 두세요 (주소를 만들 수 있는 이카운트 탭이 없습니다)' };
   const u = new URL(base.url); u.hash = RL_ORDER_HASH;
   const nt = await chrome.tabs.create({ url: u.toString(), active: false, windowId: base.windowId, index: base.index + 1 });
-  for (let i = 0; i < 25; i++) { await new Promise(r => setTimeout(r, 2000)); const r = await rlExec(nt.id, rlHasList); if (r === true) return { tab: nt, opened: true }; }
-  return { err: '주문서조회 탭을 열었지만 목록이 뜨지 않았습니다 — 이카운트 로그인이 끝났는지 확인하세요' };
+  try { await chrome.storage.local.set({ rlOwnTab: nt.id }); } catch (e) { /* 없음 */ }
+  if (await wait(nt.id)) return { tab: nt, opened: true };
+  try { await chrome.tabs.remove(nt.id); await chrome.storage.local.remove('rlOwnTab'); } catch (e) { /* 이미 닫힘 */ }
+  return { err: '주문서조회 탭을 열었지만 목록이 뜨지 않았습니다 — 이카운트 로그인이 끝났는지 확인하세요 (연 탭은 닫았습니다)' };
 }
 
 // ── 판매 완료 확인(scan): 그날 목록을 통째로 읽어 전표번호 · 진행상태 · 주문No. · 금액 · 수량만 보낸다 (이름·연락처는 안 보냄) ──
