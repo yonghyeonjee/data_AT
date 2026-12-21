@@ -64,6 +64,10 @@
     var ANCH = ['.custom-floating-wrap', '.floating-help-btn', '#floatTopBtn', '#ssFloat', '#ssChatFab'];   // #floatTopBtn = 시흥몰 맨 위로 단추(내리면 상담 단추 위에 생긴다)
     function fit() {
       var top = null, right = null, vw = document.documentElement.clientWidth, vh = window.innerHeight;
+      // 모바일에서 [상담] 메뉴를 펼친 동안은 숨긴다 — 펼친 메뉴 · 맨 위로 단추와 한 줄로 길게 쌓여 어수선해서 (닫으면 다시 나온다)
+      var hb = document.querySelector('.floating-help-btn'), ow = document.querySelector('.custom-floating-wrap.active');
+      if (hb && ow && hb.getBoundingClientRect().width > 0) { if (el.className === 'open') set(false); el.style.display = 'none'; return; }
+      el.style.display = '';
       for (var i = 0; i < ANCH.length; i++) {
         var a = document.querySelector(ANCH[i]); if (!a) continue;
         var r = a.getBoundingClientRect(), cs = window.getComputedStyle(a);
