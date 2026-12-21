@@ -1071,19 +1071,20 @@ window.SUB_SHOP_READY = true;
     });
     document.body.appendChild(w);
   }
-  /* 송년 기획전 띠 (2026-12-09) — 모든 구독센터 화면 인증점 띠 아래 얇은 한 줄 · 따라다니지 않고 × 로 닫으면 이 브라우저 세션 동안 안 뜬다 · 12/31 지나면 안 그린다 */
-  var YEAREND = { until: '2026-12-31', href: 'https://www.samsungsh.co.kr/board/view.php?bdId=blog&sno=213&utm_source=gudok&utm_medium=banner&utm_campaign=2612_yearend&utm_content=topbar' };
+  /* 상단 띠 (2026-12-09 송년 기획전 → 2026-12-21 행운권 이벤트) — 모든 구독센터 화면 인증점 띠 아래 얇은 한 줄 · 따라다니지 않고 × 로 닫으면 이 브라우저 세션 동안 안 뜬다 · 1/31 지나면 안 그린다
+     링크는 단축 링크 gdtop(행운권 안내 글 · 클릭이 발송 링크 관리에 쌓인다). 이름(ssYearBar · ss-yearbar · CFG.yearBar)은 그대로 둔다 */
+  var YEAREND = { until: '2027-01-31', href: 'https://www.samsungsh.co.kr/data/r.html?gdtop' };
   function drawYearBar() {
     if (CFG.yearBar === false || document.getElementById('ssYearBar')) return;
     var d = new Date(), today = d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
     if (today > YEAREND.until) return;
-    try { if (sessionStorage.getItem('ss_yearbar_off')) return; } catch (e) {}
+    try { if (sessionStorage.getItem('ss_luckybar_off')) return; } catch (e) {}
     var bar = document.createElement('div'); bar.id = 'ssYearBar'; bar.className = 'ss-yearbar';
-    bar.innerHTML = '<a href="' + esc(YEAREND.href) + '" data-cta="yearend_bar"><span class="ss-yearbar-badge">🎄 송년기획전</span>' +
-      '<span class="ss-yearbar-txt"><b>12.01 ~ 12.31</b><em> · 혼수·입주·이사 사전예약 3배 혜택</em></span><span class="ss-yearbar-more">자세히 ›</span></a>' +
-      '<button type="button" aria-label="송년 기획전 안내 닫기">×</button>';
-    bar.querySelector('a').addEventListener('click', function () { track('ss_yearbar_click'); });
-    bar.querySelector('button').addEventListener('click', function () { try { sessionStorage.setItem('ss_yearbar_off', '1'); } catch (e) {} if (bar.parentNode) bar.parentNode.removeChild(bar); });
+    bar.innerHTML = '<a href="' + esc(YEAREND.href) + '" data-cta="lucky_bar"><span class="ss-yearbar-badge">🎁 행운권 이벤트</span>' +
+      '<span class="ss-yearbar-txt"><b>행운권 받으세요</b><em> · 참여만 해도 혜택 · 1등 삼성 무선청소기</em></span><span class="ss-yearbar-more">자세히 ›</span></a>' +
+      '<button type="button" aria-label="행운권 이벤트 안내 닫기">×</button>';
+    bar.querySelector('a').addEventListener('click', function () { track('ss_luckybar_click'); });
+    bar.querySelector('button').addEventListener('click', function () { try { sessionStorage.setItem('ss_luckybar_off', '1'); } catch (e) {} if (bar.parentNode) bar.parentNode.removeChild(bar); });
     var tb = document.getElementById('ssTrustBar'), top = document.querySelector('.gd-top'), at = tb || top;
     if (at && at.parentNode) at.parentNode.insertBefore(bar, at.nextSibling);
     else if (root && root.parentNode) root.parentNode.insertBefore(bar, root);
