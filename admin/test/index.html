@@ -5543,6 +5543,7 @@ function arCond(r){ const p=r.params||{}; switch(r.kind){
   case 'product_cycle': return `교체 예정일 = 마지막 소모품 구매${p.body?'(없으면 본체 구매)':''} + ${p.cycle_mode==='personal'?`고객별 구매 간격(모르면 ${p.cycle_days}일)`:`${p.cycle_days}일`} · 예정일 ${Math.abs(+p.hi||0)}일 앞에 보냄 · 이미 지난 사람은 ${Math.abs(+p.lo||0)}일까지${p.recent_months?` · 마지막 구매 ${p.recent_months}개월 안인 고객만`:''} · 구매 한 번에 한 통 · 오픈마켓·수신거부 제외`;
   case 'product_age': return `${p.group} 본체 ${AR_PAY_NM[p.pay||'all']||''} 구매 ${p.min_m}~${p.max_m}개월 (원장 + DPS · 오픈마켓 제외)`;
   case 'after_purchase': return `구매 후 ${p.days==null?1:p.days}일${+p.late?` (놓친 ${p.late}일 따라잡기)`:''}${p.product?` · 제품 ${p.product}`:''}${p.channel?` · ${AR_CH_NM[p.channel]||p.channel}`:''}${p.min_amount?` · ${n(p.min_amount)}원 이상`:''} · 오픈마켓 제외 · 구매 한 번에 한 통`;
+  case 'event': return '행운권 참여 등록 즉시 · 마케팅 수신 동의 고객 · 09~20시 (밤 등록은 다음 날 9시) · 한 사람에게 한 번';   /* mvp_410 */
   case 'segment': return `저장 조건 [${(AR_SEGS||[]).find(x=>x.code===p.segment)?.label||p.segment||'—'}] 을 그날 다시 뽑음 · ${p.resend_days?`${p.resend_days}일 지나면 다시`:'한 사람에게 한 번만'}`; } return ''; }
 const AR_CH_NM={store:'매장',mall:'자사몰',vms:'VMS·B2B'};
 const AR_PAY_NM={onetime:'일시불',sub:'구독',all:''};
@@ -5631,7 +5632,7 @@ function arParamsFrom(prefix,kind){ const K=AR_KINDS[kind]; const o={}; if(!K) r
   return o; }
 function arWdSel(id,cur){ return `<select class="in" id="${id}" data-noseg="1" aria-label="요일">${Object.entries(AR_WD).map(([k,v])=>`<option value="${k}"${cur===k?' selected':''}>${v}</option>`).join('')}</select>`; }
 function arVarsHtml(tid){ return `<div>${AR_VARS.map(v=>`<span class="vchip" onclick="arVarIns('${tid}','${v}')">${v}</span>`).join('')}</div>`; }
-function arEditor(r){ const c=r.code, K=AR_KINDS[r.kind]||{nm:r.kind,desc:'',fields:[]}; return `
+function arEditor(r){ const c=r.code, K=AR_KINDS[r.kind]||(r.kind==='event'?{nm:'행운권 등록 즉시',desc:'행운권 참여 등록(마케팅 수신 동의) 때 바로 대기열에 들어갑니다 — 명단을 따로 뽑지 않습니다',fields:[]}:{nm:r.kind,desc:'',fields:[]}); return `
   <div class="frm">
     <div class="f"><label>이름</label><input class="in w" id="arLb_${c}" value="${esc(r.label)}" aria-label="이름"></div>
     <div class="f"><label>분류 <span class="fhint">규칙 표를 묶어 보는 이름 · ▾ 에서 고르거나 새로 적기</span></label><input class="in n" id="arCat_${c}" value="${esc(r.category||'')}" list="arCatList" placeholder="예: 소모품 · 구독 · 견적" aria-label="분류 — 규칙 표를 묶어 보는 이름"></div>
