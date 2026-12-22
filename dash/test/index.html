@@ -1091,7 +1091,7 @@ function dashSrc(){ if(!GAS_READY){ try{ if(sessionStorage.getItem('dash_src')==
 const DC_URL_AUTH = 'https://wdahskrcpjooqhwwxjiu.supabase.co/rest/v1/rpc/fn_dash_payload';
 /* v516 — 판 번호. 관리자 콘솔(admin#dash)은 DASH_V 를 붙여 늘 새 판을 받지만, 따로 연 /dash/ 는 GitHub Pages 캐시(10분) 때문에 옛 판이 보일 수 있다.
    → 따로 열면 /dash/ver.txt(캐시 안 탐)를 보고 더 새 판이 있으면 ?v=판 을 붙여 다시 연다. 배포 때 DASH_BUILD · dash/ver.txt · admin 의 DASH_V 를 같은 수로 올린다 */
-const DASH_BUILD='638';
+const DASH_BUILD='640';
 (function(){ if(/[?&]embed=1/.test(location.search)) return;
   fetch('/dash/ver.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{ t=String(t||'').trim();
     if(!/^\d+$/.test(t)||+t<=+DASH_BUILD) return; const u=new URL(location.href); if(u.searchParams.get('v')===t) return;
@@ -3004,13 +3004,13 @@ function drawRank(){ const R=rkRows(), el=$('#rank'); el.innerHTML=R.length?rkHt
   $('#rk-note').textContent='누르면 자세히'+(SSUB?' · 매장(구독) = 계약 총구독료(순판매 합계와 별도)':''); }
 /* ── 매장 사원 ── */
 let SFM=ssGet('dash_sfm','all')==='store'?'store':'all';   /* 사원 카드 · 상세: 전체 사원 / 매장 사원만 (2026-12-21) */
-/* 사원구분 = DPS 사원별목표/실적의 정규사원 · 기타 (perf_line.staff_group · 묶음 grp) · 유형별 기타 = 그 화면의 사원·달 기타 금액(dps.perf_type_month · 묶음 etc · 거의 늘 0) · 매장 = 실적 − 기타 (2026-12-22) */
+/* 사원구분 = DPS 사원별목표/실적의 정규사원 · 기타 (perf_line.staff_group · 묶음 grp) · 유형별 기타 = 그 화면의 사원·달 기타 금액(dps.perf_type_month · 묶음 etc · 거의 늘 0) · 실적 줄(팝업)은 매장분만이라 매장 = 줄 합계 · 실적 = 매장 + 기타 (2024-12 최태웅 −2,370,000 으로 확인) (2026-12-22) */
 const SF_G=['정규사원','기타'];
 function sfRows(){ if(!EX)return []; const T=RG, M=new Map(), z=()=>({a:0,p:0,m:0,s:0,sn:0}), grpOf=n=>{ const i=EX.names.indexOf(n); return (EX.grp&&EX.grp[i])==='정규사원'?'정규사원':'기타'; },
     g=(n,st)=>{ if(!M.has(n))M.set(n,{n:n,st:!!st,g:grpOf(n),c:z(),p:z(),y:z()}); const o=M.get(n); if(st)o.st=true; return o; }, Q=[['c',T.r],['p',T.p],['y',T.y]].filter(q=>q[1]), inR=(i,r)=>i>=r.lo&&i<=r.hi;
   for(const r of EX.perf){ const st=!!EX.store[r[1]]; if(SFM==='store'&&!st)continue; const i=r[0]+EX.off; for(const q of Q)if(inR(i,q[1])){ const o=g(EX.names[r[1]],st)[q[0]]; o.a+=+r[2]; o.p+=+r[3]; } }
   for(const r of ((SUBC&&SUBC.staff)||[])){ const st=EX.names.some((nm,i)=>nm===r[1]&&EX.store[i]); if(SFM==='store'&&!st&&!M.has(r[1]))continue; for(const q of Q)if(inR(r[0],q[1])){ const o=g(r[1],st)[q[0]]; o.s+=+r[3]; o.sn+=+r[2]; } }
-  for(const x of M.values())for(const q of Q){ const e=rMonths(q[1]).reduce((t,m)=>t+(EX.etc[m+'|'+x.n]||0),0); x[q[0]].m=x[q[0]].a-e; }
+  for(const x of M.values())for(const q of Q){ const e=rMonths(q[1]).reduce((t,m)=>t+(EX.etc[m+'|'+x.n]||0),0); const o=x[q[0]]; o.m=o.a; o.a+=e; }
   const ms=isMonthSel()?rMonths(T.r):[], L=[...M.values()].filter(x=>x.c.a||x.c.p||x.c.s);
   L.forEach(x=>{ x.tg=ms.reduce((t,m)=>t+(EX.tg[m+'|'+x.n]||0),0); x.pf=x.c.p+x.c.s*SUB_RATE; }); return L.sort((x,y)=>x.n.localeCompare(y.n,'ko')); }
 function sfSum(L,nm,cls){ const z=()=>({a:0,p:0,m:0,s:0,sn:0}), S={n:nm,cls:cls,c:z(),p:z(),y:z(),tg:0,pf:0}; L.forEach(x=>{ ['c','p','y'].forEach(k=>['a','p','m','s','sn'].forEach(j=>S[k][j]+=x[k][j])); S.tg+=x.tg; S.pf+=x.pf; }); return S; }
