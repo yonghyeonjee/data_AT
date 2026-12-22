@@ -4672,8 +4672,26 @@ function renderSlList(){
 function slAllStore(on){ const all=slVisible(); all.slice(SL_PG*SL_PAGE(),(SL_PG+1)*SL_PAGE()).forEach(({r})=>{ if(r.ready){ on?SL_PICK.add(r.order_no):SL_PICK.delete(r.order_no); } }); renderSlList(); }
 function slRowStore(i,e){ if(e.target.tagName==='INPUT') return; const r=SL_ROWS[i]; if(!r||!r.ready) return; SL_PICK.has(r.order_no)?SL_PICK.delete(r.order_no):SL_PICK.add(r.order_no); renderSlList(); }
 /* ── 새 판 알림 — 열어 둔 화면이 옛 판이면 아래에 띠를 띄운다. 배포할 때 DC_BUILD 를 VERSION.txt 맨 위 번호로 ── */
-const DC_BUILD=606;
-async function dcVerCheck(){ try{ if(document.hidden) return; const t=await (await fetch('/VERSION.txt?t='+Date.now(),{cache:'no-store'})).text(); const m=/^\uFEFF?\s*v(\d+)/.exec(t); if(!m) return; const n=Number(m[1]), seen=Number(sessionStorage.getItem('dc_seen_v')||0); if(n>Math.max(DC_BUILD,seen)) dcVerBar(n); }catch(e){} }
+const DC_BUILD=612;
+/* v612 — ① 아직 아무것도 열지 않은 창(로그인·다시 확인 화면)과 비밀번호로 새로 로그인한 순간에는 묻지 않고 새 판으로 연다(적던 것이 없다)
+   ② 쓰던 화면이 잠긴 동안에는 띠를 띄우지 않고, 잠금을 푼 뒤에 띄운다 (잠금 화면에서 저절로 새로 고치면 적던 것이 날아가고 잠금도 풀린다) */
+async function dcVerLatest(ms){ try{ const ac=new AbortController(), tm=setTimeout(()=>ac.abort(), ms||8000);
+    const t=await (await fetch('/VERSION.txt?t='+Date.now(),{cache:'no-store',signal:ac.signal})).text(); clearTimeout(tm);
+    const m=/^\uFEFF?\s*v(\d+)/.exec(t); return m?Number(m[1]):0; }catch(e){ return 0; } }
+function dcVerNew(n){ let seen=0; try{ seen=Number(sessionStorage.getItem('dc_seen_v')||0); }catch(e){} return n>Math.max(DC_BUILD,seen); }
+function dcVerHide(){ const b=document.getElementById('dcVerBar'); if(b) b.remove(); }
+function dcDirty(){ try{ return ['c_name','c_phone','c_content','c_model','c_detail','ho_content','s_name','s_phone','s_product','s_model','s_amount','s_notes'].some(id=>{ const el=$(id); return el && (el.value||'').trim(); }) || cModels().length>0; }catch(e){ return true; } }
+async function dcVerCheck(){ try{ if(document.hidden) return; const n=await dcVerLatest(); if(!n || !dcVerNew(n)) return;
+    const atLogin=!$('pinScreen').classList.contains('hidden'), atLock=!$('ulScreen').classList.contains('hidden');
+    if(atLogin || atLock){ dcVerHide();
+      let saved=''; try{ saved=localStorage.getItem('dc_login_name')||''; }catch(e){}
+      const nm=$('pinInput').value.trim(), typing=$('pinPass').value || $('ulPin').value || (nm && nm!==saved && nm!==CODE);
+      if(!STARTED && !PIN_BUSY && !UL_BUSY && !typing) dcVerGo(n);   /* 새로 연 창 — 조용히 새 판으로. 쓰던 화면이면 잠금을 푼 뒤 띠 */
+      return; }
+    dcVerBar(n); }catch(e){} }
+/* 비밀번호로 로그인에 성공한 바로 그때 — 새 판이 있으면 화면을 그리기 전에 새 판으로 연다 (같은 탭 새로 고침은 로그인이 이어진다). 적던 것이 남아 있으면 그대로 두고 띠만 */
+async function dcVerLogin(){ try{ if(STARTED && dcDirty()) return false; const n=await dcVerLatest(2500); if(!n || !dcVerNew(n)) return false;
+    try{ sessionStorage.setItem('st_open','1'); }catch(e){} dcVerGo(n); return true; }catch(e){ return false; } }
 function dcVerBar(n){ let b=document.getElementById('dcVerBar'); if(!b){ b=document.createElement('div'); b.id='dcVerBar'; b.setAttribute('role','status'); b.style.cssText='position:fixed;left:50%;bottom:84px;transform:translateX(-50%);z-index:9999;background:#14204F;color:#fff;padding:10px 12px 10px 16px;border-radius:14px;box-shadow:0 8px 28px rgba(0,0,0,.28);font-size:14px;display:flex;gap:10px;align-items:center;max-width:92vw'; document.body.appendChild(b); }
   b.innerHTML=`<span>화면이 새 판(v${n})으로 바뀌었습니다 — 입력 중인 것을 저장한 뒤 눌러 주세요</span><button type="button" onclick="dcVerGo(${n})" style="min-height:40px;padding:0 14px;border-radius:10px;border:0;background:#fff;color:#14204F;font-weight:800;white-space:nowrap;cursor:pointer">새로 고침</button><button type="button" aria-label="닫기" onclick="sessionStorage.setItem('dc_seen_v',${n});this.parentNode.remove()" style="min-width:40px;min-height:40px;border:0;background:transparent;color:#fff;font-size:18px;cursor:pointer">✕</button>`; }
 function dcVerGo(n){ try{ sessionStorage.setItem('dc_seen_v',n); }catch(e){} location.replace(location.pathname+'?v='+n+location.hash); }
@@ -9418,7 +9436,7 @@ async function logoutStore(){ if(!confirm('로그아웃할까요? 다시 쓰려�
 /* 뒷번호로 다시 확인 (2026-11-06): 자리 비움 잠금 · 창을 다시 열었을 때 — 세션이 살아 있으면 휴대폰 뒷번호 4자리만 */
 let UL_BOOT=false, STARTED=false;
 function ulShow(why){ LOCKED=true; $('ulName').textContent=(ME||CODE||'')+(ME||CODE?'님':'다시 확인'); $('ulSub').textContent=why||'휴대폰 번호 뒷자리 4개로 확인합니다';
-  $('ulPin').value=''; $('ulErr').textContent=''; $('pinScreen').classList.add('hidden'); $('app').classList.add('hidden'); $('ulScreen').classList.remove('hidden'); sessTick(); setTimeout(()=>$('ulPin').focus(),50); }
+  $('ulPin').value=''; $('ulErr').textContent=''; $('pinScreen').classList.add('hidden'); $('app').classList.add('hidden'); $('ulScreen').classList.remove('hidden'); dcVerHide(); sessTick(); setTimeout(()=>$('ulPin').focus(),50); }
 function ulOther(msg){ $('ulScreen').classList.add('hidden'); LOCKED=true; if(!$('pinInput').value && CODE) $('pinInput').value=CODE;
   document.querySelector('#pinScreen .sub').textContent=msg||'아이디와 비밀번호를 입력하세요'; $('pinPass').value=''; $('pinErr').textContent='';
   $('pinScreen').classList.remove('hidden'); setTimeout(()=>($('pinInput').value?$('pinPass'):$('pinInput')).focus(),50); }
@@ -9433,7 +9451,7 @@ async function ulOk(){ const v=$('ulPin').value.replace(/\D/g,''); if(v.length!=
     if(data.expires_at) sessExpSet(data.expires_at); LOCKED=false; LOCK_MSG=''; $('ulScreen').classList.add('hidden');
     try{ sessionStorage.setItem('st_open','1'); }catch(e){}
     if(!STARTED){ await loadStatus(CODE); start(); } else { $('app').classList.remove('hidden'); }
-    lockTouch(); sessTick(); toast(`${ME}님, 확인됐습니다`,'ok'); }
+    lockTouch(); sessTick(); setTimeout(dcVerCheck,600); toast(`${ME}님, 확인됐습니다`,'ok'); }
   catch(e){ $('ulErr').textContent=e.message; }
   finally{ UL_BUSY=false; b.classList.remove('busy'); b.textContent='확인'; } }
 $('ulPin').addEventListener('keydown', e=>{ if(e.key==='Enter'){ e.preventDefault(); ulOk(); } });
@@ -9441,7 +9459,7 @@ $('ulPin').addEventListener('input', e=>{ const v=e.target.value.replace(/\D/g,'
 function lockStore(why){ if(LOCKED) return; if(SESSION && CODE){ ulShow((why||'').replace('비밀번호를 다시 입력하세요','휴대폰 뒷번호 4자리로 이어서 씁니다')); return; } LOCKED=true;
   LOCK_MSG = why || ''; document.querySelector('#pinScreen .sub').textContent = why || '아이디와 비밀번호를 입력하세요';
   if(!$('pinInput').value && CODE) $('pinInput').value=CODE;
-  $('pinPass').value=''; $('pinErr').textContent=''; $('pinScreen').classList.remove('hidden'); $('app').classList.add('hidden'); setTimeout(()=>$('pinPass').focus(),50); }
+  $('pinPass').value=''; $('pinErr').textContent=''; $('pinScreen').classList.remove('hidden'); $('app').classList.add('hidden'); dcVerHide(); setTimeout(()=>$('pinPass').focus(),50); }
 const _enterPin=enterPin;
 let PIN_BUSY=false;
 enterPin=async function(){ const v=$('pinInput').value.trim(), pw=$('pinPass').value;
@@ -9455,7 +9473,8 @@ enterPin=async function(){ const v=$('pinInput').value.trim(), pw=$('pinPass').v
     sessionSet(a.token, a.elevated_until); sessExpSet(a.expires_at); LOCKED=false; LOCK_MSG='';
     pinUnlocked(); CODE=a.me; localStorage.setItem('staff_code',CODE);
     try{ if($('pinSave').checked) localStorage.setItem('dc_login_name',CODE); else localStorage.removeItem('dc_login_name'); }catch(e){}
-    await loadStatus(CODE); try{ sessionStorage.setItem('st_open','1'); }catch(e){} $('pinPass').value=''; start(); lockTouch(); toast(`${ME}님, 확인됐습니다`,'ok'); }
+    if(await dcVerLogin()) return;   /* 새 판이 있으면 여기서 새로 연다 (v612) */
+    await loadStatus(CODE); try{ sessionStorage.setItem('st_open','1'); }catch(e){} $('pinPass').value=''; start(); lockTouch(); setTimeout(dcVerCheck,600); toast(`${ME}님, 확인됐습니다`,'ok'); }
   catch(e){ pinFail(e.message); } finally{ PIN_BUSY=false; pinBusy(false); } };
 function pinBusy(on){ const b=$('pinBtn'), i=$('pinInput'), q=$('pinPass'); if(!b) return; b.classList.toggle('busy',on); b.textContent=on?'확인 중…':'시작하기'; i.disabled=on; q.disabled=on; if(!on) setTimeout(()=>q.focus(),0); }
 /* ── 코드 5회 오입력 → 15분 잠금 (서버 core.f_staff 가 기기별로 센다).
@@ -9491,9 +9510,9 @@ try{ const u=Number(localStorage.getItem('dc_pin_until')||0); if(u>Date.now()){ 
     try{ await loadStatus(); start(); lockTouch(); sessSync(); document.documentElement.classList.remove('resuming'); return; }catch(e){ if(!SESSION){ localStorage.removeItem('staff_code'); CODE=''; } } }
   document.documentElement.classList.remove('resuming');
   /* 창을 다시 열었다 · 세션이 살아 있다 (2시간 안) → 휴대폰 뒷번호 4자리만 */
-  if(CODE && SESSION && (!SESS_EXP || SESS_EXP>Date.now())){ ulShow('창을 다시 열었습니다. 휴대폰 뒷번호 4자리로 이어서 씁니다'); return; }
+  if(CODE && SESSION && (!SESS_EXP || SESS_EXP>Date.now())){ ulShow('창을 다시 열었습니다. 휴대폰 뒷번호 4자리로 이어서 씁니다'); dcVerCheck(); return; }
   if(CODE && fresh){ if(!$('pinInput').value) $('pinInput').value=CODE; document.querySelector('#pinScreen .sub').textContent='창을 다시 열었습니다. 비밀번호를 입력하면 이어서 쓸 수 있습니다'; }
-  ($('pinInput').value ? $('pinPass') : $('pinInput')).focus(); })();
+  ($('pinInput').value ? $('pinPass') : $('pinInput')).focus(); dcVerCheck(); })();
 
 /* ═══ 표 정렬 : 어떤 표든 머리글을 누르면 그 열로 오름/내림차순 (지금 화면에 보이는 행 기준) ═══ */
 (function(){
