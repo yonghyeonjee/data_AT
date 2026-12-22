@@ -224,7 +224,7 @@ function loginAsk(msg){ if(LG_P) return LG_P; LG_P=new Promise(res=>{ const P=$(
   $('pinPass').onkeydown=e=>{ if(e.key==='Enter'){ e.preventDefault(); go(); } };
   P.classList.remove('hidden'); setTimeout(()=>($('pinInput').value?$('pinPass'):$('pinInput')).focus(),30); }); return LG_P; }
 let TT=null; function toast(msg,bad){ const t=$('toast'); t.textContent=msg; t.className='on'+(bad?' bad':''); clearTimeout(TT); TT=setTimeout(()=>t.className='',2600); }
-function ask(title,html,ok){ return new Promise(res=>{ const d=$('dlg'); $('dlgT').textContent=title; $('dlgB').innerHTML=html; $('dlgOk').textContent=ok||'확인';
+function ask(title,html,ok,no){ return new Promise(res=>{ const d=$('dlg'); $('dlgT').textContent=title; $('dlgB').innerHTML=html; $('dlgOk').textContent=ok||'확인'; $('dlgNo').textContent=no||'취소';
   const done=v=>{ d.close(); $('dlgOk').onclick=$('dlgNo').onclick=null; d.onclose=null; res(v); };
   $('dlgOk').onclick=()=>done(true); $('dlgNo').onclick=()=>done(false); d.onclose=()=>{ if(!d.open) res(false); }; d.showModal(); }); }   // 창 두 개를 잇따라 열 때 앞 창의 늦은 close 가 뒤 창을 '취소'로 끝내지 않게
 
@@ -377,8 +377,23 @@ async function mnSave(i,quiet){ const r=D.rows[i], el=$('mn'+i); if(!r||!el) ret
   let j; try{ j=await rpc('fn_store_code_rename_set',{p_code:null,p_model:r.m,p_new:v}); }catch(e){ toast(e.message||'저장 실패',true); return false; }
   if(j&&j.new) RN[r.k]=[j.new,meName(),nowAt()]; else delete RN[r.k];
   delete MN[r.k]; SL.d=null; toast(j&&j.new?`${r.m} → ${j.new} 바꿈 등록`:`${r.m} 바꿈 등록 지움`);
-  if(quiet) mnBtn(i,false); else render();
+  slTellSet(r.m,j);
+  if(quiet) mnBtn(i,false); else { render(); slTellGo(); }   // quiet = [확인]이 코드 저장까지 끝낸 뒤 안내 창(save · pkSave 끝)
   return true; }
+/* 바꿈 등록을 저장한 바로 뒤 — 데이터센터에는 등록만 됨 · 샵링커 상품의 모델명은 사람이 바꿔야 함을 알리고 그 모델 줄(상품코드 · 새 모델명)만 복사 (v621 · mvp_424)
+   j.pcs = [[상품코드, 지금 샵링커 모델명], …] · 이미 새 이름인 상품은 뺌 · 바꿈 등록을 지울 때 · 상품코드가 없을 때는 창 없음 */
+let SLT=null;
+const SL_EDIT_URL='https://ad2.shoplinker.co.kr/admin/product/product_total_info_edit';
+function slTellSet(o,j){ SLT=null; if(!j||!j.new||!Array.isArray(j.pcs)) return; const L=j.pcs.filter(p=>p&&p[0]&&p[1]!==j.new).map(p=>[p[0],j.new]); if(L.length) SLT={o,nw:j.new,L}; }
+async function slTellGo(){ const t=SLT; SLT=null; if(!t) return; const T=t.L.map(x=>x.join('\t'));
+  const go=await ask('샵링커에서도 바꿔 주세요',`<div><b class="mono">${esc(t.o)}</b> → <b class="mono">${esc(t.nw)}</b> · 샵링커 상품코드 <b>${n(T.length)}</b>개</div>`
+    + `<div class="note" style="margin-top:8px">데이터센터에는 바꿈 등록만 저장됨 · 샵링커 상품의 모델명은 저절로 바뀌지 않음 · 샵링커에서 바꿔야 새 이름으로 주문이 들어옴</div>`
+    + `<pre class="mono" style="margin-top:8px;max-height:26vh;overflow:auto;background:#f6f7f9;padding:8px;border-radius:6px;font-size:12px">${esc(T.slice(0,12).join('\n'))}${T.length>12?'\n…':''}</pre>`
+    + `<div class="note" style="margin-top:8px"><b>샵링커에 넣는 법</b> · 상품관리 › 상품정보통합수정 › 받은 파일에서 이 상품코드 줄의 모델명(F칸)만 이 값으로 · 수정항목은 <b>모델명만 체크</b> · 모델명 30자까지 · 줄 안 어느 칸에든 &lt;script 글자가 있으면 그 줄은 거부</div>`
+    + `<div style="margin-top:10px"><a class="btn sm" style="display:inline-block;text-decoration:none;color:inherit" href="${SL_EDIT_URL}" target="_blank" rel="noopener">샵링커 상품정보통합수정 열기 ↗</a></div>`
+    + `<div class="note" style="margin-top:8px">[나중에]를 눌러도 <b>샵링커로 보낼 목록</b>에 남아 있음 · 샵링커에 바꾼 뒤 데이터센터 샵링커 모델 목록을 다시 넣으면 그 목록에서 빠짐</div>`,
+    T.length>1?`이 ${n(T.length)}줄 복사`:'이 줄 복사','나중에');
+  if(go) copyTxt(T.join('\n'),`상품코드 · 모델명 ${n(T.length)}줄`); }
 /* 낱개 줄 = 품목코드 · 모델명 한 짝 — PKN = 모델명 칸에 친 글(코드를 못 찾은 동안만) */
 let IMK=null, IMKs=null;
 function imk(q){ if(IMKs!==IM){ IMK={}; IMKs=IM; for(const [c,v] of Object.entries(IM)){ const k=mk(v[0]||''); if(k) (IMK[k]=IMK[k]||[]).push(c); } } return (q&&IMK[q])||[]; }
@@ -430,7 +445,8 @@ function pkPaste(e,i,j){ const t=String(((e.clipboardData||window.clipboardData)
   e.preventDefault(); const r=D.rows[i]; if(!r) return; if(j<0){ PKE[r.k]=['']; delete PKN[r.k]; pkSet(i,0,t); } else pkSet(i,j,t); }
 function pkAdd(i){ const r=D.rows[i], a=r&&PKE[r.k]; if(!a||a.length>=12) return; a.push(''); render(); const f=$('pc'+i+'_'+(a.length-1)); if(f) f.focus(); }
 function pkDel(i,j){ const r=D.rows[i], a=r&&PKE[r.k]; if(!a||a.length<=2) return; pkN(r).splice(j,1); a.splice(j,1); render(); }
-async function pkSave(i,asis){ const r=D.rows[i]; if(!r) return; const src=asis?(PK[r.k]||[]).map(x=>x.code||''):(PKE[r.k]||[]), codes=src.map(c=>String(c||'').trim().toUpperCase()).filter(Boolean), vw=viewOf(r);
+async function pkSave(i,asis){ try{ return await pkSave0(i,asis); } finally{ slTellGo(); } }   // 모델명도 같이 저장했으면 끝난 뒤 샵링커 안내 창
+async function pkSave0(i,asis){ const r=D.rows[i]; if(!r) return; const src=asis?(PK[r.k]||[]).map(x=>x.code||''):(PKE[r.k]||[]), codes=src.map(c=>String(c||'').trim().toUpperCase()).filter(Boolean), vw=viewOf(r);
   if(codes.length<2){ if(!asis&&!codes.length&&mnDirty(i)){ await mnSave(i); return; } toast('낱개 품목코드 2개 이상 필요 · 하나면 [코드 하나로]',true); return; }
   if(!asis){ const go=await ask('낱개 코드 등록',`<div><b class="mono">${esc(r.m)}</b> → 낱개 ${codes.length}개</div><div class="pkl" style="margin-top:6px">${codes.map(c=>{ const e=ecOf(c); return `<div><b class="mono">${esc(c)}</b> ${e?esc(e.md||e.nm||''):'<span class="em none">이카운트에 없는 코드</span>'}</div>`; }).join('')}</div><div class="note" style="margin-top:8px">${new Set(codes).size<codes.length?`같은 코드는 주문서 한 줄에 수량을 합침 · 이 모델의 주문 1개 = 주문서 ${new Set(codes).size}줄 · 재고는 낱개 ${codes.length}개 빠짐 · 금액은 개수대로 나눔`:`이 모델의 주문은 주문서에 낱개 ${codes.length}줄 · 금액은 주문 금액을 ${codes.length}로 나눔`}</div>`,'저장'); if(!go) return; }
   if(mnDirty(i)&&!(await mnSave(i,true))) return;
@@ -655,7 +671,7 @@ async function dRen(i){ const r=((DN.d&&DN.d.rows)||[])[i], el=$('rn'+i); if(!r|
   if(v&&v!==r.m){ const b=slBad(v); if(b){ toast(b,true); return; }
     const go=await ask('샵링커 모델명 바꿈 등록',`<div><b class="mono">${esc(r.m)}</b> → <b class="mono">${esc(v)}</b></div><div class="note" style="margin-top:8px">샵링커 상품코드 ${n((r.pcs||[]).length)}개의 모델명을 이 값으로 · 샵링커로 보낼 자료에 들어감 · 샵링커에는 받은 자료로 직접 올림 · 바꾼 이름으로 들어올 주문도 지금 코드(${esc(String(r.code||'').replace(/\+/g,' + '))})로 이어짐</div>`,'저장'); if(!go) return; }
   let j; try{ j=await rpc('fn_store_code_rename_set',{p_code:null,p_model:r.m,p_new:v}); }catch(e){ toast(e.message||'저장 실패',true); return; }
-  r.ren=(j&&j.new)||null; r.ren_by=meName(); r.ren_at=nowAt(); SL.d=null; ST.stale=true; toast(r.ren?`${r.m} → ${r.ren} 바꿈 등록`:`${r.m} 바꿈 등록 지움`); render(); }
+  r.ren=(j&&j.new)||null; r.ren_by=meName(); r.ren_at=nowAt(); SL.d=null; ST.stale=true; toast(r.ren?`${r.m} → ${r.ren} 바꿈 등록`:`${r.m} 바꿈 등록 지움`); render(); slTellSet(r.m,j); slTellGo(); }
 async function dCopy(kind){ const L=dLines(kind).map(x=>x.join('\t')); if(!L.length){ toast('복사할 줄 없음',true); return; }
   const nm=kind==='sl'?'샵링커 모델명':kind==='spec'?'이카운트 규격 칸':'이카운트 검색창내용 칸', cols=kind==='sl'?'상품코드 · 모델명':kind==='spec'?'품목코드 · 규격구분 · 규격':'품목코드 · 검색창내용';
   const how=kind==='sl'?'샵링커 상품정보통합수정에서 이 상품코드 줄의 모델명(F칸)을 이 값으로 · 수정항목은 모델명만 체크':'이카운트 품목등록 › 웹자료올리기 › 품목 등록자료 변경하기 › 변경항목선택에서 이 칸 선택 → 표에 붙여넣기';
@@ -725,7 +741,8 @@ async function openMerge(codes){ $('lkr').hidden=true; let it;
   if(!go) return; const {keep:k2,drop}=mergePick('mg'); if(await runMerge(k2,drop)){ SL.d=null; if(ST.mode==='dup') dupLoad(); else if(ST.mode==='sl') slLoad(); else { ST.stale=false; $('lkr').hidden=true; load(); } } }
 
 function rmHtml(rm){ return (rm||[]).length?`<div style="margin-top:6px">빠지는 기존 연결 ${rm.length}개: `+rm.map(x=>`<span class="tag bad">${esc(x.code)} · ${esc(x.alias)}</span>`).join(' ')+'</div>':''; }
-async function save(i,fixed){ const r=D.rows[i], el=$('c'+i); if(!r||(!el&&!fixed)) return; const code=String(fixed||el.value||'').trim().toUpperCase(), vw=viewOf(r), sug=String(((r.st==='ok'||DONE[r.k]||confOf(r))?(DONE[r.k]||(r.flow||[])[0]):pick(r))||'').toUpperCase(), row={model:r.m,code,view:vw,ed:code!==sug,sug};   // ed = 화면이 권한(이어진) 코드와 다른 코드를 넣음
+async function save(i,fixed){ try{ return await save0(i,fixed); } finally{ slTellGo(); } }   // 모델명도 같이 저장했으면 끝난 뒤 샵링커 안내 창
+async function save0(i,fixed){ const r=D.rows[i], el=$('c'+i); if(!r||(!el&&!fixed)) return; const code=String(fixed||el.value||'').trim().toUpperCase(), vw=viewOf(r), sug=String(((r.st==='ok'||DONE[r.k]||confOf(r))?(DONE[r.k]||(r.flow||[])[0]):pick(r))||'').toUpperCase(), row={model:r.m,code,view:vw,ed:code!==sug,sug};   // ed = 화면이 권한(이어진) 코드와 다른 코드를 넣음
   if(!code){ if(mnDirty(i)){ await mnSave(i); return; } toast('품목코드 입력 필요',true); el&&el.focus(); return; }   // 코드 없이 모델명만 바꿈 → 모델명만 저장
   if(mnDirty(i)&&!(await mnSave(i,true))) return;   // 모델명도 바꿨으면 먼저 등록 · 이어서 저장하는 코드는 바꾼 이름에도 이어짐
   let pv; try{ pv=await rpc('fn_store_code_match_set',{p_code:null,p_rows:[row],p_dry:true}); }catch(e){ toast(e.message||'확인 실패',true); return; }
