@@ -4677,13 +4677,15 @@ function renderSlList(){
 }
 function slAllStore(on){ const all=slVisible(); all.slice(SL_PG*SL_PAGE(),(SL_PG+1)*SL_PAGE()).forEach(({r})=>{ if(r.ready){ on?SL_PICK.add(r.order_no):SL_PICK.delete(r.order_no); } }); renderSlList(); }
 function slRowStore(i,e){ if(e.target.tagName==='INPUT') return; const r=SL_ROWS[i]; if(!r||!r.ready) return; SL_PICK.has(r.order_no)?SL_PICK.delete(r.order_no):SL_PICK.add(r.order_no); renderSlList(); }
-/* ── 새 판 알림 — 열어 둔 화면이 옛 판이면 아래에 띠를 띄운다. 배포할 때 DC_BUILD 를 VERSION.txt 맨 위 번호로 ── */
-const DC_BUILD=617;
+/* ── 새 판 알림 — 열어 둔 화면이 옛 판이면 아래에 띠를 띄운다.
+   v620 — 상담센터 전용 판 번호 /store/ver.txt 만 본다 (전엔 사이트 공용 VERSION.txt 라 대시보드·행운권만 고쳐도 띠가 떴다).
+   store.html · store/test 를 고치는 배포에서만 DC_BUILD 와 store/ver.txt 를 같은 수(그때의 VERSION.txt 번호)로 올린다 ── */
+const DC_BUILD=620;
 /* v612 — ① 아직 아무것도 열지 않은 창(로그인·다시 확인 화면)과 비밀번호로 새로 로그인한 순간에는 묻지 않고 새 판으로 연다(적던 것이 없다)
    ② 쓰던 화면이 잠긴 동안에는 띠를 띄우지 않고, 잠금을 푼 뒤에 띄운다 (잠금 화면에서 저절로 새로 고치면 적던 것이 날아가고 잠금도 풀린다) */
 async function dcVerLatest(ms){ try{ const ac=new AbortController(), tm=setTimeout(()=>ac.abort(), ms||8000);
-    const t=await (await fetch('/VERSION.txt?t='+Date.now(),{cache:'no-store',signal:ac.signal})).text(); clearTimeout(tm);
-    const m=/^\uFEFF?\s*v(\d+)/.exec(t); return m?Number(m[1]):0; }catch(e){ return 0; } }
+    const r=await fetch('/store/ver.txt?t='+Date.now(),{cache:'no-store',signal:ac.signal}), t=r.ok?await r.text():''; clearTimeout(tm);
+    const m=/^\uFEFF?\s*v?(\d+)\s*$/.exec(t); return m?Number(m[1]):0; }catch(e){ return 0; } }
 function dcVerNew(n){ let seen=0; try{ seen=Number(sessionStorage.getItem('dc_seen_v')||0); }catch(e){} return n>Math.max(DC_BUILD,seen); }
 function dcVerHide(){ const b=document.getElementById('dcVerBar'); if(b) b.remove(); }
 function dcDirty(){ try{ return ['c_name','c_phone','c_content','c_model','c_detail','ho_content','s_name','s_phone','s_product','s_model','s_amount','s_notes'].some(id=>{ const el=$(id); return el && (el.value||'').trim(); }) || cModels().length>0; }catch(e){ return true; } }
