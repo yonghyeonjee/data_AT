@@ -4613,9 +4613,9 @@ let SL_META=null;
 /* 정렬·필터는 이 브라우저에 남는다 — 검색하거나 체크하거나 다시 불러와도 그대로 (2026-09-15 요청).
    빠른 모드와 [단계별 모드] 2단계가 같은 정렬을 쓴다 */
 let SL_SORT={k:'',dir:'asc'}; try{ const v=JSON.parse(localStorage.getItem('dc_sl_sort')||'null'); if(v&&typeof v==='object') SL_SORT=v; }catch(e){}
-const SL_SORTS=[['','기본 (최근 순)'],['order_no','주문번호 순'],['channel','채널 · 주문번호'],['at','주문 일시'],['amount','금액'],['qty','수량'],['st','상태']];
+const SL_SORTS=[['','기본 (최근 순)'],['coll','수집일'],['order_no','주문번호 순'],['channel','채널 · 주문번호'],['at','주문 일시'],['amount','금액'],['qty','수량'],['st','상태']];
 /* 고른 열에 맞는 기본 차례 — 번호·채널·상태는 오름, 금액·수량·일시는 내림(큰 것·최근 것 먼저) */
-const SL_SORT_DIR={order_no:'asc',channel:'asc',st:'asc',item:'asc',kind:'asc',at:'desc',amount:'desc',qty:'desc'};
+const SL_SORT_DIR={coll:'desc',order_no:'asc',channel:'asc',st:'asc',item:'asc',kind:'asc',at:'desc',amount:'desc',qty:'desc'};
 function slSortSet(k,toggle){ SL_SORT = (toggle && SL_SORT.k===k) ? {k, dir: SL_SORT.dir==='asc'?'desc':'asc'} : {k, dir: SL_SORT_DIR[k]||'asc'};
   try{ localStorage.setItem('dc_sl_sort', JSON.stringify(SL_SORT)); }catch(e){} }
 function slSortFlip(){ SL_SORT={k:SL_SORT.k, dir:SL_SORT.dir==='asc'?'desc':'asc'}; try{ localStorage.setItem('dc_sl_sort', JSON.stringify(SL_SORT)); }catch(e){} }
@@ -4634,9 +4634,12 @@ function slRestoreFlt(){ if(SL_FLT_RESTORED) return; SL_FLT_RESTORED=true; try{ 
 document.addEventListener('change', e=>{ if(SL_FLT_IDS.includes((e.target||{}).id)) slSaveFlt(); });
 document.addEventListener('click', e=>{ const th=e.target.closest('.slt th[data-sk]'); if(!th) return; e.stopPropagation();
   slSortSet(th.dataset.sk, true); renderSlList(); }, true);
+/* 수집일 정렬 키 — 서버는 'MM-DD HH:MI' 만 준다 · 해가 바뀌는 범위(12월 주문 → 1월 수집)도 맞게 주문일(io_date)의 해로 앞에 붙임 */
+function slCollKey(r){ const c=String(r.collected||''); if(!c) return ''; const d=String(r.io_date||r.at||''); let y=+(d.match(/^(\d{4})/)||[])[1]||new Date().getFullYear();
+  const om=+(d.match(/^\d{4}-(\d{2})/)||[])[1]||0, cm=+c.slice(0,2)||0; if(om&&cm<om) y++; return y+'-'+c; }
 function slSortKey(r,k){ switch(k){
   case 'order_no': return String(r.order_no||''); case 'channel': return (r.channel||'')+' '+String(r.order_no||'');
-  case 'at': return r.at||''; case 'item': return ((r.lines||[])[0]||{}).item_code||((r.lines||[])[0]||{}).product||'';
+  case 'at': return r.at||''; case 'coll': return slCollKey(r); case 'item': return ((r.lines||[])[0]||{}).item_code||((r.lines||[])[0]||{}).product||'';
   case 'kind': return (r.kind||'')+'|'+(r.category||''); case 'qty': return Number(r.qty)||0; case 'amount': return Number(r.amount)||0;
   case 'st': return (!r.ready?2:r.ambig?1:0)*10+(r.shipped?0:1); default: return ''; } }
 function slVisible(){ const k=$('sl_kind').value, c=$('sl_cat').value, st=$('sl_st').value, sh=$('sl_ship').value;
@@ -4680,7 +4683,7 @@ function slRowStore(i,e){ if(e.target.tagName==='INPUT') return; const r=SL_ROWS
 /* ── 새 판 알림 — 열어 둔 화면이 옛 판이면 아래에 띠를 띄운다.
    v620 — 상담센터 전용 판 번호 /store/ver.txt 만 본다 (전엔 사이트 공용 VERSION.txt 라 대시보드·행운권만 고쳐도 띠가 떴다).
    store.html · store/test 를 고치는 배포에서만 DC_BUILD 와 store/ver.txt 를 같은 수(그때의 VERSION.txt 번호)로 올린다 ── */
-const DC_BUILD=620;
+const DC_BUILD=621;
 /* v612 — ① 아직 아무것도 열지 않은 창(로그인·다시 확인 화면)과 비밀번호로 새로 로그인한 순간에는 묻지 않고 새 판으로 연다(적던 것이 없다)
    ② 쓰던 화면이 잠긴 동안에는 띠를 띄우지 않고, 잠금을 푼 뒤에 띄운다 (잠금 화면에서 저절로 새로 고치면 적던 것이 날아가고 잠금도 풀린다) */
 async function dcVerLatest(ms){ try{ const ac=new AbortController(), tm=setTimeout(()=>ac.abort(), ms||8000);
