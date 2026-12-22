@@ -915,6 +915,19 @@ details.salebox>summary .hint{margin-left:0;flex-basis:100%;padding-left:18px}
 .ordx .ox-tabs button i{font-style:normal;display:inline-block;min-width:20px;margin-left:6px;padding:1px 7px;border-radius:999px;background:var(--ox-soft);color:var(--ox);font-size:calc(11.5px * var(--font-scale));text-align:center}
 .ordx .ox-tabs button i:empty{display:none}
 .ordx .card{border:1px solid var(--ox-line);box-shadow:none;border-radius:14px}
+/* v628 온라인 주문 → 이카운트 자동 등록 · 거르기 상자 · 정렬 버튼 */
+.ordx .sl-flt{background:#F5F6FC;border:1px solid var(--ox-line);border-radius:12px;padding:12px 14px;margin:4px 0 14px;display:flex;flex-direction:column;gap:10px}
+.ordx .slf-r{display:grid;grid-template-columns:56px 1fr;align-items:center;gap:10px}
+.ordx .slf-k{font-size:calc(13px * var(--font-scale));font-weight:800;color:var(--ox-ink)}
+.ordx .sl-flt .daterow{margin:0}
+.ordx .sl-flt .in{height:42px;background:#fff;font-size:calc(14px * var(--font-scale))}
+.ordx .sl-sortrow #sl_sort{flex:0 1 220px}
+.ordx .sl-sortrow .mini{min-height:42px;padding:0 16px;border-radius:10px;font-size:calc(14px * var(--font-scale));font-weight:800;display:inline-flex;align-items:center;gap:6px}
+.ordx .sl-sortrow #sl_sortdir{background:var(--ox);border-color:var(--ox);color:#fff}
+.ordx .sl-sortrow #sl_sortdir:disabled{background:#E5E8F0;border-color:#E5E8F0;color:#6B7280}
+.ordx .sl-sortrow .sl-xls{margin-left:auto;background:#0B7A55;border-color:#0B7A55;color:#fff}
+.ordx .sl-sortrow .sl-xls::before{content:'⤓';font-size:1.1em}
+.ordx .sl-sortrow .sl-xls:hover{background:#08613F}
 .ordx .card h2{font-size:calc(17px * var(--font-scale));margin-bottom:12px}
 .ordx .modeseg{background:transparent;padding:0;gap:6px;margin:0 0 10px;flex-wrap:wrap}
 .ordx .modeseg button{border:1px solid var(--ox-line);background:#fff;border-radius:999px;padding:7px 14px;font-size:calc(12.5px * var(--font-scale));color:#4A5275;box-shadow:none}
@@ -1396,6 +1409,7 @@ html.fs-big .card h2{flex-direction:column;align-items:flex-start;gap:4px}
   .seg button,.seg.sm button,.cflt button{min-height:40px;min-width:44px}
   .modeseg{display:flex} .modeseg button{min-height:40px;flex:1 1 0;padding-left:8px;padding-right:8px}
   .rngchips button{min-height:40px}
+  .ordx .slf-r{grid-template-columns:1fr;gap:6px} .ordx .sl-flt{padding:10px} .ordx .sl-sortrow .sl-xls{margin-left:0}
   .ordx .ox-hd{border-radius:12px 12px 0 0;padding:14px 16px} .ordx .ox-hd .flow{margin-left:0;width:100%}
   .ordx .ox-tabs{border-radius:0 0 12px 12px;padding:0 4px} .ordx .ox-tabs button{padding:13px 12px 11px;min-height:44px}
   .ox-act{bottom:calc(64px + env(safe-area-inset-bottom,0px))} .ox-act .btn{flex:1 1 auto;min-height:44px}
@@ -1877,7 +1891,7 @@ try{ if(localStorage.getItem('staff_code') && (sessionStorage.getItem('st_open')
       <button class="tab" data-tab="customer" data-perm="customer">내 고객</button>
       <button class="tab" data-tab="alerts" data-perm="callback">CRM</button>
       <button class="tab" data-tab="stock" data-perm="stock">재고</button>
-      <button class="tab" data-tab="order" data-perm="order">주문서</button>
+      <button class="tab" data-tab="order" data-perm="order">온라인 주문 → 이카운트 자동 등록</button>
       <button class="tab" data-tab="supply" data-perm="supply">출고가 입력</button>
       <button class="tab" data-tab="fee" data-perm="fee">수수료 입력</button>
       <button class="tab" data-tab="daily" data-perm="daily">일 마감</button>
@@ -2958,7 +2972,7 @@ try{ if(localStorage.getItem('staff_code') && (sessionStorage.getItem('st_open')
 
   <!-- ── 주문서 ── -->
   <section class="panel hidden ordx" id="tab-order">
-    <div class="ox-hd"><div><small>ORDER DESK</small><h1>온라인 주문서</h1></div>
+    <div class="ox-hd"><div><small>ORDER DESK</small><h1>온라인 주문 → 이카운트 자동 등록</h1></div>
       <div class="flow"><span>샵링커 수집</span><i>→</i><span>데이터센터</span><i>→</i><span>이카운트 주문서</span><a href="/store/guide/order.html" target="_blank" rel="noopener">사용 설명서 ↗</a></div></div>
     <div class="ox-ext" id="ox_ext" aria-live="polite"></div>
     <div class="ox-tabs" role="tablist" aria-label="주문서"><button type="button" class="on" data-t="send" onclick="oxTab('send')">주문서 발송<i id="ox_n_send"></i></button><button type="button" data-t="status" onclick="oxTab('status')">발송 현황<i id="ox_n_status"></i></button><button type="button" data-t="code" onclick="oxTab('code')">코드 데이터<i id="ox_n_code"></i></button></div>
@@ -2979,23 +2993,22 @@ try{ if(localStorage.getItem('staff_code') && (sessionStorage.getItem('st_open')
         <a href="#" onclick="event.preventDefault();$('slQuickFile').click()" style="color:var(--brand,#0F766E);font-weight:600;white-space:nowrap;display:inline-block;padding:12px 0">샵링커 엑셀 올리기 ↑</a><input type="file" id="slQuickFile" accept=".xlsx,.xls,.csv" class="hidden" onchange="slQuickUpload(this)"></p>
       <div class="rngchips" id="sl_rng"><span class="k">기간</span><button type="button" data-r="last" onclick="slQuick('last')">마지막 발행 이후</button><button type="button" data-r="0" onclick="slQuick('0')">오늘</button><button type="button" data-r="y" onclick="slQuick('y')">어제</button><button type="button" data-r="7" onclick="slQuick('7')">지난 1주일</button><button type="button" data-r="30" onclick="slQuick('30')">지난 한 달</button><small id="sl_rngNote"></small></div>
       <div class="ox-days" id="sl_days"></div>
-      <div class="daterow">
+      <div class="sl-flt"><div class="slf-r"><span class="slf-k">기간</span><div class="daterow">
         <select class="in" id="sl_basis" onchange="loadSlList()" title="어느 날짜로 기간을 자를지"><option value="collect" selected>수집일 기준</option><option value="ship">발송일 기준</option><option value="order">주문일 기준</option></select>
         <input class="in" type="date" id="sl_from" onchange="slRngMark('');loadSlList()" title="시작일">
         <input class="in" type="date" id="sl_to" onchange="slRngMark('');loadSlList()" title="종료일">
-        
-      </div>
-      <div class="daterow">
+      </div></div>
+      <div class="slf-r"><span class="slf-k">찾기</span><div class="daterow">
         <select class="in" id="sl_ch" onchange="loadSlList()"><option value="">전체 채널</option></select>
         <input class="in" id="sl_q" placeholder="주문번호 · 구매자 · 상품" onkeydown="if(event.key==='Enter')loadSlList()">
-      </div>
-      <div class="daterow">
+      </div></div>
+      <div class="slf-r"><span class="slf-k">거르기</span><div class="daterow">
         <select class="in" id="sl_kind" onchange="slPage(0)"><option value="">대물·소모품 전체</option><option value="소모품">소모품</option><option value="대물">대물</option><option value="혼합">섞임</option><option value="기타">기타</option></select>
         <select class="in" id="sl_cat" onchange="slPage(0)"><option value="">전체 카테고리</option></select>
         <select class="in" id="sl_st" onchange="slPage(0)"><option value="">전체 상태</option><option value="ready">바로 가능</option><option value="ambig">확인 필요</option><option value="miss">코드 없음</option></select>
         <select class="in" id="sl_ship" onchange="slPage(0)"><option value="">발송 전체</option><option value="unshipped">미발송</option><option value="shipped">발송됨</option><option value="late">주문 다음 달에 발송</option></select>
-      </div>
-      <div class="daterow" id="sl_sortrow"></div>
+      </div></div>
+      <div class="slf-r"><span class="slf-k">정렬</span><div class="daterow sl-sortrow" id="sl_sortrow"></div></div></div>
       <div class="oc-sum"><div><div class="k">가져올 주문</div><div class="v" id="sl_cnt">-</div></div><div><div class="k">바로 가능</div><div class="v" id="sl_ready">-</div></div><div id="sl_fixTile" class="ox-fixt"><div class="k">코드 맞추기 필요</div><div class="v" id="sl_fix">-</div><button class="btn sm pri hidden" id="sl_fixBtn" onclick="oxCodeHere()">여기서 맞추기</button></div><div><div class="k">택배비 합계</div><div class="v" id="sl_fee">-</div></div></div>
       <div class="ox-cnote hidden" id="sl_codeNote"></div>
       <div class="ox-cnote hidden" id="sl_newNote"></div>
@@ -4675,7 +4688,7 @@ function renderSlListCodeNote(){ try{ oxCodeNote(window.__slLast||{}); }catch(e)
 function renderSlList(){
   const box=$('sl_rows'); if(!box||!SL_ROWS) return; const all=slVisible();
   const sr=$('sl_sortrow');
-  if(sr){ sr.innerHTML=`<span class="hint" style="align-self:center">정렬</span>${slSortSel('sl_sort')}${slSortDirBtn('sl_sortdir')}<button type="button" class="mini" onclick="slXls()" title="지금 걸러진 목록 전체(모든 쪽)를 보이는 차례대로 엑셀로">엑셀 받기</button>`;
+  if(sr){ sr.innerHTML=`${slSortSel('sl_sort')}${slSortDirBtn('sl_sortdir')}<button type="button" class="mini sl-xls" onclick="slXls()" title="지금 걸러진 목록 전체(모든 쪽)를 보이는 차례대로 엑셀로">엑셀 받기</button>`;
     $('sl_sort').onchange=e=>{ slSortSet(e.target.value,false); renderSlList(); };
     $('sl_sortdir').onclick=()=>{ slSortFlip(); renderSlList(); }; }
   const pages=Math.max(1,Math.ceil(all.length/SL_PAGE())); if(SL_PG>=pages) SL_PG=pages-1; const vis=all.slice(SL_PG*SL_PAGE(),(SL_PG+1)*SL_PAGE());
@@ -4707,7 +4720,7 @@ function slRowStore(i,e){ if(e.target.tagName==='INPUT') return; const r=SL_ROWS
 /* ── 새 판 알림 — 열어 둔 화면이 옛 판이면 아래에 띠를 띄운다.
    v620 — 상담센터 전용 판 번호 /store/ver.txt 만 본다 (전엔 사이트 공용 VERSION.txt 라 대시보드·행운권만 고쳐도 띠가 떴다).
    store.html · store/test 를 고치는 배포에서만 DC_BUILD 와 store/ver.txt 를 같은 수(그때의 VERSION.txt 번호)로 올린다 ── */
-const DC_BUILD=627;
+const DC_BUILD=628;
 /* v612 — ① 아직 아무것도 열지 않은 창(로그인·다시 확인 화면)과 비밀번호로 새로 로그인한 순간에는 묻지 않고 새 판으로 연다(적던 것이 없다)
    ② 쓰던 화면이 잠긴 동안에는 띠를 띄우지 않고, 잠금을 푼 뒤에 띄운다 (잠금 화면에서 저절로 새로 고치면 적던 것이 날아가고 잠금도 풀린다) */
 async function dcVerLatest(ms){ try{ const ac=new AbortController(), tm=setTimeout(()=>ac.abort(), ms||8000);
