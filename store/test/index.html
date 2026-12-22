@@ -958,7 +958,10 @@ details.salebox>summary .hint{margin-left:0;flex-basis:100%;padding-left:18px}
 .ox-days .ox-ecd button{min-width:0;padding:6px 12px;background:#fff;border:1px solid #8E98D0;color:#1D2A6B;font-weight:700;font-size:calc(12.5px * var(--font-scale));text-align:center;white-space:nowrap}.ox-days .ox-ecd button:hover{background:#EEF0FB}
 .ecireg .ir-no{white-space:nowrap}.ecireg .ir-no.warn{border-color:#B42318;color:#B42318}.ecireg tr.ir-off td{opacity:.55}.ecireg tr.ir-off td.ir-res{opacity:1}.ecireg .ir-nohint{margin:8px 0 0;font-size:calc(12px * var(--font-scale));color:var(--muted)}
 .or-isst .vf b{display:block}.or-isst .vf.ok b{color:#0B7A55}.or-isst .vf.bad b{color:#B42318}.or-isst .vf.wait b{color:#8A5A00}.or-isst .vf ul{margin:4px 0 0;padding-left:16px;font-size:calc(12px * var(--font-scale));color:#B42318}.or-isst .vf .btn{margin-top:4px}.or-isst .hc b{color:#0B7A55}
-.or-iss{margin-top:18px}.or-isst{width:100%;border-collapse:collapse;font-size:calc(13px * var(--font-scale))}.or-isst th,.or-isst td{padding:8px 10px;border-bottom:1px solid #E5E8F0;text-align:left;vertical-align:top}.or-isst th{background:#F4F6FA;font-weight:700;color:#3A4355}.or-isst .num{text-align:right;font-variant-numeric:tabular-nums}.or-isst small{display:block;color:#69707F;font-size:calc(11.5px * var(--font-scale));margin-top:2px}
+.or-iss{margin-top:18px}
+.iss-sum{border:1px solid #D9DEEA;border-radius:12px;background:#F7F8FC;padding:12px 14px;margin-bottom:10px}.iss-t{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline}.iss-t small{color:var(--muted)}
+.iss-k{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}.iss-k>span{background:#fff;border:1px solid #E5E8F0;border-radius:10px;padding:6px 12px;min-width:92px}.iss-k small{display:block;color:var(--muted);font-size:calc(11px * var(--font-scale))}.iss-k b{font-size:calc(16px * var(--font-scale))}
+.iss-k .ok b{color:#0B7A55}.iss-k .bad b{color:#B42318}.iss-k .warn b{color:#8A5A00}.iss-how{font-size:calc(12.5px * var(--font-scale));color:#3B4256;line-height:1.6}.iss-how i{font-style:normal;font-weight:700}.iss-how .btn{margin-left:6px}.iss-del{margin:0 0 8px}.or-isst{width:100%;border-collapse:collapse;font-size:calc(13px * var(--font-scale))}.or-isst th,.or-isst td{padding:8px 10px;border-bottom:1px solid #E5E8F0;text-align:left;vertical-align:top}.or-isst th{background:#F4F6FA;font-weight:700;color:#3A4355}.or-isst .num{text-align:right;font-variant-numeric:tabular-nums}.or-isst small{display:block;color:#69707F;font-size:calc(11.5px * var(--font-scale));margin-top:2px}
 /* v604 이카운트 품목 다시 읽기 = 초록 채움 · 이카운트와 대조(주문서) = 보라 테두리 — 둘이 다른 일임을 색으로 */
 .btn.isync,.btn.isync:hover,.ox-fxb .btn.isync,.ox-fxb .btn.isync:hover{background:#0B7A55;border-color:#0B7A55;color:#fff}.btn.isync:disabled{opacity:.7}.isynct{color:#0B7A55}
 .btn.ecscan,.ox-ecd .btn.ecscan{background:#fff;border:1.5px solid #6B3FA0;color:#5A2E8C}.btn.ecscan:hover{background:#F4EEFB}
@@ -4998,13 +5001,31 @@ let OR_VIS=[];
 /* v602 이카운트 전표번호 20261208-81 → 이카운트 화면의 일자-No. 2026/12/08 -81 */
 function ecNo(s){ const m=/^(\d{4})(\d{2})(\d{2})-(\d+)$/.exec(String(s||'')); return m?`${m[1]}/${m[2]}/${m[3]} -${m[4]}`:String(s||''); }
 /* v603 (mvp_411) 이카운트 주문서 발행 기록 — 보낸 전표 한 장 = 한 줄 · 이카운트 일자-No. 로 */
-let OR_ISS_ALL=false;
+let OR_ISS_ALL=false, OR_ISS_DEL=false;
+async function orIssVerifyAll(b){ const l=window.__issVis||[]; if(!l.length) return; if(b){ b.disabled=true; b.textContent='검증 중… 0 / '+l.length; }
+  let i=0; for(const sl of l){ try{ await rpc('fn_store_ec_issue_verify',{p_code:CODE,p_slip:sl}); }catch(e){} i++; if(b) b.textContent='검증 중… '+i+' / '+l.length; }
+  toast(l.length+'장 다시 검증했습니다','ok'); loadOrIssues(); }
 async function loadOrIssues(){ const box=$('or_issues'); if(!box) return;
   let d; try{ d=await rpc('fn_store_ec_issues',{p_code:CODE,p_days:60}); }catch(e){ box.innerHTML=''; return; }
-  const rows=d.rows||[]; if(!rows.length){ box.innerHTML=''; return; }
-  const vis=OR_ISS_ALL?rows:rows.slice(0,8); const won=v=>Number(v||0).toLocaleString();
+  /* v625 발송 현황과 같은 기간(올린 날 = 발행한 날)·찾기로 거르고, 위에 발행 집계 · 자동 검증 안내 · 삭제된 전표는 접음 */
+  const fF=($('or_from')||{}).value||'', fT=($('or_to')||{}).value||'', fQ=(($('or_q')||{}).value||'').trim().toLowerCase();
+  const inR=(d.rows||[]).filter(r=>{ const day=String(r.at||'').slice(0,10); if(fF&&day<fF) return false; if(fT&&day>fT) return false;
+    if(fQ && !(String(r.slip||'')+' '+String(r.ec_no||ecNo(r.slip))+' '+String(r.io_date||'')).toLowerCase().includes(fQ)) return false; return true; });
+  const live=inR.filter(r=>r.state!=='삭제됨'), del=inR.length-live.length;
+  const rows=OR_ISS_DEL?inR:live; const won=v=>Number(v||0).toLocaleString();
+  const per=(fF||fT)?(fF===fT?(fF===orYmd(new Date())?'오늘':fF.slice(5).replace('-','/')):`${(fF||'처음').slice(5).replace('-','/')} ~ ${(fT||'오늘').slice(5).replace('-','/')}`):'최근 60일';
+  const vOk=live.filter(r=>r.verify&&r.verify.ok).length, vBad=live.filter(r=>r.verify&&r.verify.sent_found&&!r.verify.ok).length, vWait=live.length-vOk-vBad, hc=live.filter(r=>r.confirmed_by).length;
+  const lastV=live.map(r=>r.verified_at||'').sort().pop()||'';
+  const sum=`<div class="iss-sum"><div class="iss-t"><b>이카운트 발행 기록 · ${esc(per)}</b><small>발송 현황 위 기간(발행한 날) · 찾기를 그대로 따릅니다</small></div>
+    <div class="iss-k"><span><small>발행 전표</small><b>${live.length}장</b></span><span><small>발행 금액 (VAT 포함)</small><b>${won(live.reduce((a,r)=>a+Number(r.total||0),0))}원</b></span><span><small>주문</small><b>${live.reduce((a,r)=>a+Number(r.orders||0),0)}건</b></span>
+      <span class="ok"><small>자동 검증 맞음</small><b>${vOk}</b></span><span class="${vBad?'bad':''}"><small>다른 곳 있음</small><b>${vBad}</b></span><span class="${vWait?'warn':''}"><small>검증 전</small><b>${vWait}</b></span><span><small>담당자 확인</small><b>${hc} / ${live.length}</b></span></div>
+    <div class="iss-how"><b>자동 검증</b> — 이카운트로 보내는 순간 데이터센터가 저절로 맞춰 봅니다: <i>샵링커 주문 수 · 상품 금액 · 배송비</i> ↔ <i>보낸 주문서</i>. [이카운트와 대조]를 누르면 <i>이카운트 주문서 목록 금액</i>까지 한 번 더 맞춰 봅니다.${lastV?` · 마지막 검증 ${esc(lastV)}`:''}
+      ${live.length?`<button type="button" class="btn sm ghost" onclick="orIssVerifyAll(this)">보이는 전표 다시 검증</button>`:''}</div></div>`;
+  if(!rows.length){ box.innerHTML=(inR.length||fF||fT)?sum+`<div class="empty">${del?`이 기간 전표 ${del}장은 모두 이카운트에서 삭제됨 — <button type="button" class="btn sm ghost" onclick="OR_ISS_DEL=true;loadOrIssues()">삭제된 전표 보기</button>`:'이 기간에 발행한 전표가 없습니다'}</div>`:''; return; }
+  const vis=OR_ISS_ALL?rows:rows.slice(0,8);
   const stc=s=>s==='삭제됨'?'bad':(s==='일부 취소'?'warn':'ok');
-  box.innerHTML=`<div class="lbl">이카운트 발행 기록 ${rows.length}장 · 최근 60일</div><div class="tw"><table class="or-isst"><thead><tr><th>이카운트 일자-No.</th><th>주문</th><th class="num">금액 (VAT 포함)</th><th>발행</th><th>상태</th><th>자동 검증 (샵링커 ↔ 보낸 주문서 · 이카운트 목록)</th><th>담당자 확인</th></tr></thead><tbody>${
+  window.__issVis=live.map(r=>r.slip);
+  box.innerHTML=sum+`${del?`<div class="iss-del"><button type="button" class="btn sm ghost" onclick="OR_ISS_DEL=!OR_ISS_DEL;loadOrIssues()">${OR_ISS_DEL?'삭제된 전표 숨기기':'이카운트에서 삭제된 전표 '+del+'장 보기'}</button></div>`:''}<div class="tw"><table class="or-isst"><thead><tr><th>이카운트 일자-No.</th><th>주문</th><th class="num">금액 (VAT 포함)</th><th>발행</th><th>상태</th><th>자동 검증 (샵링커 ↔ 보낸 주문서 · 이카운트 목록)</th><th>담당자 확인</th></tr></thead><tbody>${
     vis.map(r=>`<tr><td><b class="mono">${esc(r.ec_no||ecNo(r.slip))}</b><small>${esc(String(r.io_date||'').slice(5).replace('-','/'))} 수집</small></td><td>${r.orders}건 · ${r.lines}줄</td><td class="num">${won(r.total)}원<small>공급가 ${won(r.supply)} · 부가세 ${won(r.vat)}</small></td><td>${esc(r.at||'')}<small>${esc(r.by||'')}</small></td><td><span class="st ${stc(r.state)}">${esc(r.state||'')}</span></td><td>${orVfHtml(r)}</td><td>${orHcHtml(r)}</td></tr>`).join('')
   }</tbody></table></div>${rows.length>8?`<button type="button" class="btn sm ghost ormore" onclick="OR_ISS_ALL=!OR_ISS_ALL;loadOrIssues()">${OR_ISS_ALL?'최근 8장만':'발행 기록 전체 '+rows.length+'장'}</button>`:''}`;
 }
