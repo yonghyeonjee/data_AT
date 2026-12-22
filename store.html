@@ -4678,7 +4678,7 @@ function renderSlList(){
 function slAllStore(on){ const all=slVisible(); all.slice(SL_PG*SL_PAGE(),(SL_PG+1)*SL_PAGE()).forEach(({r})=>{ if(r.ready){ on?SL_PICK.add(r.order_no):SL_PICK.delete(r.order_no); } }); renderSlList(); }
 function slRowStore(i,e){ if(e.target.tagName==='INPUT') return; const r=SL_ROWS[i]; if(!r||!r.ready) return; SL_PICK.has(r.order_no)?SL_PICK.delete(r.order_no):SL_PICK.add(r.order_no); renderSlList(); }
 /* ── 새 판 알림 — 열어 둔 화면이 옛 판이면 아래에 띠를 띄운다. 배포할 때 DC_BUILD 를 VERSION.txt 맨 위 번호로 ── */
-const DC_BUILD=615;
+const DC_BUILD=617;
 /* v612 — ① 아직 아무것도 열지 않은 창(로그인·다시 확인 화면)과 비밀번호로 새로 로그인한 순간에는 묻지 않고 새 판으로 연다(적던 것이 없다)
    ② 쓰던 화면이 잠긴 동안에는 띠를 띄우지 않고, 잠금을 푼 뒤에 띄운다 (잠금 화면에서 저절로 새로 고치면 적던 것이 날아가고 잠금도 풀린다) */
 async function dcVerLatest(ms){ try{ const ac=new AbortController(), tm=setTimeout(()=>ac.abort(), ms||8000);
@@ -4781,10 +4781,9 @@ async function oxItemPop(items){ items=items||oxNewSl(); if(!items.length) retur
   OX_IREG={rows,nx,used};
   const txt=oxItemText(items);
   mask.innerHTML=`<div class="ecdlg ecireg" role="dialog" aria-modal="true">
-   <div class="hd"><div><h4>이카운트에 없는 상품 ${items.length}개</h4><p>안내 글을 복사해 보내거나, 아래에서 바로 <b>이카운트와 데이터센터에 품목 등록</b>합니다</p></div></div>
+   <div class="hd"><div><h4>이카운트에 없는 상품 ${items.length}개</h4><p>여기서 바로 <b>이카운트와 데이터센터에 품목 등록</b>합니다 · 이카운트에 안 올리는 상품은 [주문서로 등록 안 함]</p></div></div>
    <div class="bd">
-    <div class="ir-sec"><div class="ir-h"><b>① 안내 글</b><button type="button" class="btn sm" id="ir_copy">복사</button></div><textarea class="in" id="ir_txt" rows="6" readonly>${esc(txt)}</textarea></div>
-    <div class="ir-sec"><div class="ir-h"><b>② 품목 등록</b><small>품목코드는 다음 빈 번호로 채워 둡니다 · 품목명은 보통 모델명 · 품목구분 상품 · 단위 EA · 그룹 00001</small></div>
+    <div class="ir-sec"><div class="ir-h"><b>품목 등록</b><small>품목코드는 다음 빈 번호로 채워 둡니다 · 품목명은 보통 모델명 · 품목구분 상품 · 단위 EA · 그룹 00001</small></div>
      <table class="ir-t"><thead><tr><th></th><th>샵링커 상품</th><th>품목코드</th><th>품목명</th><th>규격</th><th>결과</th></tr></thead><tbody>${rows.map((r,i)=>`<tr data-i="${i}"><td><input type="checkbox" class="ir-on" checked></td>
        <td class="ir-p">${esc(String(r.x.product||'').replace(/^[\s┗]+/,'').slice(0,70))}<small>주문 ${r.x.n}줄${r.x.option?' · '+esc(String(r.x.option).slice(0,30)):''}</small></td>
        <td><div class="ir-cd"><select class="in ir-pf">${PF.map(p=>`<option${p===r.pf?' selected':''}>${p}</option>`).join('')}</select><input class="in ir-code" value="${esc(r.code)}" maxlength="11"></div></td>
@@ -4795,7 +4794,6 @@ async function oxItemPop(items){ items=items||oxNewSl(); if(!items.length) retur
    <div class="ft"><small id="ir_msg">이카운트에 먼저 등록하고, 성공한 품목만 데이터센터에 넣습니다 (1분 안)</small><span style="flex:1"></span><button type="button" class="btn sm ghost" data-x="1">닫기</button><button type="button" class="btn sm" id="ir_go">선택한 품목 등록</button></div></div>`;
   document.body.appendChild(mask);
   mask.querySelector('[data-x]').onclick=close;
-  mask.querySelector('#ir_copy').onclick=()=>{ const ta=mask.querySelector('#ir_txt'); ta.removeAttribute('readonly'); ta.select(); let ok=false; try{ ok=document.execCommand('copy'); }catch(e){} ta.setAttribute('readonly',''); if(!ok&&navigator.clipboard) navigator.clipboard.writeText(ta.value).then(()=>toast('복사했습니다','ok')); else toast(ok?'복사했습니다 — 메신저나 엑셀에 붙여 넣으세요':'복사하지 못했습니다 — 글을 직접 골라 복사하세요',ok?'ok':'bad'); };
   mask.querySelectorAll('.ir-no').forEach(btn=>{ let arm=false; btn.onclick=async()=>{ const tr=btn.closest('tr'); const r=rows[+tr.dataset.i]; const ms=[...new Set([r.x.model,r.x.mc].map(v=>String(v||'').trim()).filter(Boolean))];
       if(!ms.length) return toast('모델명이 없어 여기서 뺄 수 없습니다 — 코드 맞추기 화면에서 [발행 안 함]으로 지정하세요','bad');
       if(!arm){ arm=true; btn.textContent='한 번 더 누르면 등록 안 함'; btn.classList.add('warn'); setTimeout(()=>{ if(arm){ arm=false; btn.textContent='주문서로 등록 안 함'; btn.classList.remove('warn'); } },6000); return; }
