@@ -17,7 +17,7 @@
 @font-face{font-family:'MaruBuri';src:url(https://hangeul.pstatic.net/hangeul_static/webfont/MaruBuri/MaruBuri-SemiBold.woff2) format('woff2');font-weight:600;font-display:swap}
 @font-face{font-family:'MaruBuri';src:url(https://hangeul.pstatic.net/hangeul_static/webfont/MaruBuri/MaruBuri-Bold.woff2) format('woff2');font-weight:700;font-display:swap}
 /* 행운 이벤트 (mvp_290 · mvp_380 행운권만) — 고객이 이름 + 휴대폰 번호로 행운권(1월 31일 럭키드로우)을 확인한다.
-   ?show=draw  매장 큰 화면용 럭키드로우 발표 화면 · ?demo=1 서버 없이 미리 보기(가짜 데이터) */
+   ?show=draw  매장 큰 화면용 럭키드로우 발표 화면 · ?demo=1 서버 없이 미리 보기(가짜 데이터 · &today=2026-12-31 날짜 바꿔 보기) */
 :root{
   --navy:#1428A0;--navy-ink:#0E1A6B;--navy-deep:#09114A;--navy-soft:#EAEEFB;
   --gold:#F2C14E;--gold-ink:#7A5600;--gold-soft:#FFF6DC;
@@ -270,6 +270,17 @@ body{background:var(--k0);color:var(--tx)}
 .mg .nx li{background:rgba(217,181,101,.06)}
 .mg .nx li em{background:transparent;color:var(--au-l);border:1px solid var(--au)}
 
+/* 이번 달 추가 행운권 마감 D-day (2026-12-22) — 12월분은 12월 31일까지 · 행사 마지막 달에는 안 뜨고 추첨 D-day 로 돌아간다 */
+.modd{display:grid;grid-template-columns:1fr auto;gap:12px;align-items:center;margin-bottom:12px;padding:14px 16px;border-radius:18px;border:1px solid var(--gl2);box-shadow:0 14px 30px rgba(0,0,0,.4);background:linear-gradient(100deg,#7E1019,#B5141F)}
+.modd[hidden]{display:none}
+.modd b{display:block;font-size:17px;letter-spacing:-.02em;line-height:1.35;color:#fff} .modd b em{font-style:normal;color:var(--au-l)}
+.modd span{display:block;margin-top:2px;font-size:13px;color:#FFE3E0}
+.modd u{text-decoration:none;font-weight:800;color:var(--au-l)}
+.modd strong{font-size:28px;font-weight:900;letter-spacing:-.03em;line-height:1;white-space:nowrap;color:#1A1306;background:var(--gold-grad);border-radius:14px;padding:11px 13px}
+.modd.d0 strong{font-size:19px}
+.mg h3{flex-wrap:wrap} .mg h3 small.due{white-space:nowrap;color:#fff;background:var(--xr);border-color:transparent}
+.hero .badges #heroDraw.on{position:static;width:auto;height:auto;overflow:visible;clip:auto;padding:6px 13px;border:1px solid var(--gl)}
+
 /* 참여 방법 — 세로 줄 */
 .tl3{list-style:none;margin:6px 0 0;padding:0}
 .tl3 li{position:relative;display:grid;grid-template-columns:50px 1fr;gap:14px;padding-bottom:18px}
@@ -516,11 +527,12 @@ body.show{background:radial-gradient(55% 65% at 30% 55%,rgba(80,185,230,.55),tra
     <div class="per" id="evPer">&nbsp;</div>
     <div class="gt" aria-hidden="true"><div class="gt-in">
       <div class="gt-m"><span class="gt-k">LUCKY TICKET</span><b>행운권</b><span class="gt-s">1등 무선청소기 · 경품 5가지</span></div>
-      <div class="gt-st"><small id="heroDate">1월 31일</small><b id="heroDd">추첨</b><small>럭키드로우</small></div>
+      <div class="gt-st"><small id="heroDate">1월 31일</small><b id="heroDd">추첨</b><small id="heroCap">럭키드로우</small></div>
     </div></div>
     <div class="badges"><span id="heroDraw">1월 31일 럭키드로우</span><span>1등 무선청소기</span><span>등록만 해도 행운권</span></div>
   </header>
   <div class="wrap lift">
+    <div class="modd" id="moDd" hidden></div>
     <!-- 조회 -->
     <section class="card" id="lookCard">
       <div class="tabs" role="tablist">
@@ -731,6 +743,10 @@ function renderEvent(){
   $('evPer').textContent=`${fmtD(EV.start_date)} ~ ${fmtD(EV.end_date)} · ${EV.name||''}`;
   const dd=ddays(); $('heroDraw').textContent=EV.drawn?'럭키드로우 추첨 완료':`${fmtD(EV.draw_date)||'1월 31일'} 럭키드로우${dd!=null&&dd>0?' · D-'+dd:dd===0?' · 오늘 추첨':''}`;
   $('heroDate').textContent=fmtD(EV.draw_date)||'1월 31일'; $('heroDd').textContent=EV.drawn?'발표':dd!=null&&dd>0?'D-'+dd:dd===0?'D-DAY':'추첨';
+  /* 이번 달 추가 행운권 마감이 먼저 오면(12월) 머리 티켓의 D-day = 그 마감일 · 추첨일은 아래 배지로 */
+  const me=moEnd(); $('heroCap').textContent=me?'추가 행운권 마감':'럭키드로우'; $('heroDraw').classList.toggle('on',!!me);
+  if(me){ $('heroDate').textContent=fmtD(me.end); $('heroDd').textContent=me.left>0?me.dd:'D-DAY'; $('heroDraw').textContent=`${fmtD(EV.draw_date)} 추첨`; }
+  renderMoDd();
   $('drawWhen').textContent=EV.draw_date?`${fmtD(EV.draw_date)} 추첨`:'';
   $('drawHow').innerHTML=`<b>${fmtD(EV.draw_date)||'추첨일'}</b> 한 번 추첨 · 추첨 대상 고객의 행운권 모두 참여 · 결과는 이 화면에서 확인 (1인 1경품)`;
   renderHow();
@@ -756,6 +772,25 @@ function skyInit(id){ const k=$(id||'sky'); if(!k||k.children.length) return; le
 function countUp(el,n){ if(!el) return; if(matchMedia('(prefers-reduced-motion: reduce)').matches||n<2){ el.textContent=n; return; }
   const t0=performance.now(); (function f(t){ const x=Math.min(1,(t-t0)/700); el.textContent=Math.round(n*(1-Math.pow(1-x,3))); if(x<1) requestAnimationFrame(f); })(t0); }
 function ddays(){ if(!EV||!EV.draw_date) return null; return Math.ceil((new Date(EV.draw_date+'T00:00:00+09:00')-new Date((EV.today||EV.draw_date)+'T00:00:00+09:00'))/864e5); }
+
+/* 이번 달 추가 행운권(달마다 한 번 받는 단계 — 상담 완료 · 구매 예약) 마감 = 그달 말일. 행사 마지막 달·추첨 뒤에는 null
+   받은 단계(ME.got)는 빼고 센다 — 이번 달 것을 다 받은 고객에게는 안 뜬다 */
+function moEnd(){
+  if(!EV||EV.drawn||!EV.today||!EV.end_date) return null;
+  const ym=EV.ym||String(EV.today).slice(0,7), [y,m]=ym.split('-').map(Number);
+  const end=`${ym}-${String(new Date(Date.UTC(y,m,0)).getUTCDate()).padStart(2,'0')}`;
+  if(end>=String(EV.end_date).slice(0,10)) return null;
+  const rs=(EV.rules||[]).filter(r=>r.code!=='join'&&r.on!==false&&!r.once&&r.now!==false&&!(r.from&&r.from>ym));
+  if(!rs.length) return null;
+  const left=Math.round((Date.parse(end+'T00:00:00Z')-Date.parse(String(EV.today).slice(0,10)+'T00:00:00Z'))/864e5);
+  return {m,end,left,dd:left>0?'D-'+left:'오늘 마감',rs};
+}
+function renderMoDd(){
+  const box=$('moDd'), e=moEnd(), rs=e?e.rs.filter(r=>!(ME&&(ME.got||[]).includes(r.code))):[];
+  box.hidden=!rs.length; if(!rs.length) return;
+  box.classList.toggle('d0',e.left<=0);
+  box.innerHTML=`<div><b>${e.m}월 추가 행운권 <em>${rs.reduce((a,r)=>a+Number(r.n||0),0)}장</em></b><span>${rs.map(r=>`${esc(r.label)} ${r.n}장`).join(' + ')}</span><span><u>${fmtD(e.end)}까지</u></span></div><strong>${e.dd}</strong>`;
+}
 
 /* 참여 방법 · 등록 안내 — 회차 부여 규칙(ev.event.rules)에서 (mvp_389) */
 const RULE_NM={join:'등록 (이름 · 휴대폰)',consult:'매장 방문 · 상담 완료',reserve:'구매 예약',buy:'구매 완료'};
@@ -879,7 +914,8 @@ function moreHtml(){
       act=ME.consult_at?'<div class="st">📞 구독 상담 신청 완료 · 담당자 연락 예정</div>'
         :(inStore()?'<div class="st">🧑‍💼 매장 직원 상담 완료 시 바로 지급</div>':'<div class="st">📞 상담 완료 시 같은 휴대폰 번호로 자동 지급</div>')+consultCta('more'); }
     return `<li class="${y?'y':''}"><div><b>${esc(NM[r.code]||r.label)}</b><span>${esc(DS[r.code]||'')}</span></div><em>${y?'받음 ✓':r.n+'장'}</em>${act}</li>`; };
-  let h=now.length?`<div class="mg"><h3>🎟️ 행운권 더 받기 <small>${ymM(ym)}월</small></h3><ul>${now.map(row).join('')}</ul>`:'<div class="mg">';
+  const e=moEnd(), due=e&&now.some(r=>!got.includes(r.code))?`<small class="due">${e.left>0?`${fmtD(e.end)} 마감 · ${e.dd}`:`${fmtD(e.end)} 오늘 마감`}</small>`:'';
+  let h=now.length?`<div class="mg"><h3>🎟️ 행운권 더 받기 ${due||`<small>${ymM(ym)}월</small>`}</h3><ul>${now.map(row).join('')}</ul>`:'<div class="mg">';
   /* 다음 달도 행사 중이면 — 그 달에 한 번 더 받는 단계 (등록은 제외) */
   const nxt=EV.end_date&&String(EV.end_date).slice(0,7)>=nx?rs.filter(r=>!r.from||r.from<=nx):[];
   if(nxt.length) h+=`<div class="nx"><h3>${ymM(ym)}월 등록 고객 · ${ymM(nx)}월에 한 번 더</h3><ul>${nxt.map(r=>`<li><div><b>${esc(r.code==='consult'?'매장 상담 완료':r.label)}</b></div><em>${r.n}장 추가</em></li>`).join('')}</ul></div>`;
@@ -897,7 +933,7 @@ async function consultReq(){
 }
 function renderMe(){
   document.body.classList.toggle('in',!!ME);   /* 로그인하면 내 행운권 장수 먼저(머리 + 첫 카드) · 그 아래 경품 · 참여 방법 숨김 · 머리 작게 */
-  $('lookCard').hidden=!!ME; $('meCard').hidden=!ME; if(!ME){ TIX_OPEN=false; $('heroH').innerHTML=HERO_H0; return; }
+  $('lookCard').hidden=!!ME; $('meCard').hidden=!ME; renderMoDd(); if(!ME){ TIX_OPEN=false; $('heroH').innerHTML=HERO_H0; return; }
   $('meName').textContent=ME.name; $('meSub').textContent='휴대폰 끝자리 '+ME.phone4;
   $('testBox').hidden=!ME.test;
   renderWait(); pollStart();
@@ -1177,7 +1213,7 @@ function confetti(){
 }
 
 /* ═══════════ 미리 보기용 가짜 서버 (?demo=1) ═══════════ */
-const DEMO_EV={id:1,name:'삼성스토어 시흥 행운 이벤트',start_date:'2026-12-01',end_date:'2027-01-31',draw_date:'2027-01-31',today:QS.get('drawn')==='1'?'2027-01-31':'2026-12-17',open:true,mode:'draw',
+const DEMO_EV={id:1,name:'삼성스토어 시흥 행운 이벤트',start_date:'2026-12-01',end_date:'2027-01-31',draw_date:'2027-01-31',today:QS.get('drawn')==='1'?'2027-01-31':(QS.get('today')||'2026-12-17'),open:true,mode:'draw',
   draw_prizes:[{rank:1,label:'삼성 Bespoke AI 제트 400W 무선청소기',sub:'VS90F40CSG',qty:1,img:'https://godomall-storage.cdn-nhncommerce.com/bbfe079be9069f71afe7ad9a5bf9cee9/goods/1000000403/image/main/1000000403_main_036.png'},
                {rank:2,label:'블루스카이 5500 공기청정기',qty:1,img:'https://godomall-storage.cdn-nhncommerce.com/bbfe079be9069f71afe7ad9a5bf9cee9/goods/1000000907/image/main/1000000907_main_02.jpg'},
                {rank:3,label:'AGK 스빙 전동 채칼',qty:1,img:'/lucky/img/prize3_agk_chopper.png'},{rank:4,label:'카누 바리스타 캡슐커피머신',qty:1,img:'/lucky/img/prize4_kanu_capsule.png'},{rank:5,label:'블랙앤데커 두유 제조기',qty:1,img:'/lucky/img/prize5_bnd_soymilk.png'}],
