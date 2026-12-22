@@ -4616,13 +4616,14 @@ function slFeeTag(r){
 let SL_META=null;
 /* 정렬·필터는 이 브라우저에 남는다 — 검색하거나 체크하거나 다시 불러와도 그대로 (2026-09-15 요청).
    빠른 모드와 [단계별 모드] 2단계가 같은 정렬을 쓴다 */
-let SL_SORT={k:'',dir:'asc'}; try{ const v=JSON.parse(localStorage.getItem('dc_sl_sort')||'null'); if(v&&typeof v==='object') SL_SORT=v; }catch(e){}
+/* v624 기본 정렬 = 수집일 오름 · 저장 키를 바꿔(dc_sl_sort2) 예전에 고른 '기본(최근 순)'도 한 번 수집일로 맞춤 */
+let SL_SORT={k:'coll',dir:'asc'}; try{ const v=JSON.parse(localStorage.getItem('dc_sl_sort2')||'null'); if(v&&typeof v==='object') SL_SORT=v; }catch(e){}
 const SL_SORTS=[['','기본 (최근 순)'],['coll','수집일'],['order_no','주문번호 순'],['channel','채널 · 주문번호'],['at','주문 일시'],['amount','금액'],['qty','수량'],['st','상태']];
 /* 고른 열에 맞는 기본 차례 — 번호·채널·상태는 오름, 금액·수량·일시는 내림(큰 것·최근 것 먼저) */
-const SL_SORT_DIR={coll:'desc',order_no:'asc',channel:'asc',st:'asc',item:'asc',kind:'asc',at:'desc',amount:'desc',qty:'desc'};
+const SL_SORT_DIR={coll:'asc',order_no:'asc',channel:'asc',st:'asc',item:'asc',kind:'asc',at:'desc',amount:'desc',qty:'desc'};
 function slSortSet(k,toggle){ SL_SORT = (toggle && SL_SORT.k===k) ? {k, dir: SL_SORT.dir==='asc'?'desc':'asc'} : {k, dir: SL_SORT_DIR[k]||'asc'};
-  try{ localStorage.setItem('dc_sl_sort', JSON.stringify(SL_SORT)); }catch(e){} }
-function slSortFlip(){ SL_SORT={k:SL_SORT.k, dir:SL_SORT.dir==='asc'?'desc':'asc'}; try{ localStorage.setItem('dc_sl_sort', JSON.stringify(SL_SORT)); }catch(e){} }
+  try{ localStorage.setItem('dc_sl_sort2', JSON.stringify(SL_SORT)); }catch(e){} }
+function slSortFlip(){ SL_SORT={k:SL_SORT.k, dir:SL_SORT.dir==='asc'?'desc':'asc'}; try{ localStorage.setItem('dc_sl_sort2', JSON.stringify(SL_SORT)); }catch(e){} }
 function slSortSel(id){ return `<select class="in" id="${id}" title="정렬 기준 — 다른 작업을 해도 유지됩니다">`
   + SL_SORTS.map(([k,l])=>`<option value="${k}"${SL_SORT.k===k?' selected':''}>${l}</option>`).join('') + '</select>'; }
 function slSortDirBtn(id){ return `<button type="button" class="mini" id="${id}" title="오름/내림 바꾸기"${SL_SORT.k?'':' disabled'}>${SL_SORT.dir==='asc'?'↑ 오름':'↓ 내림'}</button>`; }
@@ -4640,6 +4641,18 @@ document.addEventListener('click', e=>{ const th=e.target.closest('.slt th[data-
   slSortSet(th.dataset.sk, true); renderSlList(); }, true);
 /* 수집일 정렬 키 — 서버는 'MM-DD HH:MI' 만 준다 · 해가 바뀌는 범위(12월 주문 → 1월 수집)도 맞게 주문일(io_date)의 해로 앞에 붙임 */
 /* 수집일 칸 (v623) — 샵링커가 가져온 날 · 주문일과 다르면(밤 늦게 들어와 다음 날 수집) 주황 글씨 */
+/* v624 지금 목록 엑셀 — 걸러진 전체(쪽 나눔 무시) · 화면 정렬 그대로 · 주문 줄마다 한 행, 금액·택배비는 주문 첫 줄에만 */
+async function slXls(){ try{ await loadXLSX(); const all=slVisible(); if(!all.length) return toast('내려받을 주문이 없습니다','ok');
+    const head=['수집일','주문일시','채널','주문번호','구매자','주문 상품','옵션','이카운트 코드','이카운트 품목명','줄 수량','주문 금액','택배비','상태','발송'];
+    const rows=[]; all.forEach(({r})=>{ const stt=!r.ready?'코드 없음':slNeed(r)?'확인 필요':'바로 가능';
+      (r.lines&&r.lines.length?r.lines:[{}]).forEach((l,j)=>{ const parts=(l.split&&l.split.parts)||[];
+        const code=parts.length?parts.map(p=>p.code||p.item_code||'').filter(Boolean).join(', '):(l.item_code||''), nm=parts.length?'낱개 '+parts.length+'줄':(l.item_name||'');
+        rows.push([slCollKey(r),r.at||'',r.channel||'',String(r.order_no||''),r.buyer||'',l.product||'',l.option||'',code,nm,Number(l.qty)||0,j?'':Number(r.amount)||0,j?'':(r.fee_known?Number(r.ship_fee)||0:'미수집'),stt,r.shipped?'발송':'미발송']); }); });
+    const ws=XLSX.utils.aoa_to_sheet([head,...rows]); ws['!cols']=[18,14,8,20,10,40,16,14,30,7,11,8,9,7].map(w=>({wch:w}));
+    const wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,ws,'주문서 목록');
+    const a=($('sl_from')||{}).value||'', b=($('sl_to')||{}).value||''; XLSX.writeFile(wb,'주문서목록_'+(a===b?a:a+'_'+b).replace(/-/g,'')+'.xlsx');
+    toast(all.length+'건 · '+rows.length+'줄을 엑셀로 내려받았습니다','ok');
+  }catch(e){ toast('엑셀을 만들지 못했습니다 · '+(e.message||e),'err'); } }
 function slCollTd(r){ const c=String(r.collected||''); if(!c) return '<small>—</small>'; const od=String(r.io_date||'').slice(5,10), cd=c.slice(0,5);
   return `<b class="sl-cd">${esc(cd.replace('-','/'))}</b><small>${esc(c.slice(6))}${od&&od!==cd?' · <span class="sl-cx">주문 '+esc(od.replace('-','/'))+'</span>':''}</small>`; }
 function slCollKey(r){ const c=String(r.collected||''); if(!c) return ''; const d=String(r.io_date||r.at||''); let y=+(d.match(/^(\d{4})/)||[])[1]||new Date().getFullYear();
@@ -4659,7 +4672,7 @@ function renderSlListCodeNote(){ try{ oxCodeNote(window.__slLast||{}); }catch(e)
 function renderSlList(){
   const box=$('sl_rows'); if(!box||!SL_ROWS) return; const all=slVisible();
   const sr=$('sl_sortrow');
-  if(sr){ sr.innerHTML=`<span class="hint" style="align-self:center">정렬</span>${slSortSel('sl_sort')}${slSortDirBtn('sl_sortdir')}`;
+  if(sr){ sr.innerHTML=`<span class="hint" style="align-self:center">정렬</span>${slSortSel('sl_sort')}${slSortDirBtn('sl_sortdir')}<button type="button" class="mini" onclick="slXls()" title="지금 걸러진 목록 전체(모든 쪽)를 보이는 차례대로 엑셀로">엑셀 받기</button>`;
     $('sl_sort').onchange=e=>{ slSortSet(e.target.value,false); renderSlList(); };
     $('sl_sortdir').onclick=()=>{ slSortFlip(); renderSlList(); }; }
   const pages=Math.max(1,Math.ceil(all.length/SL_PAGE())); if(SL_PG>=pages) SL_PG=pages-1; const vis=all.slice(SL_PG*SL_PAGE(),(SL_PG+1)*SL_PAGE());
@@ -4691,7 +4704,7 @@ function slRowStore(i,e){ if(e.target.tagName==='INPUT') return; const r=SL_ROWS
 /* ── 새 판 알림 — 열어 둔 화면이 옛 판이면 아래에 띠를 띄운다.
    v620 — 상담센터 전용 판 번호 /store/ver.txt 만 본다 (전엔 사이트 공용 VERSION.txt 라 대시보드·행운권만 고쳐도 띠가 떴다).
    store.html · store/test 를 고치는 배포에서만 DC_BUILD 와 store/ver.txt 를 같은 수(그때의 VERSION.txt 번호)로 올린다 ── */
-const DC_BUILD=623;
+const DC_BUILD=624;
 /* v612 — ① 아직 아무것도 열지 않은 창(로그인·다시 확인 화면)과 비밀번호로 새로 로그인한 순간에는 묻지 않고 새 판으로 연다(적던 것이 없다)
    ② 쓰던 화면이 잠긴 동안에는 띠를 띄우지 않고, 잠금을 푼 뒤에 띄운다 (잠금 화면에서 저절로 새로 고치면 적던 것이 날아가고 잠금도 풀린다) */
 async function dcVerLatest(ms){ try{ const ac=new AbortController(), tm=setTimeout(()=>ac.abort(), ms||8000);
