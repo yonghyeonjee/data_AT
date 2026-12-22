@@ -233,6 +233,20 @@ html.checkin #sign{display:none!important}
 #sign.flora .sg-bg,#sign.flora .sg-fx{display:none}
 .sg-flora{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:0}
 #sign>#sgFlora{position:absolute}
+/* 잔잔한 움직임 — 꽃잎이 가끔 테두리에서 떨어져 흩날린다(#sgPetals · 한 번에 3~5장 · 그 뒤 18~30초 쉼 · 글자 뒤로 지나감). ?fx=2 면 그때 테두리 꽃도 살짝 흔들림(#sgBloom) · ?fx=0 은 끔 */
+#sign>#sgPetals,#sign>#sgBloom{position:absolute}
+.sg-petals,.sg-bloom{inset:0;pointer-events:none;z-index:0;overflow:hidden}
+.sg-petals .pt{position:absolute;left:0;top:0;display:block;opacity:0;will-change:transform,opacity;animation:ptFall var(--pd,12s) linear var(--pl,0s) 1 both}
+.sg-petals .pt i{display:block;animation:ptSway var(--ps,3.2s) ease-in-out var(--pl,0s) infinite alternate}
+.sg-petals .pt svg{display:block;width:var(--pw,26px);height:auto}
+@keyframes ptFall{0%{transform:translate3d(var(--x0),var(--y0),0);opacity:0}10%{opacity:var(--po,.8)}78%{opacity:var(--po,.8)}100%{transform:translate3d(var(--x1),var(--y1),0);opacity:0}}
+@keyframes ptSway{from{transform:translateX(-22px) rotate(var(--r0,-40deg))}to{transform:translateX(22px) rotate(var(--r1,60deg))}}
+.sg-bloom .bl{position:absolute;width:0;height:0}
+.sg-bloom .bl svg{position:absolute;left:-36px;top:-36px;width:72px;height:82px;overflow:visible;transform-origin:36px 62px}
+.sg-bloom.breeze .bl svg{animation:flSway 3.6s ease-in-out var(--bl,0s) 2 both}
+@keyframes flSway{0%,100%{transform:rotate(0deg)}25%{transform:rotate(3.5deg)}75%{transform:rotate(-3deg)}}
+html.ledon .sg-petals{display:none}
+@media (prefers-reduced-motion:reduce){.sg-petals{display:none}.sg-bloom.breeze .bl svg{animation:none}}
 #sign.flora{padding:0}
 #sign.flora .sg-hero{font-family:'OwnglyphBeomjunHandwriting','Nanum Pen Script',cursive,serif}
 #sign.flora .sg-hero *{font-weight:400!important}
@@ -405,6 +419,8 @@ html.ledon #sign>:not(#led){visibility:hidden} /* v278 · LED 동안 뒤 화면(
   <div class="sg-bg"><i></i><i></i><i></i></div>
   <div class="sg-fx" id="sgFx" aria-hidden="true"></div>
   <svg class="sg-flora" id="sgFlora" aria-hidden="true"></svg>
+  <div class="sg-bloom" id="sgBloom" aria-hidden="true"></div>
+  <div class="sg-petals" id="sgPetals" aria-hidden="true"></div>
   <button type="button" id="sgEditBtn" aria-label="화면 이름 직접 입력" aria-pressed="false"><i></i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg></button>
   <div id="sgEdit" role="dialog" aria-modal="true" aria-labelledby="sgEditT" hidden>
     <div class="se-box">
@@ -662,7 +678,10 @@ function sgFlora(){ const sv=$('sgFlora'), sg=$('sign'); if(!sv) return; const W
   const m=Math.round(Math.min(W,H)*0.085), P=[]; // 덩굴 선(둥근 사각형) 위의 점
   const L=[[m,m,W-m,m],[W-m,m,W-m,H-m],[W-m,H-m,m,H-m],[m,H-m,m,m]];
   const leaf=(x,y,a,s,c)=>`<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${a.toFixed(1)}) scale(${s.toFixed(2)})"><path d="M0 0C12-17 40-17 54 0C40 17 12 17 0 0Z" fill="${c}"/><path d="M2 0L48 0" stroke="#7E8A43" stroke-width="1.6" opacity=".55"/></g>`;
-  const blossom=(x,y,a,s)=>`<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${a.toFixed(1)}) scale(${s.toFixed(2)})"><path d="M0 26C-30 18-34-18-14-34C-6-20 0-14 0-14S6-20 14-34C34-18 30 18 0 26Z" fill="#F0BDB8"/><path d="M0 26C-18 14-20-14-8-30C-2-14 0-8 0-8S2-14 8-30C20-14 18 14 0 26Z" fill="#E6A3A1"/><path d="M0 22C-8 10-8-10 0-24C8-10 8 10 0 22Z" fill="#F7D3CE"/><path d="M0 26L0 44" stroke="#8C9A4E" stroke-width="3"/></g>`;
+  const BL=[], bp='<path d="M0 26C-30 18-34-18-14-34C-6-20 0-14 0-14S6-20 14-34C34-18 30 18 0 26Z" fill="#F0BDB8"/><path d="M0 26C-18 14-20-14-8-30C-2-14 0-8 0-8S2-14 8-30C20-14 18 14 0 26Z" fill="#E6A3A1"/><path d="M0 22C-8 10-8-10 0-24C8-10 8 10 0 22Z" fill="#F7D3CE"/><path d="M0 26L0 44" stroke="#8C9A4E" stroke-width="3"/>';
+  /* ?fx=2 — 분홍 꽃만 따로 떼어(#sgBloom) 바람 불 때 살짝 흔든다. 모양·자리는 SVG 안에 그릴 때와 같다 */
+  const blossom=(x,y,a,s)=>{ if(SG_FX>=2){ BL.push(`<span class="bl" data-x="${Math.round(x)}" style="left:${x.toFixed(1)}px;top:${y.toFixed(1)}px;transform:rotate(${a.toFixed(1)}deg) scale(${s.toFixed(2)})"><svg viewBox="-36 -36 72 82">${bp}</svg></span>`); return ''; }
+    return `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${a.toFixed(1)}) scale(${s.toFixed(2)})">${bp}</g>`; };
   const forget=(x,y,s)=>{ let h=`<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${s.toFixed(2)})">`; for(let i=0;i<5;i++){ const t=i*72*Math.PI/180; h+=`<circle cx="${(Math.cos(t)*5.5).toFixed(1)}" cy="${(Math.sin(t)*5.5).toFixed(1)}" r="4.6" fill="${i%2?'#86C3D4':'#9FD0DC'}"/>`; } return h+`<circle r="2.6" fill="#F1CF6E"/></g>`; };
   const bud=(x,y,s)=>`<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${s.toFixed(2)})"><circle r="5" fill="#EBB7C2"/><circle r="2" fill="#F8E1E6"/></g>`;
   const G=[], F=[], B=[];
@@ -677,7 +696,23 @@ function sgFlora(){ const sv=$('sgFlora'), sg=$('sign'); if(!sv) return; const W
   // 네 모서리에 큰 꽃 묶음
   [[m,m],[W-m,m],[W-m,H-m],[m,H-m]].forEach(([x,y],i)=>{ F.push(blossom(x,y,45+i*90,1.45)); for(let j=0;j<5;j++) B.push(forget(x+R(-34,34),y+R(-34,34),R(1,1.4))); G.push(leaf(x,y,i*90+R(-20,20),1.2,'#A3AE62'),leaf(x,y,i*90+90+R(-20,20),1.1,'#B6BF78')); });
   sv.setAttribute('viewBox',`0 0 ${W} ${H}`);
-  sv.innerHTML=`<rect x="${m}" y="${m}" width="${W-2*m}" height="${H-2*m}" rx="18" fill="none" stroke="#B3BC7C" stroke-width="2" opacity=".8"/>`+G.join('')+B.join('')+F.join(''); }
+  sv.innerHTML=`<rect x="${m}" y="${m}" width="${W-2*m}" height="${H-2*m}" rx="18" fill="none" stroke="#B3BC7C" stroke-width="2" opacity=".8"/>`+G.join('')+B.join('')+F.join(''); const bl=$('sgBloom'); if(bl) bl.innerHTML=BL.join(''); }
+/* 잔잔한 움직임 — 0 끔 · 1 꽃잎만(기본) · 2 꽃잎 + 테두리 꽃 살랑. 꽃잎은 한 번에 3~5장이 같은 쪽으로 흘러가고 18~30초 쉰다 */
+const SG_FX=(()=>{ const v=SG_Q.get('fx'); if(v==null) return 1; const n=parseInt(v,10); return n>=0&&n<=2?n:1; })();
+let PT_T=0;
+function sgPetalGust(){ const box=$('sgPetals'), sg=$('sign'); clearTimeout(PT_T); if(!box||!sg||!SG_FX) return;
+  PT_T=setTimeout(sgPetalGust,18e3+Math.random()*12e3);
+  if(document.hidden||document.documentElement.classList.contains('ledon')||!$('sgEdit').hidden) return;
+  try{ if(matchMedia('(prefers-reduced-motion:reduce)').matches) return; }catch(e){}
+  const W=sg.clientWidth, H=sg.clientHeight; if(!W||!H) return;
+  const m=Math.min(W,H)*0.085, dir=Math.random()<.5?1:-1, n=3+Math.floor(Math.random()*3), R=(a,b)=>a+Math.random()*(b-a), C=['#F0BDB8','#E6A3A1','#F3C9C4'];
+  for(let i=0;i<n;i++){ const el=document.createElement('span'); el.className='pt';
+    const side=Math.random()<.3, x0=side?(dir>0?R(m*.5,m*1.5):W-R(m*.5,m*1.5)):(dir>0?R(m,W*.7):R(W*.3,W-m)), y0=side?R(H*.1,H*.45):R(m*.5,m*1.5);
+    const dur=R(10,15), del=R(0,3), x1=x0+dir*R(W*.12,W*.34), y1=y0+R(H*.4,H*.62);
+    el.style.cssText=`--x0:${x0.toFixed(0)}px;--y0:${y0.toFixed(0)}px;--x1:${x1.toFixed(0)}px;--y1:${y1.toFixed(0)}px;--pd:${dur.toFixed(1)}s;--pl:${del.toFixed(1)}s;--ps:${R(2.6,3.8).toFixed(1)}s;--pw:${R(20,34).toFixed(0)}px;--po:${R(.55,.85).toFixed(2)};--r0:${R(-70,-10).toFixed(0)}deg;--r1:${R(20,110).toFixed(0)}deg`;
+    el.innerHTML=`<i><svg viewBox="0 0 24 30"><path d="M12 1C20 8 22 20 12 29C2 20 4 8 12 1Z" fill="${C[i%3]}"/><path d="M12 6C15 12 15 20 12 26C9 20 9 12 12 6Z" fill="#F7D3CE" opacity=".8"/></svg></i>`;
+    el.addEventListener('animationend',e=>{ if(e.target===el) el.remove(); }); setTimeout(()=>el.remove(),(dur+del+2)*1000); box.appendChild(el); }
+  if(SG_FX>=2){ const bl=$('sgBloom'); if(bl){ bl.classList.remove('breeze'); bl.querySelectorAll('.bl').forEach(b=>{ const x=Number(b.dataset.x)||0; b.style.setProperty('--bl',((dir>0?x:W-x)/W*1.8).toFixed(2)+'s'); }); void bl.offsetWidth; bl.classList.add('breeze'); setTimeout(()=>bl.classList.remove('breeze'),10e3); } } }
 const SG_VIDEO=false;  /* v272 · 영상 뺌 — 다시 쓰려면 true + CSS .sg-vid·.sg-top 숨김 풀기 */
 const SG_VIDS=['CPsl0JPvzpA','kpV8-3S7gow','VPn1YUe2SeU','k7STVYyGwys','LGM7H9k6axg','0_b1jsrO2B4','2oHqZXR-CH4','rZ7b749rjN8'];
 const SG_GEO={lat:37.38,lon:126.80,name:'시흥'};
@@ -802,7 +837,7 @@ if(SIGN){ if(window.ResizeObserver) new ResizeObserver(()=>sgFit()).observe($('s
 
   $('sgEditBtn').addEventListener('click',sgEditOpen); $('sgEditOk').addEventListener('click',sgEditSave); $('sgEditX').addEventListener('click',sgEditClose); $('sgEditClr').addEventListener('click',sgEditClear);
   document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&!$('sgEdit').hidden) sgEditClose(); });
-  sgNames(); setInterval(sgNames,60e3); sgFlora(); let flT=0; addEventListener('resize',()=>{ clearTimeout(flT); flT=setTimeout(()=>{ sgFlora(); sgFitHero(); },150); }); try{ document.fonts.ready.then(()=>sgFitHero()); }catch(e){} if(SG_VIDEO) sgYT(); }
+  sgNames(); setInterval(sgNames,60e3); sgFlora(); PT_T=setTimeout(sgPetalGust,2500); let flT=0; addEventListener('resize',()=>{ clearTimeout(flT); flT=setTimeout(()=>{ sgFlora(); sgFitHero(); },150); }); try{ document.fonts.ready.then(()=>sgFitHero()); }catch(e){} if(SG_VIDEO) sgYT(); }
 /* 키오스크 모드: ?fs=1 이면 첫 터치에서 전체화면 */
 if(new URLSearchParams(location.search).get('fs')==='1'){ document.addEventListener('pointerdown',()=>{ document.documentElement.requestFullscreen?.().catch(()=>{}); },{once:true}); }
 </script>
