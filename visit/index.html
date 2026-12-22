@@ -235,6 +235,7 @@ html.checkin #sign{display:none!important}
 #sign>#sgFlora{position:absolute}
 /* 잔잔한 움직임 — 꽃잎이 가끔 테두리에서 떨어져 흩날린다(#sgPetals · 한 번에 5~8장 · 그 뒤 14~24초 쉼 · 글자 뒤로 지나감). 그때 테두리 분홍 꽃도 살짝 흔들림(#sgBloom) · ?fx=1 은 꽃잎만 · ?fx=0 은 끔 */
 #sign>#sgPetals,#sign>#sgBloom{position:absolute}
+#sign.flora{touch-action:none;-webkit-user-select:none;user-select:none}
 .sg-petals,.sg-bloom{inset:0;pointer-events:none;z-index:0;overflow:hidden}
 .sg-petals .pt{position:absolute;left:0;top:0;display:block;opacity:0;will-change:transform,opacity;animation:ptFall var(--pd,12s) linear var(--pl,0s) 1 both}
 .sg-petals .pt i{display:block;animation:ptSway var(--ps,3.2s) ease-in-out var(--pl,0s) infinite alternate}
@@ -713,19 +714,30 @@ function sgPetalGust(){ const box=$('sgPetals'), sg=$('sign'); clearTimeout(PT_T
     el.innerHTML=`<i><svg viewBox="0 0 24 30"><path d="M12 1C20 8 22 20 12 29C2 20 4 8 12 1Z" fill="${C[i%3]}"/><path d="M12 6C15 12 15 20 12 26C9 20 9 12 12 6Z" fill="#F7D3CE" opacity=".8"/></svg></i>`;
     el.addEventListener('animationend',e=>{ if(e.target===el) el.remove(); }); setTimeout(()=>el.remove(),(dur+del+2)*1000); box.appendChild(el); }
   if(SG_FX>=2){ const bl=$('sgBloom'); if(bl){ bl.classList.remove('breeze'); bl.querySelectorAll('.bl').forEach(b=>{ const x=Number(b.dataset.x)||0; b.style.setProperty('--bl',((dir>0?x:W-x)/W*1.8).toFixed(2)+'s'); }); void bl.offsetWidth; bl.classList.add('breeze'); setTimeout(()=>bl.classList.remove('breeze'),10e3); } } }
-/* 화면을 누르면(마우스·터치) 그 자리에서 꽃잎 6~9장이 흩어져 내려온다 — 버튼·이름 입력 창·LED 모드는 빼고, 0.5초에 한 번 · 화면에 40장까지 */
-let PT_TAP=0;
-function sgPetalTap(e){ const box=$('sgPetals'), sg=$('sign'); if(!box||!sg||!SG_FX) return;
-  const t=e.target; if(t&&t.closest&&t.closest('button,a,input,textarea,#sgEdit,#led')) return;
-  if(document.documentElement.classList.contains('ledon')||!$('sgEdit').hidden) return;
-  const now=Date.now(); if(now-PT_TAP<500||box.childElementCount>40) return; PT_TAP=now;
-  const p=e.touches&&e.touches[0]?e.touches[0]:e, W=sg.clientWidth, H=sg.clientHeight; if(!W||!H||!innerWidth||!innerHeight) return;
-  const x=p.clientX/innerWidth*W, y=p.clientY/innerHeight*H, n=6+Math.floor(Math.random()*4), R=(a,b)=>a+Math.random()*(b-a), C=['#F0BDB8','#E6A3A1','#F3C9C4'];
+/* 화면을 누르면(마우스·터치) 그 자리에서 꽃잎 6~9장 · 누른 채 끌면 지나간 길을 따라 꽃잎이 이어진다 — 버튼·이름 입력 창·LED 모드는 빼고 · 화면에 60장까지 */
+let PT_TAP=0, PT_DRAG=null;
+function sgPetalAt(x,y,n,far){ const box=$('sgPetals'), sg=$('sign'), W=sg.clientWidth, H=sg.clientHeight, R=(a,b)=>a+Math.random()*(b-a), C=['#F0BDB8','#E6A3A1','#F3C9C4'];
   for(let i=0;i<n;i++){ const el=document.createElement('span'); el.className='pt';
-    const dur=R(5,8), del=R(0,.35), x0=x+R(-30,30)-14, y0=y+R(-30,30)-16, x1=x0+R(-W*.2,W*.2), y1=y0+R(H*.12,H*.32);
+    const dur=R(5,8), del=R(0,.35), x0=x+R(-30,30)*far-14, y0=y+R(-30,30)*far-16, x1=x0+R(-W*.2,W*.2)*far, y1=y0+R(H*.12,H*.32)*far;
     el.style.cssText=`--x0:${x0.toFixed(0)}px;--y0:${y0.toFixed(0)}px;--x1:${x1.toFixed(0)}px;--y1:${y1.toFixed(0)}px;--pd:${dur.toFixed(1)}s;--pl:${del.toFixed(2)}s;--ps:${R(2.2,3.2).toFixed(1)}s;--pw:${R(18,30).toFixed(0)}px;--po:${R(.6,.9).toFixed(2)};--r0:${R(-70,-10).toFixed(0)}deg;--r1:${R(20,110).toFixed(0)}deg`;
-    el.innerHTML=`<i><svg viewBox="0 0 24 30"><path d="M12 1C20 8 22 20 12 29C2 20 4 8 12 1Z" fill="${C[i%3]}"/><path d="M12 6C15 12 15 20 12 26C9 20 9 12 12 6Z" fill="#F7D3CE" opacity=".8"/></svg></i>`;
+    el.innerHTML=`<i><svg viewBox="0 0 24 30"><path d="M12 1C20 8 22 20 12 29C2 20 4 8 12 1Z" fill="${C[Math.floor(Math.random()*3)]}"/><path d="M12 6C15 12 15 20 12 26C9 20 9 12 12 6Z" fill="#F7D3CE" opacity=".8"/></svg></i>`;
     el.addEventListener('animationend',ev=>{ if(ev.target===el) el.remove(); }); setTimeout(()=>el.remove(),(dur+del+2)*1000); box.appendChild(el); } }
+function sgPetalPos(e){ const p=e.touches&&e.touches[0]?e.touches[0]:e, sg=$('sign'); return {x:p.clientX/innerWidth*sg.clientWidth, y:p.clientY/innerHeight*sg.clientHeight}; }
+function sgPetalOk(e){ if(!$('sgPetals')||!SG_FX||!innerWidth||!innerHeight) return false; const t=e.target; if(t&&t.closest&&t.closest('button,a,input,textarea,#sgEdit,#led')) return false;
+  return !(document.documentElement.classList.contains('ledon')||!$('sgEdit').hidden); }
+function sgPetalTap(e){ if(!sgPetalOk(e)){ PT_DRAG=null; return; } const p=sgPetalPos(e); PT_DRAG=p;
+  const now=Date.now(); if(now-PT_TAP<500||$('sgPetals').childElementCount>60) return; PT_TAP=now; sgPetalAt(p.x,p.y,6+Math.floor(Math.random()*4),1); }
+function sgPetalMove(e){ if(!PT_DRAG) return; if((e.pointerType==='mouse'||e.type==='mousemove')&&!e.buttons){ PT_DRAG=null; return; }
+  const p=sgPetalPos(e); if(Math.hypot(p.x-PT_DRAG.x,p.y-PT_DRAG.y)<$('sign').clientWidth*.07) return; PT_DRAG=p;
+  if($('sgPetals').childElementCount>60||!sgPetalOk(e)) return; sgPetalAt(p.x,p.y,Math.random()<.5?2:1,.6); }
+function sgPetalEnd(){ PT_DRAG=null; }
+/* 새 판 자동 반영 — /visit/ver.txt(숫자 한 줄)가 SG_BUILD 보다 크면 스스로 새로 고친다(5분마다 · 이름 입력 창이 열려 있으면 다음 차례에).
+   visit/index.html · visit/test 를 고치는 배포에서 SG_BUILD(두 파일)와 visit/ver.txt 를 같은 수(그 배포의 VERSION.txt 번호)로 올린다 */
+const SG_BUILD=648;
+async function sgVerCheck(){ try{ if(!navigator.onLine||!$('sgEdit').hidden) return;
+    const r=await fetch('/visit/ver.txt?t='+Date.now(),{cache:'no-store'}); if(!r.ok) return;
+    const m=/^\uFEFF?\s*v?(\d+)\s*$/.exec(await r.text()), n=m?Number(m[1]):0; let seen=0; try{ seen=Number(sessionStorage.getItem('sg_seen_v'))||0; }catch(e){}
+    if(n>Math.max(SG_BUILD,seen)){ try{ sessionStorage.setItem('sg_seen_v',String(n)); }catch(e){} const u=new URL(location.href); u.searchParams.set('v',n); location.replace(u.toString()); } }catch(e){} }
 const SG_VIDEO=false;  /* v272 · 영상 뺌 — 다시 쓰려면 true + CSS .sg-vid·.sg-top 숨김 풀기 */
 const SG_VIDS=['CPsl0JPvzpA','kpV8-3S7gow','VPn1YUe2SeU','k7STVYyGwys','LGM7H9k6axg','0_b1jsrO2B4','2oHqZXR-CH4','rZ7b749rjN8'];
 const SG_GEO={lat:37.38,lon:126.80,name:'시흥'};
@@ -850,7 +862,7 @@ if(SIGN){ if(window.ResizeObserver) new ResizeObserver(()=>sgFit()).observe($('s
 
   $('sgEditBtn').addEventListener('click',sgEditOpen); $('sgEditOk').addEventListener('click',sgEditSave); $('sgEditX').addEventListener('click',sgEditClose); $('sgEditClr').addEventListener('click',sgEditClear);
   document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&!$('sgEdit').hidden) sgEditClose(); });
-  sgNames(); setInterval(sgNames,60e3); sgFlora(); PT_T=setTimeout(sgPetalGust,2500); if(window.PointerEvent) $('sign').addEventListener('pointerdown',sgPetalTap); else{ $('sign').addEventListener('mousedown',sgPetalTap); $('sign').addEventListener('touchstart',sgPetalTap,{passive:true}); } let flT=0; addEventListener('resize',()=>{ clearTimeout(flT); flT=setTimeout(()=>{ sgFlora(); sgFitHero(); },150); }); try{ document.fonts.ready.then(()=>sgFitHero()); }catch(e){} if(SG_VIDEO) sgYT(); }
+  sgNames(); setInterval(sgNames,60e3); sgFlora(); PT_T=setTimeout(sgPetalGust,2500); { const s0=$('sign'), on=(k,f)=>s0.addEventListener(k,f,{passive:true}); if(window.PointerEvent){ on('pointerdown',sgPetalTap); on('pointermove',sgPetalMove); ['pointerup','pointercancel','pointerleave'].forEach(k=>on(k,sgPetalEnd)); } else{ on('mousedown',sgPetalTap); on('mousemove',sgPetalMove); on('mouseup',sgPetalEnd); on('mouseleave',sgPetalEnd); on('touchstart',sgPetalTap); on('touchmove',sgPetalMove); on('touchend',sgPetalEnd); on('touchcancel',sgPetalEnd); } } setTimeout(sgVerCheck,60e3); setInterval(sgVerCheck,300e3); let flT=0; addEventListener('resize',()=>{ clearTimeout(flT); flT=setTimeout(()=>{ sgFlora(); sgFitHero(); },150); }); try{ document.fonts.ready.then(()=>sgFitHero()); }catch(e){} if(SG_VIDEO) sgYT(); }
 /* 키오스크 모드: ?fs=1 이면 첫 터치에서 전체화면 */
 if(new URLSearchParams(location.search).get('fs')==='1'){ document.addEventListener('pointerdown',()=>{ document.documentElement.requestFullscreen?.().catch(()=>{}); },{once:true}); }
 </script>
