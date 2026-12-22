@@ -12,6 +12,7 @@
   if (window.__luckyGift || document.getElementById('lkGift')) return;
   window.__luckyGift = 1;
   var C = window.LUCKY_GIFT || {}, L = location;
+  try { srcCarry(); } catch (e) {}
   if (/[?&]lkgift=off(&|$)/.test(L.search) || /\/order\/|\/lucky\/|\/data\/r\.html/.test(L.pathname)) return;
   var now = Date.now();
   if (now >= Date.parse('2027-02-01T00:00:00+09:00')) return;
@@ -23,6 +24,40 @@
   var slug = C.slug || (gudok ? 'gdgift' : /goods_view/.test(L.pathname) ? 'shpdp' : 'shgift');
   var LUCKY = 'https://www.samsungsh.co.kr/data/r.html?' + slug;
   var PRE = 'https://www.samsungsh.co.kr/board/view.php?bdId=blog&sno=213&utm_source=samsungsh&utm_medium=banner&utm_campaign=2612_yearend&utm_content=lucky_gift';
+
+  /* 들어온 경로 이어 주기 (mvp_432 · 2026-12-22) — 카카오채널·P/S/AT몰·외부 사이트 고객은 시흥몰 안내 글(블로그)을 거쳐 행운권 등록 화면으로 간다.
+     시흥몰에 들어올 때의 출처(utm_source · 없으면 앞 사이트)를 이 탭에만 기억했다가, 등록 화면으로 가는 링크를 누를 때 붙인다.
+     - db.samsungat.co.kr/lucky 바로 가는 링크 → utm_source · utm_content
+     - 등록 화면으로 가는 우리 단축 링크(LK) → 다른 몰·외부 출처일 때만 데이터센터 /r/ 로 보내 o · od 로 (클릭 수는 그대로 셈)
+     순위는 lucky/index.html 의 SRC 와 같다 */
+  function srcCarry() {
+    var K = 'lk_src', LK = /^(shtop2|shgift|shcat|shpdp|gdgift|gdevj)$/;
+    function c(v) { return String(v || '').toLowerCase().replace(/[^a-z0-9_.-]/g, '').slice(0, 40); }
+    function rank(s) { return /^(samsungsh|gudok|blog|lucky)$/.test(s) ? 1 : /^(pmall|small|atmall|crm_auto)$/.test(s) ? 2 : 3; }
+    function q(n) { var m = new RegExp('[?&]' + n + '=([^&#]*)').exec(L.search); try { return m ? decodeURIComponent(m[1]) : ''; } catch (e) { return ''; } }
+    function ref() {
+      var h = (/^https?:\/\/([^\/:?#]+)/.exec(document.referrer || '') || [])[1]; if (!h) return '';
+      h = h.toLowerCase();
+      if (/samsungsh\.co\.kr$|samsungat\.co\.kr$|godomall|nhn|^nid\.|^auth|^accounts?\.|^kauth\.|pay|inicis|toss|kcp|nice/.test(h)) return '';   // 우리 사이트 · 로그인 · 결제에서 돌아온 것은 출처가 아님
+      var M = [[/wevity\.com$/, 'wevity'], [/suto\.co\.kr$/, 'supertoday'], [/naver\.com$/, 'naver'], [/google\./, 'google'], [/daum\.net$/, 'daum'], [/kakao\.com$/, 'kakao'], [/instagram\.com$/, 'instagram'], [/facebook\.com$/, 'facebook'], [/youtube\.com$/, 'youtube']];
+      for (var i = 0; i < M.length; i++) if (M[i][0].test(h)) return M[i][1];
+      return c(h.replace(/^www\./, ''));
+    }
+    var S = null; try { S = JSON.parse(sessionStorage.getItem(K) || 'null'); } catch (e) {}
+    var u = c(q('utm_source')), r = u ? '' : ref(), n = u ? { s: u, d: c(q('utm_content')) } : r ? { s: r, d: '' } : null;
+    if (n && (!S || !S.s || (u ? rank(n.s) >= rank(S.s) : rank(S.s) < 3))) { S = n; try { sessionStorage.setItem(K, JSON.stringify(S)); } catch (e) {} }
+    if (!S || !S.s) return;
+    function fix(a) {
+      var h = a.href || '', m;
+      if (/^https?:\/\/db\.samsungat\.co\.kr\/lucky(\/|\?|$)/.test(h)) {
+        if (!/[?&]utm_source=/.test(h)) a.href = h + (h.indexOf('?') < 0 ? '?' : '&') + 'utm_source=' + S.s + (S.d ? '&utm_content=' + S.d : '');
+      } else if (rank(S.s) > 1 && (m = /^https?:\/\/(?:www\.)?samsungsh\.co\.kr\/data\/r\.html\?([a-z0-9]+)$/.exec(h)) && LK.test(m[1])) {
+        a.href = 'https://db.samsungat.co.kr/r/?' + m[1] + '&o=' + S.s + (S.d ? '&od=' + S.d : '');
+      }
+    }
+    function on(e) { var t = e.target; while (t && t.nodeType === 1 && t.tagName !== 'A') t = t.parentNode; if (t && t.tagName === 'A') fix(t); }
+    document.addEventListener('click', on, true); document.addEventListener('auxclick', on, true);
+  }
 
   function run() {
     if (document.getElementById('lkGift')) return;
