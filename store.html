@@ -607,6 +607,10 @@ details.salebox>summary .hint{margin-left:0;flex-basis:100%;padding-left:18px}
 .slt tr.off td{opacity:.5} .slt tr.sel td{background:#F6F8FF} .slt tr{cursor:pointer}
 .slt td.num,.slt th.num{text-align:right;white-space:nowrap} .slt td small{color:var(--faint);font-size:calc(11px * var(--font-scale));display:block}
 .slt td:nth-child(4),.slt td:nth-child(7),.slt td:nth-child(2){white-space:nowrap} .slt td:nth-child(3){min-width:220px}
+/* v623 주문서 표에 수집일 칸이 2번째 뒤로 들어가 한 칸씩 밀림 */
+.slt.slc td:nth-child(3){min-width:0;white-space:nowrap}.slt.slc td:nth-child(4){min-width:220px;white-space:normal}.slt.slc td:nth-child(5){white-space:nowrap}.slt.slc td:nth-child(8){white-space:nowrap}
+.sl-cd{font-weight:700}.sl-cx{color:#B45309;font-weight:600}
+.slt.slc td:nth-child(4){min-width:220px}
 .slt input[type=checkbox]{width:17px;height:17px;margin:0}
 .sl-row{display:grid;grid-template-columns:26px minmax(0,1fr) 84px;gap:8px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
 .sl-row:last-child{border-bottom:0}
@@ -4635,6 +4639,9 @@ document.addEventListener('change', e=>{ if(SL_FLT_IDS.includes((e.target||{}).i
 document.addEventListener('click', e=>{ const th=e.target.closest('.slt th[data-sk]'); if(!th) return; e.stopPropagation();
   slSortSet(th.dataset.sk, true); renderSlList(); }, true);
 /* 수집일 정렬 키 — 서버는 'MM-DD HH:MI' 만 준다 · 해가 바뀌는 범위(12월 주문 → 1월 수집)도 맞게 주문일(io_date)의 해로 앞에 붙임 */
+/* 수집일 칸 (v623) — 샵링커가 가져온 날 · 주문일과 다르면(밤 늦게 들어와 다음 날 수집) 주황 글씨 */
+function slCollTd(r){ const c=String(r.collected||''); if(!c) return '<small>—</small>'; const od=String(r.io_date||'').slice(5,10), cd=c.slice(0,5);
+  return `<b class="sl-cd">${esc(cd.replace('-','/'))}</b><small>${esc(c.slice(6))}${od&&od!==cd?' · <span class="sl-cx">주문 '+esc(od.replace('-','/'))+'</span>':''}</small>`; }
 function slCollKey(r){ const c=String(r.collected||''); if(!c) return ''; const d=String(r.io_date||r.at||''); let y=+(d.match(/^(\d{4})/)||[])[1]||new Date().getFullYear();
   const om=+(d.match(/^\d{4}-(\d{2})/)||[])[1]||0, cm=+c.slice(0,2)||0; if(om&&cm<om) y++; return y+'-'+c; }
 function slSortKey(r,k){ switch(k){
@@ -4658,12 +4665,13 @@ function renderSlList(){
   const pages=Math.max(1,Math.ceil(all.length/SL_PAGE())); if(SL_PG>=pages) SL_PG=pages-1; const vis=all.slice(SL_PG*SL_PAGE(),(SL_PG+1)*SL_PAGE());
   const sel=vis.filter(({r})=>r.ready), allOn=sel.length>0 && sel.every(({r})=>SL_PICK.has(r.order_no));
   const st=r=> (!r.ready?'<span class="st bad">코드 없음</span>' : slNeed(r)?`<span class="st warn" title="${r.ambig?'같은 모델의 이카운트 품목이 여럿입니다 — 코드 확인에서 하나로 정하세요':'낱개로 나눈 품목 중 이카운트 코드가 빈 것이 있습니다 — 코드 확인에서 낱개 코드를 넣으세요'}">확인 필요</span>`:'<span class="st ok">바로 가능</span>') + (r.shipped?`<span class="st ${r.late?'warn':'ok'}" style="margin-top:3px;display:inline-block" title="${esc(r.tracking_no||'')}">발송 ${esc((r.shipped_on||'').slice(5).replace('-','/'))}${r.late?' 다음달':''}</span>`:'<span class="st warn" style="margin-top:3px;display:inline-block">미발송</span>') + (r.in_ec?'<span class="st warn" style="margin-top:3px;display:inline-block" title="직원이 이카운트에 직접 올린 주문입니다 — 빼지 않고 그날 주문서 한 장에 함께 들어갑니다">이카운트에 있음 · 포함</span>':'');
-  box.innerHTML = vis.length ? `<div class="tw"><table class="slt" data-ownsort="1"><thead><tr>
+  box.innerHTML = vis.length ? `<div class="tw"><table class="slt slc" data-ownsort="1"><thead><tr>
       <th style="width:30px"><input type="checkbox" id="sl_all" ${allOn?'checked':''} onchange="slAllStore(this.checked)" title="보이는 것 중 바로 가능한 것 전체 선택"></th>
-      ${[['order_no','주문',''],['item','품목',''],['kind','구분',''],['qty','수량','num'],['amount','금액','num'],['st','상태','']].map(([k,l,c])=>`<th class="${c}${SL_SORT.k===k?' sort-'+SL_SORT.dir:''}" data-sk="${k}" title="누르면 이 열로 정렬 — 다른 작업을 해도 유지됩니다">${l}${SL_SORT.k===k?(SL_SORT.dir==='asc'?' ▲':' ▼'):''}</th>`).join('')}</tr></thead><tbody>${
+      ${[['order_no','주문',''],['coll','수집일',''],['item','품목',''],['kind','구분',''],['qty','수량','num'],['amount','금액','num'],['st','상태','']].map(([k,l,c])=>`<th class="${c}${SL_SORT.k===k?' sort-'+SL_SORT.dir:''}" data-sk="${k}" title="누르면 이 열로 정렬 — 다른 작업을 해도 유지됩니다">${l}${SL_SORT.k===k?(SL_SORT.dir==='asc'?' ▲':' ▼'):''}</th>`).join('')}</tr></thead><tbody>${
     vis.map(({r,i})=>`<tr class="${r.ready?'':'off'}${SL_PICK.has(r.order_no)?' sel':''}" onclick="slRowStore(${i},event)">
       <td><input type="checkbox" ${SL_PICK.has(r.order_no)?'checked':''} ${r.ready?'':'disabled'} onchange="slPickStore(${i},this.checked)" onclick="event.stopPropagation()"></td>
-      <td><b>${esc(r.channel||'')}</b> · ${esc(r.buyer||'')}<small>${esc(r.order_no)} · ${esc(r.at)}</small></td>
+      <td><b>${esc(r.channel||'')}</b> · ${esc(r.buyer||'')}<small>${esc(r.order_no)} · 주문 ${esc(r.at)}</small></td>
+      <td>${slCollTd(r)}</td>
       <td>${(r.lines||[]).map(l=>{ const cands=l.cands||[], amb=(l.n_cand||0)>1;
           const cand=c=>`<span class="code" style="color:${amb?'#C88A0E':'#0F7B6C'}">${esc(c.code||'')}</span> ${esc(c.name||'')}${c.spec?` <small style="display:inline;color:var(--faint)">${esc(c.spec)}</small>`:''}`;
           if(l.split) return slSplitCell(l.split,l.qty);
