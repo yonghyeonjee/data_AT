@@ -5218,7 +5218,9 @@ async function loadEcConfig(){
     qcard('Zone',esc(EC.zone||'-')), qcard('인증키',esc(EC.cert_key_masked||''),'','','서버에만 저장'),
     qcard('세션',se.has?'있음':'없음','',se.has?'ok':'', se.expires_at?`~${se.expires_at}`:'로그인하면 생김'),
     qcard('연동',EC.enabled?'켜짐':'꺼짐','',EC.enabled?'ok':'warn'),
-    qcard('사용량', esc((EC.quota||'').replace(/^.*1일 허용량 ?: ?/,'')||'—'),'','','이카운트 일일 한도')].join('');
+    qcard('사용량', esc((EC.quota||'').replace(/^.*1일 허용량 ?: ?/,'')||'—'),'','','이카운트 일일 한도'),
+    qcard('테스트 인증키', EC.test_key_masked?esc(EC.test_key_masked):'없음','',EC.test_key_masked?(EC.test_key_until&&EC.test_key_until<new Date(Date.now()+9*3600e3).toISOString().slice(0,10)?'warn':'ok'):'', EC.test_key_until?('~'+EC.test_key_until+' (2주)'):'새 API 검증용')].join('');
+  ecTestBox();
   const pz=$('ecPaused');
   if(EC.paused_until){ pz.classList.remove('hidden');
     pz.innerHTML=`<b>이카운트 호출을 잠시 멈춰 뒀습니다 — ${esc(EC.paused_until)} 까지</b><br>
@@ -5296,6 +5298,28 @@ async function openEcDiag(){
           <li>여기로 돌아와 [연동 진단]을 다시 누르기</li></ol></div>`:''}`});
   loadEcConfig();
 }
+/* mvp_423 테스트 서버(sboapi) 검증 — 새 API 는 테스트 인증키로 한 번 성공해야 실서버에서 쓸 수 있다 */
+function ecTestBox(){ let b=$('ecTestBox'); if(!b){ b=document.createElement('div'); b.id='ecTestBox'; b.style.cssText='margin-top:12px;padding:12px 14px;border-radius:10px;background:var(--accent-soft)'; $('ecSum').after(b); }
+  const v=(EC.test_verified||[]), ps=v.find(x=>x.code==='product_save');
+  b.innerHTML=`<b style="font-size:calc(13px * var(--font-scale))">새 API 검증 (테스트 서버)</b>
+    <div class="note" style="margin:4px 0 8px">이카운트는 새 API 를 테스트 인증키로 테스트 서버에 한 번 성공시켜야 실서버에서 열어 줍니다. <b>테스트로 보내도 실제 이카운트에 자료가 생깁니다</b>(품목등록이면 실제 품목) — 지울 때는 이카운트 품목등록 화면에서.</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+      <button class="btn sm" onclick="ecTestProd()" ${EC.test_key_masked?'':'disabled title="먼저 [연동 설정]에 테스트 인증키를 넣으세요"'}>품목등록 검증 보내기</button>
+      <span class="note">${ps?('품목등록 테스트 '+esc(ps.at)+' · '+(ps.ok?'<span class="tag ok">성공 — 이카운트 API인증현황에서 검증 확인</span>':'<span class="tag bad">실패</span>')):'아직 보내지 않음'}</span>
+    </div>`; }
+async function ecTestProd(){
+  const d=await modal({title:'테스트 서버로 품목등록 1건', ok:'보내기',
+    html:`<div class="note" style="margin-bottom:10px">실제 이카운트에 이 품목이 만들어집니다. 검증이 끝나면 이카운트 품목등록 화면에서 지우세요.</div>
+      <div class="fgrid" style="grid-template-columns:1fr 2fr"><div><label>품목코드</label><input class="in mono" id="et_cd" value="AT-99999"></div>
+      <div><label>품목명</label><input class="in" id="et_nm" value="테스트 품목 삭제 예정"></div></div>`,
+    collect:()=>({c:$('et_cd').value.trim(),n:$('et_nm').value.trim()})});
+  if(!d) return;
+  try{ const r=await rpc('fn_ec_test_product_save',{p_code:d.c,p_name:d.n});
+    if(r.ok) toast('테스트 서버 품목등록 성공 — 이카운트 API인증현황에 품목등록이 검증으로 뜨는지 보세요','ok');
+    else toast((r.step==='login'?'테스트 서버 로그인 실패: ':'품목등록 실패: ')+(r.message||'')+(r.http?' (HTTP '+r.http+')':''),'bad');
+  }catch(e){ toast(e.message,'bad'); }
+  loadEcConfig();
+}
 async function openEcConfig(){
   if(!EC) await loadEcConfig();
   const data=await modal({title:'이카운트 연동 설정', ok:'저장', wide:true,
@@ -5306,6 +5330,8 @@ async function openEcConfig(){
       </div>
       <label style="display:block;margin-top:10px;font-size:calc(12px * var(--font-scale));color:var(--muted)">인증키 <span class="note">현재 ${esc(EC.cert_key_masked||'')} — 바꿀 때만 새로 입력하세요</span></label>
       <input class="in mono" id="ec_key" style="width:100%" placeholder="비워두면 그대로 둡니다" autocomplete="off">
+      <label style="display:block;margin-top:10px;font-size:calc(12px * var(--font-scale));color:var(--muted)">테스트 인증키 <span class="note">${EC.test_key_masked?('현재 '+esc(EC.test_key_masked)+' · '+esc(EC.test_key_at||'')+' 넣음'):'없음'} — 새 API 검증용 · 이카운트 API인증현황 [키발급]에서 받은 값 · 2주 유효</span></label>
+      <input class="in mono" id="ec_tkey" style="width:100%" placeholder="비워두면 그대로 둡니다" autocomplete="off">
       <label style="display:block;margin-top:14px;font-size:calc(12px * var(--font-scale));color:var(--muted)">API 경로 <span class="note">이카운트 문서와 다르면 여기서 고칩니다</span></label>
       <div class="tw" style="margin-top:6px"><table><thead><tr><th>API</th><th>경로</th><th>사용</th></tr></thead><tbody>${
         (EC.apis||[]).map(a=>`<tr><td style="font-size:calc(12.5px * var(--font-scale))">${esc(a.label)}</td>
@@ -5316,7 +5342,7 @@ async function openEcConfig(){
         <label class="switch" id="ec_reset" onclick="this.classList.toggle('on')"><span class="sw"></span>세션 초기화 (다음 호출 때 다시 로그인)</label>
       </div>`,
     collect:()=>({com_code:$('ec_com').value.trim(),user_id:$('ec_uid').value.trim(),zone:$('ec_zone').value.trim(),
-      cert_key:$('ec_key').value.trim()||null, enabled:$('ec_on').classList.contains('on'),
+      cert_key:$('ec_key').value.trim()||null, test_cert_key:$('ec_tkey').value.trim()||null, enabled:$('ec_on').classList.contains('on'),
       reset_session:$('ec_reset').classList.contains('on'),
       apis:[...document.querySelectorAll('[data-api]')].map(i=>({code:i.dataset.api,path:i.value.trim(),
         active:document.querySelector(`[data-apion="${i.dataset.api}"]`).checked}))})});
