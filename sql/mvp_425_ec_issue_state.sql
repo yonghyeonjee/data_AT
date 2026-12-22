@@ -1,0 +1,5 @@
+-- mvp_425 (2026-12-22 · 적용됨) 이카운트 발행 기록 상태 — 다시 보낸 앞 전표는 '삭제됨'
+-- 12/08 -81 을 지우고 같은 주문 33건을 -82 로 다시 보냈더니 두 기록이 같은 큐 줄(status sent)을 가리켜 -81 도 '발행' 으로 보였다.
+-- fn_store_ec_issues 의 live = 큐 줄 중 void 가 아니고 그 줄의 ec_slip_no 가 이 기록의 전표번호인 것만 (부분 치환 1곳 · 원본 core.fn_src_backup tag 'before mvp_425')
+--   filter (where q.status <> 'void') live
+--   → filter (where q.status <> 'void' and q.ec_slip_no is not distinct from i.slip_no) live
