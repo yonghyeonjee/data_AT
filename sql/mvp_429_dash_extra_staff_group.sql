@@ -21,3 +21,14 @@ begin
   execute format('create or replace function core.f_dash_extra_build() returns jsonb language sql stable set search_path to ''pg_catalog'',''public'' as %L', v_src);
 end $outer$;
 update core.dash_extra set data = core.f_dash_extra_build(), built_at = now() where id;
+
+-- ── v638 보탬 (같은 날) — 매장/기타는 DPS 화면 값으로 ──
+-- 엣지 DPS 사원별목표/실적과 대조: 실적 줄 팝업의 판매경로는 비어 있고 화면 기타는 거의 늘 0 → is_store 로 나누던 perf 다섯째 값을 걷어냄.
+create table if not exists dps.perf_type_month (
+  ym text not null, staff_code text not null, staff_name text not null,
+  store_amt numeric not null default 0, etc_amt numeric not null default 0,
+  src text, fetched_at timestamptz not null default now(), primary key (ym, staff_code));
+alter table dps.perf_type_month enable row level security;
+-- 넣은 값: 2024-12 최태웅 기타 −2,370,000(수집기 화면합계.json) · 2026-12 사원 12명(엣지 화면 12-22 · 기타 0)
+-- f_dash_extra_build: perf 를 [일, 사원, 실적, 판매이익] 으로 되돌리고 'etc' = [[ym, staff_name, etc_amt]] (etc_amt <> 0) 추가 (원본 tag 'before mvp_429b')
+-- f_dash_extra_tick: 시그니처에 (select max(fetched_at) from dps.perf_type_month) 추가 (원본 tag 'before mvp_429b' · security definer 유지)
