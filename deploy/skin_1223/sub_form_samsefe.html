@@ -1,0 +1,238 @@
+<!-- 삼세페(삼성전자 세일 페스타) 사전예약 전용 분기 스크립트 (evt=samsefe) · SUB v1.7.7 / 2026-12-23
+     · 성함 · 휴대전화 · 관심 가전(여러 개) · 원하는 상담 · 구매 시기 · 동의 → 구독 GAS 로 접수 (inquiryType: 삼세페 사전예약)
+     · 12/31 까지는 '사전예약', 그 뒤에는 '삼세페 상담' 문구 -->
+<script>
+(function () {
+  function getParam(name) {
+    var m = window.location.href.match(new RegExp('[?&]' + name + '=([^&#]+)'));
+    if (!m) return null;
+    try { return decodeURIComponent(m[1].replace(/\+/g, ' ')); } catch (e) { return m[1]; }
+  }
+  if (getParam('evt') !== 'samsefe') return;
+
+  var GAS_URL = 'https://script.google.com/macros/s/AKfycbwqIrMBkK9ujBAKkH3ONO95-BYVt_SeQwNVWPuPfqGrfLYlhrpuP9xUalf1TGcsv3s2/exec';
+  var PRE = new Date() <= new Date('2026-12-31T23:59:59+09:00');
+  var KIND = PRE ? '삼세페 사전예약' : '삼세페 상담';
+  var ITEMS = [
+    { v: '냉장고·김치냉장고', e: '🧊' },
+    { v: '세탁기·건조기·에어드레서', e: '🧺' },
+    { v: 'TV·오디오', e: '📺' },
+    { v: '에어컨·시스템에어컨', e: '❄️' },
+    { v: '식기세척기·인덕션·오븐', e: '🍽️' },
+    { v: '청소기·로봇청소기', e: '🧹' },
+    { v: '혼수·입주 등 여러 제품 견적', e: '💒' },
+    { v: '기타', e: '➕' }
+  ];
+  var ASKS = [
+    { v: '일반 구매 견적', e: '💳' },
+    { v: '가전 구독 월 납입금', e: '🔄' },
+    { v: '구매와 구독 비교', e: '⚖️' },
+    { v: '아직 고민 중이에요', e: '🤔' }
+  ];
+  var WHENS = [
+    { v: '1월 행사 기간', e: '🎉' },
+    { v: '2~3월', e: '🌱' },
+    { v: '4월 이후', e: '🌤️' },
+    { v: '아직 미정이에요', e: '💭' }
+  ];
+  window.SAM_FORM_MODE = KIND;
+  document.title = '2027 ' + KIND + ' | 삼성스토어 시흥';
+
+  var q = function (s) { return document.querySelector('#samsung-sub-page ' + s); };
+  function setHero() {
+    if (q('.hero-badge')) q('.hero-badge').textContent = PRE ? '🎉 1월 삼세페 사전예약 접수중' : '🎉 삼세페 상담 접수중';
+    if (q('.hero h1')) q('.hero h1').innerHTML = PRE ? '<em>삼세페</em> 사전예약하고<br>1월 혜택 먼저 안내받으세요' : '<em>삼세페</em> 혜택,<br>우리 집 가전은 얼마일까요?';
+    if (q('.hero p')) q('.hero p').textContent = '관심 가전만 알려주시면 전화로 안내드립니다 · 모델명은 몰라도 괜찮아요';
+  }
+  setHero();
+  if (q('.hero-period')) {
+    if (PRE) q('.hero-period').textContent = '삼성전자 세일 페스타 2027년 1월 · 사전예약 마감 12월 31일(목)';
+    else q('.hero-period').style.display = 'none';
+  }
+  /* 큰 글씨 모드 전환 시 히어로 문구가 구독용으로 덮이지 않도록 */
+  if (typeof window.applySeniorMode === 'function') {
+    var origApply = window.applySeniorMode;
+    window.applySeniorMode = function (s) { origApply(s); setHero(); };
+  }
+
+  ['.benefit-acc', '.accordion-section', '.subscription_goods_wrap'].forEach(function (sel) {
+    var el = document.querySelector(sel);
+    if (el) el.style.display = 'none';
+  });
+
+  var st = document.createElement('style');
+  st.textContent =
+    '#ssf-view .chip-grid { grid-template-columns: repeat(2, 1fr) !important; }' +
+    '#ssf-view .chip { flex-direction: row; justify-content: flex-start; gap: 9px; padding: 13px 12px; min-height: 52px; }' +
+    '#ssf-view .chip .chip-emoji { font-size: 22px; flex: 0 0 auto; }' +
+    '#ssf-view .chip .chip-label { font-size: 14.5px; text-align: left; word-break: keep-all; line-height: 1.35; }' +
+    '#ssf-view .ssf-intro { background: #f1f6ff; border: 1px solid #d6e4ff; border-radius: 12px; padding: 13px 15px; margin: 14px 0 4px;' +
+      ' font-size: 14.5px; color: #33405f; line-height: 1.6; word-break: keep-all; }' +
+    '#ssf-view .ssf-intro strong { color: #0b3fb8; }' +
+    '#ssf-view .f-consent + .f-consent { margin-top: -8px; }' +
+    '@media (max-width: 360px) { #ssf-view .chip { padding: 12px 8px; gap: 6px; } #ssf-view .chip .chip-label { font-size: 13.5px; } }' +
+    'body.senior-mode #ssf-view .chip .chip-label { font-size: 17px; }' +
+    'body.senior-mode #ssf-view .ssf-intro { font-size: 17px; }';
+  document.head.appendChild(st);
+
+  var formView = document.getElementById('form-view');
+  var successView = document.getElementById('success-view');
+  if (!formView || !successView) return;
+  formView.style.display = 'none';
+
+  function chipsOf(list) {
+    return list.map(function (t) {
+      return '<div class="chip" data-value="' + t.v + '" role="button" tabindex="0"><span class="chip-emoji">' + t.e + '</span><span class="chip-label">' + t.v + '</span></div>';
+    }).join('');
+  }
+
+  var view = document.createElement('div');
+  view.id = 'ssf-view';
+  view.innerHTML =
+    '<div class="form-card-title">🎉 2027 ' + KIND + '<br><small>삼성스토어 시흥 · 삼성전자 세일 페스타</small></div>' +
+    '<div class="ssf-intro">1월 삼성전자 세일 페스타, <strong>우리 집 가전은 어떤 혜택</strong>을 받을 수 있을까요?<br>' +
+      '관심 가전을 알려주시면 ' + (PRE ? '행사 혜택 확정 후 ' : '') + '삼성스토어 시흥에서 전화로 안내드립니다. 모델명은 몰라도 괜찮아요.' +
+      (PRE ? '<br><strong>신청 마감 12월 31일(목)</strong> · 문의 1588-4861' : '<br>문의 1588-4861') + '</div>' +
+    '<form id="ssf-form" novalidate>' +
+      '<div class="f-field"><label class="f-label" for="ssf-name">1. 성함을 알려주세요 <span class="f-req">*</span></label>' +
+        '<input type="text" id="ssf-name" class="f-input" placeholder="이름을 입력해주세요" autocomplete="name"></div>' +
+      '<div class="f-field"><label class="f-label" for="ssf-phone">2. 상담받으실 휴대전화 번호 <span class="f-req">*</span></label>' +
+        '<input type="tel" id="ssf-phone" class="f-input" placeholder="010-0000-0000" inputmode="numeric" maxlength="13" autocomplete="tel"></div>' +
+      '<div class="f-field"><label class="f-label">3. 어떤 가전이 궁금하세요? <span class="f-req">*</span> <span class="f-hint">(여러 개 고를 수 있어요)</span></label>' +
+        '<div class="chip-grid" id="ssf-items">' + chipsOf(ITEMS) + '</div></div>' +
+      '<div class="f-field"><label class="f-label">4. 어떤 상담을 원하세요? <span class="f-req">*</span></label>' +
+        '<div class="chip-grid" id="ssf-ask">' + chipsOf(ASKS) + '</div></div>' +
+      '<div class="f-field"><label class="f-label">5. 구매는 언제쯤 생각하세요? <span class="f-req">*</span></label>' +
+        '<div class="chip-grid" id="ssf-when">' + chipsOf(WHENS) + '</div></div>' +
+      '<div class="f-field"><label class="f-label" for="ssf-memo">6. 궁금한 모델 · 요청사항 <span class="f-hint">(선택)</span></label>' +
+        '<textarea id="ssf-memo" class="f-textarea" placeholder="모델명이나 통화하기 편한 시간이 있으면 적어주세요"></textarea></div>' +
+      '<div class="f-consent"><label class="f-checkbox"><input type="checkbox" id="ssf-privacy">' +
+        '<span>[필수] 개인정보 수집 및 이용에 동의합니다 <span class="f-req">*</span></span></label>' +
+        '<p class="f-consent-desc">수집항목: 이름, 휴대전화 번호, 관심 가전, 상담 유형, 구매 예정 시기 / 목적: 삼성스토어 시흥의 삼세페 ' + (PRE ? '사전예약' : '상담') + ' 접수 및 요청하신 혜택·견적 전화 상담 / 보유기간: 상담 완료 후 6개월 · 동의하지 않으면 신청이 제한될 수 있습니다</p></div>' +
+      '<div class="f-consent"><label class="f-checkbox"><input type="checkbox" id="ssf-marketing">' +
+        '<span>[선택] 마케팅 정보 수신에 동의합니다</span></label>' +
+        '<p class="f-consent-desc">수집항목: 이름, 연락처 / 목적: 신제품·이벤트·혜택 안내(문자·전화·카카오톡) / 보유기간: 동의 철회 시까지 · 미동의해도 신청은 가능합니다</p></div>' +
+      '<button type="submit" id="ssf-submit" class="f-submit">' + (PRE ? '사전예약 신청하기' : '상담 신청하기') + '</button>' +
+    '</form>';
+  formView.parentNode.insertBefore(view, successView);
+
+  /* 칩 고르기 — 3번은 여러 개, 4 · 5번은 하나 */
+  function bindChips(id, multi) {
+    var grid = document.getElementById(id);
+    function pick(c) {
+      if (!c) return;
+      if (multi) { c.classList.toggle('selected'); return; }
+      Array.prototype.forEach.call(grid.querySelectorAll('.chip'), function (x) { x.classList.toggle('selected', x === c); });
+    }
+    grid.addEventListener('click', function (e) { pick(e.target.closest('.chip')); });
+    grid.addEventListener('keydown', function (e) {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      var c = e.target.closest('.chip');
+      if (c) { e.preventDefault(); pick(c); }
+    });
+  }
+  function picked(id) {
+    return Array.prototype.map.call(document.querySelectorAll('#' + id + ' .chip.selected'), function (c) { return c.getAttribute('data-value'); });
+  }
+  bindChips('ssf-items', true);
+  bindChips('ssf-ask', false);
+  bindChips('ssf-when', false);
+
+  var phoneEl = document.getElementById('ssf-phone');
+  phoneEl.addEventListener('input', function () {
+    if (window.samSubFormatPhone) window.samSubFormatPhone(phoneEl);
+  });
+
+  function referral() {
+    var p = new URLSearchParams(window.location.search);
+    var src = [p.get('utm_source'), p.get('utm_medium'), p.get('utm_campaign')].filter(Boolean).join('/');
+    if (src) return src;
+    if (document.referrer) { try { return new URL(document.referrer).hostname; } catch (e) { } }
+    return '직접 유입';
+  }
+  function toField(id) {
+    var el = document.getElementById(id);
+    if (el && el.scrollIntoView) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+
+  document.getElementById('ssf-form').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var name = document.getElementById('ssf-name').value.trim();
+    var phone = phoneEl.value.trim();
+    var items = picked('ssf-items');
+    var ask = picked('ssf-ask')[0] || '';
+    var when = picked('ssf-when')[0] || '';
+    var memo = document.getElementById('ssf-memo').value.trim();
+    var privacy = document.getElementById('ssf-privacy').checked;
+    var marketing = document.getElementById('ssf-marketing').checked;
+
+    if (!name) { alert('성함을 입력해주세요.'); document.getElementById('ssf-name').focus(); return; }
+    var phoneErr = window.samSubPhoneCheck ? window.samSubPhoneCheck(phone, false) : '';
+    if (phoneErr) { window.samSubPhoneNotice(phoneErr, phoneEl); return; }
+    if (!/^01[016789]\d{7,8}$/.test(phone.replace(/[^0-9]/g, ''))) {
+      alert('휴대폰 번호를 정확히 입력해주세요. (예: 010-1234-5678)'); phoneEl.focus(); return;
+    }
+    if (!items.length) { alert('궁금한 가전을 하나 이상 골라주세요.'); toField('ssf-items'); return; }
+    if (!ask) { alert('원하시는 상담을 골라주세요.'); toField('ssf-ask'); return; }
+    if (!when) { alert('구매 예정 시기를 골라주세요.'); toField('ssf-when'); return; }
+    if (!privacy) { alert('개인정보 수집 및 이용에 동의해주세요.'); toField('ssf-privacy'); return; }
+
+    var btn = document.getElementById('ssf-submit');
+    var btnText = btn.textContent;
+    btn.disabled = true; btn.textContent = '접수 중입니다...';
+
+    var data = {
+      modelName: items.join(', '),
+      inquiryType: KIND,
+      customerName: name,
+      phone: phone,
+      memo: '[' + KIND + '] 원하는 상담: ' + ask + ' · 구매 시기: ' + when + (memo ? '\n요청: ' + memo : ''),
+      pageUrl: window.location.href,
+      purchasePurpose: '',
+      region: '',
+      contactMethod: '전화',
+      referralSource: referral(),
+      productCount: items.length,
+      privacyConsent: '동의',
+      marketingConsent: marketing ? '동의' : '미동의',
+      diagSource: KIND,
+      ssfItems: items,
+      ssfAsk: ask,
+      ssfWhen: when
+    };
+
+    fetch(GAS_URL, {
+      method: 'POST', mode: 'no-cors',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(data)
+    }).then(function () {
+      window.dataLayer = window.dataLayer || [];
+      window.dataLayer.push({
+        event: 'samsefe_prereg_submit',
+        inquiry_type: KIND,
+        ssf_items: items.join(', '),
+        ssf_ask: ask,
+        ssf_when: when,
+        marketing_consent: marketing,
+        lead_is_senior: document.body.classList.contains('senior-mode')
+      });
+      view.style.display = 'none';
+      var h3 = successView.querySelector('h3');
+      if (h3) h3.textContent = PRE ? '삼세페 사전예약이 접수되었습니다' : '상담 신청이 접수되었습니다';
+      var sp = successView.querySelector('p');
+      if (sp && PRE) sp.innerHTML = '행사 혜택이 확정되면 삼성스토어 시흥 담당자가 전화로 안내드리겠습니다.<br>전화 상담이 바로 필요하시면 <strong>1588-4861</strong>으로 언제든 전화 주세요.';
+      successView.style.display = 'block';
+      document.getElementById('apply-form').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }).catch(function () {
+      btn.disabled = false; btn.textContent = btnText;
+      alert('일시적인 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.');
+    });
+  });
+
+  setTimeout(function () {
+    var target = document.getElementById('apply-form');
+    if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, 350);
+})();
+</script>
+
