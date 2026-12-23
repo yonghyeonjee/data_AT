@@ -204,6 +204,11 @@ def home_body():
     </header>
 
     <div class="ss-promos" data-ss-slider>
+    <!-- 2026-12-23 OPEN 2주년 + 삼세페 배너 (행운권 배너 앞에 한 장 추가 · 기존 배너 그대로) · 1월 31일까지 -->
+    <a class="ss-promo has-cap" data-until="2027-01-31" href="https://www.samsungsh.co.kr/data/r.html?ssfgd" data-cta="promo_samsefe" id="ssSamsefe">
+        <img class="ss-promo-pc ss-promo-all" src="https://db.samsungat.co.kr/deploy/banner/samsefe_gudok.jpg" alt="삼성스토어 시흥 OPEN 2주년 + 삼성전자 세일 페스타 삼세페 - 행운권까지 한 번에! 1등 무선청소기 · 행운권 추첨 1월 31일" width="1983" height="793">
+        <div class="ss-promo-cap"><b>삼성스토어 시흥 OPEN 2주년 + 1월 삼세페</b><p>삼성전자 세일 페스타 · <em>행운권</em>까지 한 번에 · 1등 무선청소기 · 행운권 추첨 1월 31일</p><strong>자세히 보기</strong></div>
+    </a>
     <!-- 2026-12-18 행운권 이벤트 배너 (맨 앞 한 장 추가 · 기존 배너 그대로) · 1월 1일 0시 새해판으로 교체 · 1월 31일까지 -->
     <a class="ss-promo has-cap" data-until="2027-01-31" href="https://www.samsungsh.co.kr/data/r.html?gudok2" data-cta="promo_lucky" id="ssLucky">
         <img class="ss-promo-pc ss-promo-all" src="https://www.samsungsh.co.kr/data/gudok/lucky_gudok_2612.jpg" alt="삼성스토어 시흥 사전예약 이벤트 - 행운권으로 참여만 해도 혜택이! 1등 삼성 무선청소기" width="1983" height="793">
@@ -388,6 +393,9 @@ def event_body():
         <h2>이달의 구독 혜택 <small>2026.12.01 ~ 12.31</small></h2>
         <p class="ss-sub">상담완료 시 네이버 페이 1만원 · 매장 방문 구매 완료 시 와인을 드립니다. 12월 1일부터 구독 선납금 카드사별 무이자할부 (12개월 이상 장기 무이자 미적용).</p>
         <ul class="ss-month-list ss-benefits">
+            <!-- 2026-12-23 OPEN 2주년 + 삼세페 카드 (행운권 카드 앞 · 한 줄 전체) · 1월 31일까지 -->
+            <li class="is-lucky" data-until="2027-01-31" id="samsefe"><span class="ss-bf-ic" aria-hidden="true">🎉</span><div class="ss-lk-t"><b>삼성스토어 시흥 OPEN 2주년 + 1월 삼세페</b><p>삼성전자 세일 페스타 · 행운권까지 한 번에 · 1등 삼성 무선청소기 · 행운권 추첨 1월 31일</p></div>
+                <span><a class="is-main" href="https://www.samsungsh.co.kr/data/r.html?ssfev" data-cta="month_samsefe">자세히 보기</a></span></li>
             <!-- 2026-12-22 행운권 이벤트 카드 (맨 앞 · 한 줄 전체 · 기존 카드 그대로) · 1월 31일까지 -->
             <li class="is-lucky" data-until="2027-01-31" id="lucky"><span class="ss-bf-ic" aria-hidden="true">🎟️</span><div class="ss-lk-t"><b>삼성스토어 시흥 사전예약 이벤트 · 행운권</b><p>참여만 해도 혜택 · 1등 삼성 무선청소기 · 1월 31일까지</p></div>
                 <span><a href="https://www.samsungsh.co.kr/data/r.html?gdev" data-cta="month_lucky">자세히 보기</a><a class="is-main" href="https://www.samsungsh.co.kr/data/r.html?gdevj" data-cta="month_lucky_join">행운권 받기</a></span></li>
