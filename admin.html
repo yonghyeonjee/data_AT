@@ -8070,12 +8070,12 @@ let CD_TAB='period', CD_PANES=[];
 function cdSrc(x,k){ return (x&&x.src&&x.src[k])||{total:0,open:0,hold:0,done:0,reject:0,bought:0,quoted:0,rate:0}; }
 function cdLinesHtml(d){ const t=d.total||{}, DS=d.dps_sales||null, o=cdSrc(t,'online'), s=cdSrc(t,'store'), dps=Number(t.dps_bought)||0;
   const said=k=>{ const v=Number(o[k]||0); return v>0?` <small>(매장에서 '온라인 보고 왔다' ${n(v)} 포함)</small>`:''; };
-  const nonbuy=(Number(t.hold)||0)+(Number(t.done)||0)+(Number(t.reject)||0);
+  const nonbuy=Math.max(0,(Number(t.total)||0)-(Number(t.bought)||0));   /* 서버 done 은 구매완료를 포함한다 — 구매 없음 = 문의 − 구매 */
   return `<div class="cd-lines">`
     +(t.src?`<div><span>문의 <b>${n(t.total||0)}</b>건 = <span class="s-on">온라인 문의 <b>${n(o.total)}</b>${said('said')}</span> · <span class="s-st">매장 입력 <b>${n(s.total)}</b></span></span><span class="r">구매 <b>${n(t.bought||0)}</b> = <span class="s-on">온라인 문의 <b>${n(o.bought)}</b>${said('said_bought')}${dps?` <small title="상담에는 구매로 안 적혔지만, 같은 고객(고객키·휴대폰 뒤 8자리 — DPS 구매자 또는 인수자)이 문의 하루 전 ~ 180일 뒤 DPS 판매 전표에 있는 온라인 문의">(DPS 에서 확인 ${n(dps)} 포함)</small>`:''}</span> · <span class="s-st">매장 입력 <b>${n(s.bought)}</b></span></span></div>`:'')
     +(DS&&DS.n?`<div title="구매일 기준 — 고른 기간의 DPS 판매 전표 중, 판매일 180일 전 ~ 하루 뒤에 온라인 문의를 했던 고객(고객키·휴대폰 뒤 8자리 — 구매자 또는 인수자)의 판매"><span>이 기간 DPS 판매 중 <span class="s-on">온라인 문의 고객 구매 <b>${n(DS.n)}</b>건</span> (${n(DS.cust)}명 · ${won(DS.amount||0)}) = 이 기간에 문의 <b>${n(DS.same||0)}</b> · <b>지난 기간에 문의</b> ${n(DS.earlier||0)}</span><span class="r"><small>위 '구매'는 문의일 기준이라, 지난달 이전에 문의하고 이번에 산 고객은 여기서 셉니다</small></span></div>`:'')
     +`<div><span>금액등록 <b>${n(t.quoted||0)}</b>명 = 희망 금액을 적어 둔 고객(아직 판매 전) · 희망 금액 합계 <b>${won(t.qamount||0)}</b></span></div>`
-    +`<div><span>비계약 <b>${n(nonbuy)}</b>건 = 보류 <b>${n(t.hold||0)}</b> · 완료(구매 없음) <b>${n(t.done||0)}</b> · 거절 <b>${n(t.reject||0)}</b></span><span class="r">진행 중 <b>${n(t.open||0)}</b> = 아직 새 문의이거나 상담 중</span></div></div>`; }
+    +`<div><span>구매 없음 <b>${n(nonbuy)}</b>건 = 문의 <b>${n(t.total||0)}</b> − 구매 <b>${n(t.bought||0)}</b></span><span class="r">상태별: 진행 중 <b>${n(t.open||0)}</b> · 보류 <b>${n(t.hold||0)}</b> · 완료 <b>${n(t.done||0)}</b> <small>(구매 포함)</small> · 거절 <b>${n(t.reject||0)}</b></span></div></div>`; }
 function cdPanesBuild(d, grain, fmtP){ const Pd=d.periods||[], C=d.channels||[], H=d.handlers||[], R=d.routes||[], M=(d.methods||[]).filter(x=>x.m!=='미기록');
   const pl=grain==='day'?'일':grain==='year'?'연':'월';
   const th=k=>`<th>${k}</th><th class="num">문의</th><th class="num">진행중</th><th class="num">보류</th><th class="num">완료</th><th class="num">거절</th><th class="num" title="희망 금액을 적어 둔 고객 수 (판매 전)">금액등록</th><th class="num">구매</th><th class="num">성공률</th>`;
@@ -8115,7 +8115,7 @@ async function loadCdash(){
     ['구매', n(t.bought||0), '건', `성공률 ${rate}%`, 'cd-ok'],
     ['구매 금액', wonK(t.amount||0), '', t.bought?`건당 ${wonK((t.amount||0)/t.bought)}`:'', 'cd-ok'],
     ['진행 중', n(inprog), '건', `연락 전·상담중 ${n(t.open||0)} · 보류 ${n(t.hold||0)}`, inprog?'cd-warn':''],
-    ['완료(비구매)', n(t.done||0), '건', '상담완료·확인완료', ''],
+    ['완료', n(t.done||0), '건', '상담완료 + 판매완료 (구매 포함)', ''],
     ['거절', n(t.reject||0), '건', t.total?`${Math.round(100*(t.reject||0)/t.total)}%`:'', (t.reject||0)?'cd-bad':''],
     ['금액등록 고객', n(t.quoted||0), '명', '희망 금액을 적어 둔 고객 · 판매 전', ''],
     ['희망 금액 합계', wonK(t.qamount||0), '', '금액등록 고객의 희망 금액 합', ''],

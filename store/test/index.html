@@ -4750,7 +4750,7 @@ function slRowStore(i,e){ if(e.target.tagName==='INPUT') return; const r=SL_ROWS
 /* ── 새 판 알림 — 열어 둔 화면이 옛 판이면 아래에 띠를 띄운다.
    v620 — 상담센터 전용 판 번호 /store/ver.txt 만 본다 (전엔 사이트 공용 VERSION.txt 라 대시보드·행운권만 고쳐도 띠가 떴다).
    store.html · store/test 를 고치는 배포에서만 DC_BUILD 와 store/ver.txt 를 같은 수(그때의 VERSION.txt 번호)로 올린다 ── */
-const DC_BUILD=666;
+const DC_BUILD=676;
 /* v612 — ① 아직 아무것도 열지 않은 창(로그인·다시 확인 화면)과 비밀번호로 새로 로그인한 순간에는 묻지 않고 새 판으로 연다(적던 것이 없다)
    ② 쓰던 화면이 잠긴 동안에는 띠를 띄우지 않고, 잠금을 푼 뒤에 띄운다 (잠금 화면에서 저절로 새로 고치면 적던 것이 날아가고 잠금도 풀린다) */
 async function dcVerLatest(ms){ try{ const ac=new AbortController(), tm=setTimeout(()=>ac.abort(), ms||8000);
@@ -5847,7 +5847,7 @@ async function loadStats(){
       b.innerHTML = (k==='store'?'매장':k==='out'?'매장 외':'전체') + ` <i style="font-style:normal;opacity:.8">${cnt}</i>`; }); }
   const pl=v=>v==='day'?'일':v==='year'?'연':'월';
   const fmtP=x=> grain==='day'? x.slice(5).replace('-','/') : grain==='month'? x.slice(2).replace('-','.') : x;
-  const nonbuy=(Number(t.hold)||0)+(Number(t.done)||0)+(Number(t.reject)||0);
+  const nonbuy=Math.max(0,(Number(t.total)||0)-(Number(t.bought)||0));   /* 서버 done 은 구매완료를 포함한다 — 구매 없음 = 문의 − 구매 */
   /* 온라인 문의(폼으로 들어온 문의) / 매장 입력(상담센터에서 직접 입력) — 서버 src.online · src.store (mvp_404) · 매장 입력 중 온라인 보고 온 상담은 온라인 쪽(said · said_bought — mvp_421) */
   const srcOf=(x,k)=>((x&&x.src&&x.src[k])||{total:0,open:0,hold:0,done:0,reject:0,bought:0,quoted:0,rate:0});
   const saidTx=(x,k)=>{ const o=srcOf(x,'online'), s=Number(o[k]||0); return s>0?` <small style="font-weight:400">(매장에서 '온라인 보고 왔다' ${s} 포함)</small>`:''; };
@@ -5860,7 +5860,7 @@ async function loadStats(){
     ${t.src?`<div class="st-fail">문의 <b>${t.total||0}</b>건 = <span class="s-on">온라인 문의 <b>${srcOf(t,'online').total}</b>${saidTx(t,'said')}</span> · <span class="s-st">매장 입력 <b>${srcOf(t,'store').total}</b></span><span style="margin-left:auto">구매 <b>${t.bought||0}</b> = <span class="s-on">온라인 문의 <b>${srcOf(t,'online').bought}</b>${saidTx(t,'said_bought')}${t.dps?` <small style="font-weight:400" title="상담에는 구매로 안 적혔지만, 같은 고객(고객키·휴대폰 뒤 8자리 — DPS 구매자 또는 인수자)이 문의 하루 전 ~ 180일 뒤 DPS 판매 전표에 있는 온라인 문의">(DPS 에서 확인 ${t.dps} 포함)</small>`:''}</span> · <span class="s-st">매장 입력 <b>${srcOf(t,'store').bought}</b></span></span></div>`:''}
     ${DS&&DS.n?`<div class="st-fail" title="구매일 기준 — 고른 기간의 DPS 판매 전표 중, 판매일 180일 전 ~ 하루 뒤에 온라인 문의를 했던 고객(고객키·휴대폰 뒤 8자리 — 구매자 또는 인수자)의 판매">이 기간 DPS 판매 중 <span class="s-on">온라인 문의 고객 구매 <b>${DS.n}</b>건</span> (${DS.cust}명 · ${won(DS.amount||0)}) = 이 기간에 문의 <b>${DS.same||0}</b> · <b>지난 기간에 문의</b> ${DS.earlier||0}<span style="margin-left:auto"><small>위 '구매'는 문의일 기준이라, 지난달 이전에 문의하고 이번에 산 고객은 여기서 셉니다</small></span></div>`:''}
     <div class="st-fail">금액등록 <b>${t.quoted||0}</b>명 = 희망 금액을 적어 둔 고객(아직 판매 전) · 희망 금액 합계는 그 고객들의 금액을 더한 값<span style="margin-left:auto"><a href="javascript:void 0" onclick="stAmtList()">금액등록 내역 보기 ↓</a></span></div>
-    <div class="st-fail">비계약 <b>${nonbuy}</b>건 = 보류 <b>${t.hold||0}</b> · 완료(구매 없음) <b>${t.done||0}</b> · 거절 <b>${t.reject||0}</b><span style="margin-left:auto">진행 중 <b>${t.open||0}</b> = 아직 새 문의이거나 상담 중</span></div>`;
+    <div class="st-fail">구매 없음 <b>${nonbuy}</b>건 = 문의 <b>${t.total||0}</b> − 구매 <b>${t.bought||0}</b><span style="margin-left:auto">상태별: 진행 중 <b>${t.open||0}</b> · 보류 <b>${t.hold||0}</b> · 완료 <b>${t.done||0}</b> <small style="font-weight:400">(구매 포함)</small> · 거절 <b>${t.reject||0}</b></span></div>`;
   const graphs=`<div class="stg"><div class="g"><div class="gt">${pl(grain)}별 문의 → 구매<span class="lg"><span><i style="background:#B7DDD8"></i>문의</span><span><i style="background:#0F766E"></i>구매</span></span></div>${stBars(P,fmtP)}</div><div class="g"><div class="gt">채널별</div>${stHBars(C)}</div></div>`;
   const th='<th>구분</th><th class="num">문의</th><th class="num">진행중</th><th class="num">보류</th><th class="num">완료</th><th class="num">거절</th><th class="num" title="희망 금액을 적어 둔 고객 수 (판매 전)">금액등록</th><th class="num">구매</th><th class="num">성공률</th>';
   const row=(k,x,cls,mini)=>`<tr${cls?` class="${cls}"`:''}><td>${esc(k)}</td><td class="num">${x.total}${mini?srcMini(x):''}</td><td class="num">${x.open}</td><td class="num">${x.hold}</td><td class="num">${x.done}</td><td class="num">${x.reject}</td><td class="num">${x.quoted!=null?x.quoted:'-'}</td><td class="num"><b>${x.bought}</b></td><td class="num">${x.rate!=null?x.rate+'%':(x.total?Math.round(100*x.bought/x.total)+'%':'-')}</td></tr>`;
