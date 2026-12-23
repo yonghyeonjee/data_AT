@@ -1091,7 +1091,7 @@ function dashSrc(){ if(!GAS_READY){ try{ if(sessionStorage.getItem('dash_src')==
 const DC_URL_AUTH = 'https://wdahskrcpjooqhwwxjiu.supabase.co/rest/v1/rpc/fn_dash_payload';
 /* v516 — 판 번호. 관리자 콘솔(admin#dash)은 DASH_V 를 붙여 늘 새 판을 받지만, 따로 연 /dash/ 는 GitHub Pages 캐시(10분) 때문에 옛 판이 보일 수 있다.
    → 따로 열면 /dash/ver.txt(캐시 안 탐)를 보고 더 새 판이 있으면 ?v=판 을 붙여 다시 연다. 배포 때 DASH_BUILD · dash/ver.txt · admin 의 DASH_V 를 같은 수로 올린다 */
-const DASH_BUILD='665';
+const DASH_BUILD='669';
 (function(){ if(/[?&]embed=1/.test(location.search)) return;
   fetch('/dash/ver.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{ t=String(t||'').trim();
     if(!/^\d+$/.test(t)||+t<=+DASH_BUILD) return; const u=new URL(location.href); if(u.searchParams.get('v')===t) return;
@@ -2911,11 +2911,19 @@ function buyV(r){ if(!EX)return null; let v=0,q=0,alt=0,bad=false,to='';
   return bad?{v:null,alt:alt}:{v:v,q:q,to:to}; }
 function rbV(r){ if(!EX)return null; let v=0,g=0,to=''; for(const m of rMonths(r)){ const x=EX.rb[m]; if(!x)return {v:null}; v+=+x[3];g+=+x[1];to=x[6]||''; }
   return {v:v,g:g,to:to,part:!!to&&to<mLast(DAYS[r.hi].slice(0,7))}; }
+/* 매장 합계 = 사원 표(매장)와 같은 규칙 (2026-12-23): 달을 통째로 덮으면 DPS 화면 값, 일부면 실적 줄 · 판매/매출 은 SFB · 구독 = 매장 사원 구독 */
+function stTot(r){ if(!EX||!r)return null; const SC=SFB==='rev'?EX.scrr:EX.scr, LN=SFB==='rev'?EX.perfr:EX.perf, lastD=DAYS[ND-1], isSt=nm=>EX.names.some((n,j)=>n===nm&&EX.store[j]), full=new Set();
+  for(const m of rMonths(r)){ const e=mLast(m); if(SC&&SC[m]&&DAYS[r.lo]<=m+'-01'&&DAYS[r.hi]>=(e<lastD?e:lastD))full.add(m); }
+  let a=0,p=0,s=0,sn=0;
+  for(const x of (LN||[])){ if(!EX.store[x[1]])continue; const i=x[0]+EX.off; if(i<r.lo||i>r.hi||full.has((DAYS[i]||'').slice(0,7)))continue; a+=+x[2]; p+=+x[3]; }
+  for(const m of full)for(const nm in SC[m]){ if(!isSt(nm))continue; a+=SC[m][nm][0]; p+=SC[m][nm][1]; }
+  for(const x of ((SUBC&&SUBC.staff)||[])){ if(x[0]<r.lo||x[0]>r.hi||!isSt(x[1]))continue; s+=+x[3]; sn+=+x[2]; }
+  return {a:a,p:p,s:s,sn:sn}; }
 /* 지표 k 의 기간 r 값 {v,…} · v 가 null 이면 자료 없음 */
 function mv(k,r){ if(!r)return null;
   if(k==='buy')return buyV(r); if(k==='rb')return rbV(r);
   if(k==='pl'){ if(!EX)return null; let v=0,am=0; for(const m of rMonths(r)){ const x=pnlM(m,r); if(!x)return {v:null}; v+=pnV(x); am+=x.a; } return {v:v,am:am}; }
-  if(k==='pf'){ if(!EX)return null; const p=ps('sp',r), s=ps('live',r); return {v:p+s*SUB_RATE,p:p,s:s}; }
+  if(k==='pf'||k==='st'||k==='sub'||k==='stt'){ const t=stTot(r); if(!t)return null; return k==='pf'?{v:t.p+t.s*SUB_RATE,p:t.p,s:t.s,a:t.a}:k==='st'?{v:t.a,p:t.p}:k==='sub'?{v:t.s,n:t.sn}:{v:t.a+t.s,g:t.a,s:t.s}; }
   return {v:ps(k,r)}; }
 function tri(k,T){ const c=mv(k,T.r); let p=T.p, y=T.y;
   if(k==='buy'&&c&&c.to&&T.pt){ const cut=Math.max(0,T.r.hi-idxOf(c.to,-1)), f=x=>x?{lo:x.lo,hi:Math.max(x.lo,x.hi-cut)}:null; p=f(p); y=f(y); }   /* 매입을 16일까지만 받았으면 앞 달도 16일까지 */
@@ -2954,13 +2962,15 @@ function barsHtml(items,h,big){ if(!items.length)return ''; const V=[]; items.fo
 function barLegend(k){ const sw=c=>'<i style="background:'+c+'"></i>', pr=CMP3==='y'&&(UNIT==='m'||k==='rb'||k==='pl');
   return '<div class="mblg"><span>'+sw('var(--navy)')+'고른 기간</span>'+(pr?'<span>'+sw('#B4BFE9')+'올해 다른 달</span><span>'+sw('#C6CBD3')+'작년 같은 달</span>':'<span>'+sw('#B4BFE9')+'비교하는 달</span>')+'</div>'; }
 /* ── 첫 화면 ── */
-const TL=[['tot',()=>(selAll()?'전체 ':scopeName()+' ')+mname()],['on',()=>'온라인'],['st',()=>'매장(일반)'],['sub',()=>'매장(구독)'],['pf',()=>'매장이익'],['pl',()=>'이익(손익)'],['buy',()=>'매입액'],['rb',()=>'장려금']];
+const TL=[['tot',()=>(selAll()?'전체 ':scopeName()+' ')+mname()],['on',()=>'온라인'],['stt',()=>'매장 전체'],['st',()=>'매장 일반'],['sub',()=>'매장 구독'],['pf',()=>'매장이익'],['pl',()=>'이익(손익)'],['buy',()=>'매입액']];   /* 장려금 카드 뺌 · 매장 전체 = 일반 + 구독 (2026-12-23) */
 const tlNm=k=>{ const t=TL.find(x=>x[0]===k); return t?t[1]():({staff:'매장 사원',prod:'품목 · 상품'})[k]; };
 const md=s=>(+s.slice(5,7))+'.'+(+s.slice(8,10)), cnt=v=>Math.round(v).toLocaleString(), wonN=v=>v==null?'–':(v<0?'−':'')+won(Math.abs(v));
 function tNote(k,t,r){ const c=t.c; if(!c||c.v==null)return '';
   if(k==='tot')return '하루 평균 '+sgnW(c.v/(r.hi-r.lo+1));
   if(k==='on'){ const z=ps('tot',r); return z>0?'비중 '+pct(c.v,z).toFixed(0)+'%':''; }
-  if(k==='sub')return ps('subn',r)?cnt(ps('subn',r))+'건 · 월 '+wonS(ps('mon',r)):'';
+  if(k==='sub')return c.n?cnt(c.n)+'건 · 총구독료':'총구독료';
+  if(k==='st')return 'DPS '+(SFB==='rev'?'매출':'판매')+' 기준';
+  if(k==='stt')return c.v>0?'일반 '+pct(c.g,c.v).toFixed(0)+'% · 구독 '+pct(c.s,c.v).toFixed(0)+'%':'';
   if(k==='pf')return '판매 '+sgnW(c.p)+' + 구독 '+wonS(c.s*SUB_RATE);
   if(k==='pl')return c.am>0?'이익률 '+(c.v/c.am*100).toFixed(1)+'%':'';
   if(k==='buy')return c.to&&c.to<DAYS[r.hi]?md(c.to)+'까지 받음':'VAT 포함';
@@ -2969,24 +2979,24 @@ function drawSum(){ dayArr(); RG=selTri(); const r=RG.r, el=$('#tiles'); if(!el)
   $('#sum-t').textContent=RG.nm||perLabel();   /* 공식 문서 — 꾸밈말 없이 기간만 · 분기·반기 비교면 그 누계 */
   const rt=x=>DAYS[x.lo].slice(2).replace(/-/g,'.')+'~'+md(DAYS[x.hi]);
   $('#sum-note').textContent=[RG.u?'고른 기간 = '+rt(RG.r):'',RG.pt?'아직 진행 중':'',RG.p&&RG.pn?RG.pn+' = '+rt(RG.p):'',RG.y?'작년비 = '+rt(RG.y):'','카드를 누르면 자세히'].filter(Boolean).join(' · ');
-  const stIn=STORE_CH>=0&&inScope(STORE_CH), inS={on:CH.some((c,i)=>ONCH[i]&&inScope(i)),st:stIn,sub:stIn};
-  el.innerHTML=TL.map(([k,nm])=>{ const ex=k==='pf'||k==='pl'||k==='buy'||k==='rb', out=inS[k]===false, wait=ex&&!EX, t=wait?{}:tri(k,RG), c=t.c, v=c&&c.v!=null?c.v:null, gray=x=>'<span style="font-size:15px;color:var(--muted)">'+x+'</span>';
+  const stIn=STORE_CH>=0&&inScope(STORE_CH), inS={on:CH.some((c,i)=>ONCH[i]&&inScope(i)),st:stIn,sub:stIn,stt:stIn,pf:stIn};
+  el.innerHTML=TL.map(([k,nm])=>{ const ex=k==='pf'||k==='pl'||k==='buy'||k==='rb'||k==='st'||k==='sub'||k==='stt', out=inS[k]===false, wait=ex&&!EX, t=wait?{}:tri(k,RG), c=t.c, v=c&&c.v!=null?c.v:null, gray=x=>'<span style="font-size:15px;color:var(--muted)">'+x+'</span>';
     const body=wait?'<div class="tv">'+gray(EXS==='wait'?'불러오는 중…':'불러오지 못함')+'</div>'
       :'<div class="tv'+(v<0?' neg':'')+'">'+(v===null?gray('자료 없음'):wonN(v))+'</div><div class="cxs">'+cx(RG.pn,c,t.p)+cx('작년비',c,t.y)+'</div>'+barsHtml(barItems(k),44);
     return '<button type="button" class="tile'+(out?' dim':'')+'" data-k="'+k+'"><span class="tn"><span>'+esc(nm())+'</span><em>'+esc(out?'고른 범위 밖':wait?'':tNote(k,t,r))+'</em></span>'+body+'</button>'; }).join('');
-  el.querySelectorAll('.tile').forEach(x=>x.onclick=()=>openSheet(x.dataset.k));
+  el.querySelectorAll('.tile').forEach(x=>x.onclick=()=>openSheet(x.dataset.k==='stt'?'st':x.dataset.k));
   drawSf(); drawOvKind(); }
 /* 첫 화면 원 그래프 — 매장 안 일반 : 구독 · 전체 판매 대비 구독 (구독 비중 카드의 [원 그래프] 와 같은 값) */
 function drawOvKind(){ const sec=$('#okd-sec'), bx=$('#okd-b'), nt=$('#okd-note'); if(!sec||!bx)return;
   if(!cur||STORE_CH<0||!inScope(STORE_CH)||(KD<0&&!ST&&!SSUB)){ sec.style.display='none'; return; } sec.style.display='';
   let V;
-  if(SSUB){ const c1=kdNow(cur)||{t:0}, sc=scAgg(a,b); V={g:Math.max(0,c1.t),s:sc?sc.live:0,gl:'일반',sl:'구독'}; }
+  if(SSUB){ const t=stTot(RG.r)||{a:0,s:0}; V={g:Math.max(0,t.a),s:t.s,gl:'일반',sl:'구독'}; }
   else { const c1=kdNow(cur,STORE_CH)||{a0:0,a1:0}; V={g:c1.a0,s:c1.a1,gl:'일반',sl:'구독'}; }
   if(!(V.g>0||V.s>0)){ bx.innerHTML='<div class="empty">이 기간에 매장 판매가 없습니다</div>'; nt.textContent=''; return; }
   const k2=mkey()==='g'?'g':'n';
   bx.innerHTML='<div><div class="kdvh">매장 안 — 일반 : 구독</div>'+kdVennSvg(V)+'</div>'
     +'<div><div class="kdvh">전체 판매 대비 — '+esc(scopeName())+' '+(k2==='g'?'총판매':'순판매')+' + 구독</div>'+kdVennSvg({g:cur[k2],s:V.s,gl:'전체 판매',sl:'구독',ct:'전체 대비 구독'})+'</div>';
-  nt.textContent=(SSUB?'일반 = 매장 사원 DPS 실적 · 구독 = 구독계약조회 신청일 기준 · 해지 제외':'일반 = 매장(시흥) · 구독 = 매장구독(시흥)')+' · '+mname(); }
+  nt.textContent=(SSUB?'일반 = 매장 사원 DPS '+(SFB==='rev'?'매출':'판매')+' 기준 · 구독 = 매장 사원 총구독료(신청일 기준 · 해지 제외) · 위 카드 · 사원 표와 같은 값':'일반 = 매장(시흥) · 구독 = 매장구독(시흥)')+' · '+mname(); }
 /* ── 채널 순위 — 매장은 일반 · 구독 두 줄 · 전월비 · 작년비 늘 ── */
 function rkRows(only){ const key=mkey(), T=RG, A=x=>x?agg(x.lo,x.hi,true):null, C=A(T.r), P=A(T.p), Y=A(T.y), R=[];
   CH.forEach((c,i)=>{ if(!inScope(i)||(only&&!only(i)))return; const f=x=>x?{v:x.byCh[i][key]}:null;
@@ -3005,7 +3015,7 @@ function drawRank(){ const R=rkRows(), el=$('#rank'); el.innerHTML=R.length?rkHt
 /* ── 매장 사원 ── */
 let SFM=ssGet('dash_sfm','all')==='store'?'store':'all';
 let SFB=ssGet('dash_sfb','sale')==='rev'?'rev':'sale';   /* 사원 표 실적기준: DPS 판매(판매일) / 매출(매출로 잡힌 날) (2026-12-23) */
-const sfSetB=b=>{ SFB=b==='rev'?'rev':'sale'; ssSet('dash_sfb',SFB); drawSf(); if(SHEET)paintSheet(); };   /* 사원 카드 · 상세: 전체 사원 / 매장 사원만 (2026-12-21) */
+const sfSetB=b=>{ SFB=b==='rev'?'rev':'sale'; ssSet('dash_sfb',SFB); drawSum(); if(SHEET)paintSheet(); };   /* 사원 카드 · 상세: 전체 사원 / 매장 사원만 (2026-12-21) */
 /* 사원구분 = DPS 사원별목표/실적의 정규사원 · 기타 (perf_line.staff_group · 묶음 grp) · 유형별 기타 = 그 화면의 사원·달 기타 금액(dps.perf_type_month · 묶음 etc · 거의 늘 0) · 실적 줄(팝업)은 매장분만이라 매장 = 줄 합계 · 실적 = 매장 + 기타 (2024-12 최태웅 −2,370,000 으로 확인) (2026-12-22) */
 const SF_G=['정규사원','기타'];
 function sfRows(){ if(!EX)return []; const T=RG, M=new Map(), z=()=>({a:0,p:0,m:0,s:0,sn:0}), grpOf=n=>{ const i=EX.names.indexOf(n); return (EX.grp&&EX.grp[i])==='정규사원'?'정규사원':'기타'; },
@@ -3025,7 +3035,7 @@ function sfHtml(L,full){ const T=RG, G=SF_G.map(g=>[g,L.filter(x=>x.g===g)]).fil
   const cmpTd=x=>(T.pn?'<td>'+cx(' ',{v:x.c.a},T.p?{v:x.p.a}:null,!full)+'</td>':'')+'<td>'+cx(' ',{v:x.c.a},T.y?{v:x.y.a}:null,!full)+'</td>';
   const nmTd=x=>'<td class="l nm">'+esc(x.n)+(SFM==='all'&&x.st&&!x.cls?'<span class="tg">매장</span>':'')+'</td>';
   const row=(x,gcell)=>{ const c=x.c, cost=c.a-c.p, tot=c.a+c.s, cl=x.cls?' class="'+x.cls+'"':'';
-    if(!full)return '<tr'+cl+'>'+nmTd(x)+n(c.a,'gn')+'<td>'+rate(x)+'</td><td class="sb">'+(c.s?wonS(c.s):'–')+'</td>'+n(tot,'b')+'<td class="'+(x.pf<0?'neg':'')+'">'+(x.pf?sgnW(x.pf):'–')+'</td>'+cmpTd(x)+'</tr>';
+    if(!full)return '<tr'+cl+'>'+nmTd(x)+n(c.a,'gn')+'<td>'+rate(x)+'</td>'+n(c.p)+'<td class="'+(c.p<0?'neg':'')+'">'+(c.a?pc(c.p,c.a)+'%':'–')+'</td><td>'+(cost?pc(c.a,cost):'–')+'</td><td class="sb">'+(c.s?wonS(c.s):'–')+'</td>'+n(tot,'b')+'<td class="'+(x.pf<0?'neg':'')+'">'+(x.pf?sgnW(x.pf):'–')+'</td>'+cmpTd(x)+'</tr>';
     return '<tr'+cl+'>'+gcell+nmTd(x)+n(x.tg)+n(c.a,'b gn')+'<td>'+rate(x)+'</td>'+n(c.m)+n(c.a-c.m)+n(c.a)+n(cost)+n(c.p,'b')+'<td>'+pc(c.p,c.a)+'</td><td>'+pc(c.a,cost)+'</td>'
       +'<td class="sx sb">'+(c.s?cnt(c.s)+(c.sn?' <small class="note">'+c.sn+'건</small>':''):'–')+'</td>'+n(tot,'b sx')+n(x.pf,'sx')+cmpTd(x)+'</tr>'; };
   const sub=(g,R)=>{ const S=sfSum(R,g+' 소계','gsub'); S.st=false; return S; };
@@ -3034,11 +3044,11 @@ function sfHtml(L,full){ const T=RG, G=SF_G.map(g=>[g,L.filter(x=>x.g===g)]).fil
   else G.forEach(([g,R])=>{ body+='<tr class="gh"><td class="l" colspan="'+(T.pn?8:7)+'">'+g+' <small>'+R.length+'명</small></td></tr>'; R.forEach(x=>{ body+=row(x,''); }); if(G.length>1)body+=row(sub(g,R),''); });
   body+=L.length?(full?row(all,'<td class="l gc"></td>'):row(all,'')):'<tr><td class="l" colspan="18">이 기간엔 실적이 없습니다</td></tr>';
   const pn=T.pn?'<th rowspan="2" title="실적 기준">'+T.pn+'</th>':'', yb='<th rowspan="2" title="실적 기준">작년비</th>';
-  if(!full)return '<table class="q sfq"><thead><tr><th class="l">사원</th><th class="gn" title="일반 판매 = DPS 사원별 실적">일반</th><th title="일반 ÷ DPS 목표">달성율</th><th class="sb" title="구독 계약 총구독료">구독</th><th title="일반 + 구독">합계</th><th>'+(SFM==='store'?'매장이익':'이익')+'</th>'+(T.pn?'<th title="실적 기준">'+T.pn+'</th>':'')+'<th title="실적 기준">작년비</th></tr></thead><tbody>'+body+'</tbody></table>';
+  if(!full)return '<table class="q sfq"><thead><tr><th class="l">사원</th><th class="gn" title="일반 판매 = DPS 사원별 실적">일반</th><th title="일반 ÷ DPS 목표">달성율</th><th title="DPS 판매이익 · 매입원가(장려금반영)">판매이익</th><th title="판매이익 ÷ 일반 × 100">이익률</th><th title="일반 ÷ 매입원가 × 100">판가율</th><th class="sb" title="구독 계약 총구독료">구독</th><th title="일반 + 구독">합계</th><th title="판매이익 + 구독 8%">'+(SFM==='store'?'매장이익':'이익')+' 합계</th>'+(T.pn?'<th title="실적 기준">'+T.pn+'</th>':'')+'<th title="실적 기준">작년비</th></tr></thead><tbody>'+body+'</tbody></table>';
   return '<table class="q sfq full"><thead><tr><th class="l" rowspan="2">사원구분</th><th class="l" rowspan="2">사원명</th><th colspan="3" class="c">목표 / 실적 ('+(SFB==='rev'?'매출':'판매')+'기준)</th><th colspan="3" class="c">유형별 판매실적</th><th rowspan="2" title="실적 − 판매이익">매입원가<br><small>(장려금반영)</small></th><th colspan="2" class="c">판매이익</th><th rowspan="2" title="실적 ÷ 매입원가 × 100">판가율</th><th colspan="3" class="c sx">구독 · 합계</th>'+pn+yb+'</tr>'
     +'<tr><th>목표</th><th>실적</th><th>달성율</th><th>매장</th><th>기타</th><th>계</th><th>금액</th><th>율</th><th class="sx sb">총구독료</th><th class="sx" title="일반 판매 실적 + 총구독료">합계</th><th class="sx" title="판매이익 + 총구독료 × 8%">이익</th></tr></thead><tbody>'+body+'</tbody></table>'; }
 function drawSf(){ const on=true, el=$('#sf-b'); if($('#sf-m'))$('#sf-m').value=SFM; if($('#sf-bs'))$('#sf-bs').value=SFB; if(!el)return; $('#sf-card').style.display=on?'':'none'; $('#sf-card').parentNode.classList.toggle('one',!on);
-  el.innerHTML=EX?sfHtml(sfRows()):'<div class="empty">'+(EXS==='wait'?'불러오는 중…':'사원 자료를 불러오지 못했습니다')+'</div>'; $('#sf-note').textContent=(RG.nm?RG.nm+' · ':'')+'DPS '+(SFB==='rev'?'매출':'판매')+' 기준'+(SFB==='rev'&&!(EX&&EX.perfr||[]).length?'(달 단위만)':'')+' · 합계 = 일반 + 구독(총구독료) · '+(SFM==='store'?'매장이익':'이익')+' = 판매이익 + 구독 8%'; }
+  el.innerHTML=EX?sfHtml(sfRows()):'<div class="empty">'+(EXS==='wait'?'불러오는 중…':'사원 자료를 불러오지 못했습니다')+'</div>'; $('#sf-note').textContent=(RG.nm?RG.nm+' · ':'')+'DPS '+(SFB==='rev'?'매출':'판매')+' 기준'+(SFB==='rev'&&!(EX&&EX.perfr||[]).length?'(달 단위만)':'')+' · 합계 = 일반 + 구독(총구독료) · '+(SFM==='store'?'매장이익':'이익')+' 합계 = 판매이익 + 구독 8%'; }
 /* ── 서버 묶음 받기 ── */
 async function exCall(fn,body){ const base='https://wdahskrcpjooqhwwxjiu.supabase.co/rest/v1/rpc/', tk=dcToken(), pw=ssGet('dash_pw','');
   const call=async(f,au,bd)=>{ const r=await fetch(base+f,{method:'POST',headers:{'Content-Type':'application/json','apikey':DC_ANON,'Authorization':'Bearer '+au},body:JSON.stringify(bd)}); if(!r.ok)throw new Error(String(r.status)); let j=await r.json(); if(typeof j==='string')j=JSON.parse(j); return j; };
@@ -3112,9 +3122,9 @@ function rbSheet(){ if(!EX)return WAIT(); const L=EX.rbL, on=m=>m>=DAYS[a].slice
     +shCard('달별 내역','원 단위',qTbl(['달','삼성 총매출(매입)','할인','장려금','매입 대비','가산','수취 대상'],L.slice().reverse().map(x=>'<tr class="'+(on(x[0])?'on':'')+'"><td class="l nm">'+yNm(x[0])+(x[6]&&x[6]<mLast(x[0])?'<small>'+md(x[6])+'까지</small>':'')+'</td><td>'+n(x[1])+'</td><td>'+n(x[2])+'</td><td class="b">'+n(x[3])+'</td><td>'+(x[1]>0?(x[3]/x[1]*100).toFixed(1)+'%':'–')+'</td><td>'+n(x[4])+'</td><td>'+n(x[5])+'</td></tr>').join(''))); }
 const sfTabs=()=>'<div class="tabs sfb-tabs" title="DPS 사원별목표/실적의 실적기준"><button data-b="sale" aria-pressed="'+(SFB==='sale')+'">판매</button><button data-b="rev" aria-pressed="'+(SFB==='rev')+'">매출</button></div>';
 const sfWrap=()=>sfTabs()+'<div class="mx-scroll">'+sfHtml(sfRows(),true)+'</div>';
-function pfSheet(){ if(!EX)return WAIT(); const c=mv('pf',RG.r), sa=ps('sa',RG.r), L=barMonths().slice().reverse(), rt=(p,s)=>s>0?(p/s*100).toFixed(1)+'%':'–';
+function pfSheet(){ if(!EX)return WAIT(); const c=mv('pf',RG.r), sa=c?c.a:0, L=barMonths().slice().reverse(), rt=(p,s)=>s>0?(p/s*100).toFixed(1)+'%':'–';
   return shK([kTop('pf'),['판매실적',wonN(sa),'매장 사원 · DPS 실적'],['판매이익',wonN(c.p),'이익률 '+rt(c.p,sa)],['총구독료',won(c.s),'해지 제외 · 신청일 기준'],['구독이익 8%',won(c.s*SUB_RATE),'총구독료 × 8%']])+monCard('pf')
-   +shCard('사원별','',sfWrap())+shCard('달별 내역','',qTbl(['달','판매실적','판매이익','이익률','총구독료','구독이익 8%','매장이익'],pinFirst(L.map(m=>{ const r=mRng(m), x=mv('pf',r), s=ps('sa',r), pin=pinSel(m); return {pin:pin,h:'<tr class="'+(pin?'on pin':'')+'"><td class="l nm">'+yNm(m)+'</td>'+nTd(s)+nTd(x.p)+'<td>'+rt(x.p,s)+'</td>'+nTd(x.s)+nTd(x.s*SUB_RATE)+nTd(x.v,'b')+'</tr>'}; })))); }
+   +shCard('사원별','',sfWrap())+shCard('달별 내역','',qTbl(['달','판매실적','판매이익','이익률','총구독료','구독이익 8%','매장이익'],pinFirst(L.map(m=>{ const r=mRng(m), x=mv('pf',r), s=(stTot(r)||{a:0}).a, pin=pinSel(m); return {pin:pin,h:'<tr class="'+(pin?'on pin':'')+'"><td class="l nm">'+yNm(m)+'</td>'+nTd(s)+nTd(x.p)+'<td>'+rt(x.p,s)+'</td>'+nTd(x.s)+nTd(x.s*SUB_RATE)+nTd(x.v,'b')+'</tr>'}; })))); }
 function plSheet(){ if(!EX)return WAIT(); const L=barMonths().slice().reverse();
   return monCard('pl')+shCard('달별 손익','판매 − 매입'+(PNL_FEE?' − 수수료':'')+(PNL_INC?' + 장려금':'')+' · VAT 포함 · 원장 기준',qTbl(['달','판매','매입','판매총이익','수수료','장려금','이익','이익률'],pinFirst(L.map(m=>{ const x=EX.pn[m]; if(!x)return {h:''}; const v=pnV(x), pin=pinSel(m); return {pin:pin,h:'<tr class="'+(pin?'on pin':'')+'"><td class="l nm">'+yNm(m)+'</td>'+nTd(x.a)+nTd(x.c)+nTd(x.a-x.c)+nTd(x.f)+nTd(x.i)+nTd(v,'b')+'<td>'+(x.a>0?(v/x.a*100).toFixed(1)+'%':'–')+'</td></tr>'}; })))); }
 const SH={tot:{f:()=>shK([kTop('tot'),['주문',cnt(ps('ord',RG.r))+'<small>건</small>',ps('ord',RG.r)?'한 건 '+wonS(ps('tot',RG.r)/ps('ord',RG.r)):'']])+monCard('tot')+dayCard('tot'),mv:['#kpi-sec','#dn-sec']},
