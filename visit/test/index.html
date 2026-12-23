@@ -703,6 +703,27 @@ function sgFlora(){ const sv=$('sgFlora'), sg=$('sign'); if(!sv) return; const W
   sv.innerHTML=`<rect x="${m}" y="${m}" width="${W-2*m}" height="${H-2*m}" rx="18" fill="none" stroke="#B3BC7C" stroke-width="2" opacity=".8"/>`+G.join('')+B.join('')+F.join(''); const bl=$('sgBloom'); if(bl) bl.innerHTML=BL.join(''); }
 /* 잔잔한 움직임 — 0 끔 · 1 꽃잎만 · 2 꽃잎 + 테두리 꽃 살랑(기본). 꽃잎은 한 번에 5~8장이 같은 쪽으로 흘러가고 14~24초 쉰다 */
 const SG_FX=(()=>{ const v=SG_Q.get('fx'); if(v==null) return 2; const n=parseInt(v,10); return n>=0&&n<=2?n:2; })();
+/* 계절 효과 미리 보기 — 주소 ?season=snow 일 때만 꽃잎 자리에 눈이 내린다(기본 화면은 꽃잎 그대로).
+   눈 = 동그란 눈송이(18~32px · 가운데 흰색에서 연한 파랑으로 번지는 알) + 여섯 갈래 눈꽃(36~56px) · 1.3~2.7초에 한 송이씩 위에서 천천히(14~22초) 내려와 화면에 9송이쯤 · 바람(꽃잎 차례)이 불면 5~8송이가 옆으로 날린다 · 누르기·끌기·꽃 만지기도 눈으로 */
+const SG_SEASON=(()=>{ const v=(SG_Q.get('season')||'').toLowerCase(); return v==='snow'||v==='winter'?'snow':''; })();
+function sgPtFill(el){ const R=(a,b)=>a+Math.random()*(b-a);
+  if(SG_SEASON==='snow'){ const big=Math.random()<.35, st=el.style;
+    st.setProperty('--pw',(big?R(36,56):R(18,32)).toFixed(0)+'px'); st.setProperty('--po',R(.8,1).toFixed(2)); st.setProperty('--r0',R(-40,0).toFixed(0)+'deg'); st.setProperty('--r1',R(10,60).toFixed(0)+'deg');
+    if(big){ let a=''; for(let k=0;k<6;k++) a+=`<path transform="rotate(${k*60} 12 12)" d="M12 12V2.2M12 5.6L9.7 3.5M12 5.6L14.3 3.5M12 8.6L10.4 7.2M12 8.6L13.6 7.2"/>`;
+      el.innerHTML=`<i><svg viewBox="0 0 24 24"><g fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round">${a}</g><g fill="none" stroke="#7C9FCC" stroke-width="1.9" stroke-linecap="round">${a}</g></svg></i>`; }
+    else el.innerHTML=`<i><svg viewBox="0 0 24 24"><defs><radialGradient id="sgSn"><stop offset="0" stop-color="#fff"/><stop offset=".5" stop-color="#fff"/><stop offset=".72" stop-color="#C6D7EC"/><stop offset="1" stop-color="#B4CAE6" stop-opacity="0"/></radialGradient></defs><circle cx="12" cy="12" r="12" fill="url(#sgSn)"/></svg></i>`;
+    return; }
+  const C=['#F0BDB8','#E6A3A1','#F3C9C4'];
+  el.innerHTML=`<i><svg viewBox="0 0 24 30"><path d="M12 1C20 8 22 20 12 29C2 20 4 8 12 1Z" fill="${C[Math.floor(Math.random()*3)]}"/><path d="M12 6C15 12 15 20 12 26C9 20 9 12 12 6Z" fill="#F7D3CE" opacity=".8"/></svg></i>`; }
+let SN_T=0;
+function sgSnowTick(){ clearTimeout(SN_T); const box=$('sgPetals'), sg=$('sign'); if(SG_SEASON!=='snow'||!SG_FX||!box||!sg) return;
+  SN_T=setTimeout(sgSnowTick,1300+Math.random()*1400);
+  if(document.hidden||document.documentElement.classList.contains('ledon')||!$('sgEdit').hidden||box.childElementCount>40) return;
+  try{ if(matchMedia('(prefers-reduced-motion:reduce)').matches) return; }catch(e){}
+  const W=sg.clientWidth, H=sg.clientHeight; if(!W||!H) return; const R=(a,b)=>a+Math.random()*(b-a), el=document.createElement('span'); el.className='pt';
+  const dur=R(14,22), x0=R(W*.04,W*.96), x1=x0+R(-W*.08,W*.08), y1=H*R(.78,1);
+  el.style.cssText=`--x0:${x0.toFixed(0)}px;--y0:-40px;--x1:${x1.toFixed(0)}px;--y1:${y1.toFixed(0)}px;--pd:${dur.toFixed(1)}s;--pl:0s;--ps:${R(3,4.6).toFixed(1)}s`;
+  sgPtFill(el); el.addEventListener('animationend',e=>{ if(e.target===el) el.remove(); }); setTimeout(()=>el.remove(),(dur+2)*1000); box.appendChild(el); }
 let PT_T=0;
 function sgPetalGust(){ const box=$('sgPetals'), sg=$('sign'); clearTimeout(PT_T); if(!box||!sg||!SG_FX) return;
   PT_T=setTimeout(sgPetalGust,14e3+Math.random()*10e3);
@@ -714,7 +735,7 @@ function sgPetalGust(){ const box=$('sgPetals'), sg=$('sign'); clearTimeout(PT_T
     const side=Math.random()<.3, x0=side?(dir>0?R(m*.5,m*1.5):W-R(m*.5,m*1.5)):(dir>0?R(m,W*.7):R(W*.3,W-m)), y0=side?R(H*.1,H*.45):R(m*.5,m*1.5);
     const dur=R(10,15), del=R(0,3), x1=x0+dir*R(W*.18,W*.46), y1=y0+R(H*.5,H*.76);
     el.style.cssText=`--x0:${x0.toFixed(0)}px;--y0:${y0.toFixed(0)}px;--x1:${x1.toFixed(0)}px;--y1:${y1.toFixed(0)}px;--pd:${dur.toFixed(1)}s;--pl:${del.toFixed(1)}s;--ps:${R(2.4,3.6).toFixed(1)}s;--pw:${R(24,40).toFixed(0)}px;--po:${R(.6,.9).toFixed(2)};--r0:${R(-70,-10).toFixed(0)}deg;--r1:${R(20,110).toFixed(0)}deg`;
-    el.innerHTML=`<i><svg viewBox="0 0 24 30"><path d="M12 1C20 8 22 20 12 29C2 20 4 8 12 1Z" fill="${C[i%3]}"/><path d="M12 6C15 12 15 20 12 26C9 20 9 12 12 6Z" fill="#F7D3CE" opacity=".8"/></svg></i>`;
+    sgPtFill(el);
     el.addEventListener('animationend',e=>{ if(e.target===el) el.remove(); }); setTimeout(()=>el.remove(),(dur+del+2)*1000); box.appendChild(el); }
   if(SG_FX>=2){ const bl=$('sgBloom'); if(bl){ bl.classList.remove('breeze'); bl.querySelectorAll('.bl').forEach(b=>{ const x=Number(b.dataset.x)||0; b.style.setProperty('--bl',((dir>0?x:W-x)/W*1.8).toFixed(2)+'s'); }); void bl.offsetWidth; bl.classList.add('breeze'); setTimeout(()=>bl.classList.remove('breeze'),10e3); } } }
 /* 화면을 누르면(마우스·터치) 그 자리에서 꽃잎 6~9장 · 누른 채 끌면 지나간 길을 따라 꽃잎이 이어진다 — 버튼·이름 입력 창·LED 모드는 빼고 · 화면에 60장까지 */
@@ -723,7 +744,7 @@ function sgPetalAt(x,y,n,far){ const box=$('sgPetals'), sg=$('sign'), W=sg.clien
   for(let i=0;i<n;i++){ const el=document.createElement('span'); el.className='pt';
     const dur=R(5,8), del=R(0,.35), x0=x+R(-30,30)*far-14, y0=y+R(-30,30)*far-16, x1=x0+R(-W*.2,W*.2)*far, y1=y0+R(H*.12,H*.32)*far;
     el.style.cssText=`--x0:${x0.toFixed(0)}px;--y0:${y0.toFixed(0)}px;--x1:${x1.toFixed(0)}px;--y1:${y1.toFixed(0)}px;--pd:${dur.toFixed(1)}s;--pl:${del.toFixed(2)}s;--ps:${R(2.2,3.2).toFixed(1)}s;--pw:${R(18,30).toFixed(0)}px;--po:${R(.6,.9).toFixed(2)};--r0:${R(-70,-10).toFixed(0)}deg;--r1:${R(20,110).toFixed(0)}deg`;
-    el.innerHTML=`<i><svg viewBox="0 0 24 30"><path d="M12 1C20 8 22 20 12 29C2 20 4 8 12 1Z" fill="${C[Math.floor(Math.random()*3)]}"/><path d="M12 6C15 12 15 20 12 26C9 20 9 12 12 6Z" fill="#F7D3CE" opacity=".8"/></svg></i>`;
+    sgPtFill(el);
     el.addEventListener('animationend',ev=>{ if(ev.target===el) el.remove(); }); setTimeout(()=>el.remove(),(dur+del+2)*1000); box.appendChild(el); } }
 function sgPetalPos(e){ const p=e.touches&&e.touches[0]?e.touches[0]:e, sg=$('sign'); return {x:p.clientX/innerWidth*sg.clientWidth, y:p.clientY/innerHeight*sg.clientHeight}; }
 function sgPetalOk(e){ if(!$('sgPetals')||!SG_FX||!innerWidth||!innerHeight) return false; const t=e.target; if(t&&t.closest&&t.closest('button,a,input,textarea,#sgEdit,#led')) return false;
@@ -870,7 +891,7 @@ if(SIGN){ if(window.ResizeObserver) new ResizeObserver(()=>sgFit()).observe($('s
 
   $('sgEditBtn').addEventListener('click',sgEditOpen); $('sgEditOk').addEventListener('click',sgEditSave); $('sgEditX').addEventListener('click',sgEditClose); $('sgEditClr').addEventListener('click',sgEditClear);
   document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&!$('sgEdit').hidden) sgEditClose(); });
-  sgNames(); setInterval(sgNames,60e3); sgFlora(); PT_T=setTimeout(sgPetalGust,2500); { const s0=$('sign'), on=(k,f)=>s0.addEventListener(k,f,{passive:true}); if(window.PointerEvent){ on('pointerdown',sgPetalTap); on('pointermove',sgPetalMove); ['pointerup','pointercancel','pointerleave'].forEach(k=>on(k,sgPetalEnd)); } else{ on('mousedown',sgPetalTap); on('mousemove',sgPetalMove); on('mouseup',sgPetalEnd); on('mouseleave',sgPetalEnd); on('touchstart',sgPetalTap); on('touchmove',sgPetalMove); on('touchend',sgPetalEnd); on('touchcancel',sgPetalEnd); } } setTimeout(sgVerCheck,60e3); setInterval(sgVerCheck,300e3); let flT=0; addEventListener('resize',()=>{ clearTimeout(flT); flT=setTimeout(()=>{ sgFlora(); sgFitHero(); },150); }); try{ document.fonts.ready.then(()=>sgFitHero()); }catch(e){} if(SG_VIDEO) sgYT(); }
+  sgNames(); setInterval(sgNames,60e3); sgFlora(); PT_T=setTimeout(sgPetalGust,2500); if(SG_SEASON==='snow') SN_T=setTimeout(sgSnowTick,1200); { const s0=$('sign'), on=(k,f)=>s0.addEventListener(k,f,{passive:true}); if(window.PointerEvent){ on('pointerdown',sgPetalTap); on('pointermove',sgPetalMove); ['pointerup','pointercancel','pointerleave'].forEach(k=>on(k,sgPetalEnd)); } else{ on('mousedown',sgPetalTap); on('mousemove',sgPetalMove); on('mouseup',sgPetalEnd); on('mouseleave',sgPetalEnd); on('touchstart',sgPetalTap); on('touchmove',sgPetalMove); on('touchend',sgPetalEnd); on('touchcancel',sgPetalEnd); } } setTimeout(sgVerCheck,60e3); setInterval(sgVerCheck,300e3); let flT=0; addEventListener('resize',()=>{ clearTimeout(flT); flT=setTimeout(()=>{ sgFlora(); sgFitHero(); },150); }); try{ document.fonts.ready.then(()=>sgFitHero()); }catch(e){} if(SG_VIDEO) sgYT(); }
 /* 키오스크 모드: ?fs=1 이면 첫 터치에서 전체화면 */
 if(new URLSearchParams(location.search).get('fs')==='1'){ document.addEventListener('pointerdown',()=>{ document.documentElement.requestFullscreen?.().catch(()=>{}); },{once:true}); }
 </script>
