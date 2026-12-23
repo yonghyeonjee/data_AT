@@ -1,0 +1,8 @@
+-- mvp_442 (2026-12-23) 주문서 발송 목록에 발송일 · 수집일 날짜 — DB 에는 이미 적용됨 (MCP)
+-- core.f_sl_range 부분 치환 3곳 (원본 core.fn_src_backup tag 'before mvp_442'):
+--   _sll 에 o.shipped_at · _slp 에 max(l.shipped_at) shipped_max
+--   응답 줄에 shipped_on (발송일 KST YYYY-MM-DD) · shipped_tm (MM-DD HH24:MI) · collected_on (수집일 KST YYYY-MM-DD)
+-- 키만 더해서 지금 운영 화면(store.html)은 그대로 돈다. 쓰는 곳은 store/test 의 주문서 발송 목록:
+--   상태 칸 '당일 발송 / 다음날 발송 / N일 뒤 발송 / 미발송' (수집일 대비) · 주문일 칸 따로
+--   날짜를 눌러 자동 선택할 때 미발송 · 이카운트에 있는 주문은 뺌 · 이카운트에 있는 주문은 체크할 수 없고 발행에서 빠짐
+-- 되돌리기: fn_src_backup 'before mvp_442' 의 src 를 execute
