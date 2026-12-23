@@ -4613,7 +4613,7 @@ function slDays(){
   /* 전송 대기 (v572 · mvp_399) — 주문서는 만들었는데 아직 이카운트로 안 보낸 날도 노란 카드로 */
   const wr0=(SL_DAY_BACK?SL_DAY_BACK[0]:$('sl_from').value)||'', wr1=(SL_DAY_BACK?SL_DAY_BACK[1]:$('sl_to').value)||'';
   const wt={}; Object.entries((OX_ECD&&OX_ECD.wait)||{}).forEach(([d,x])=>{ if(Number(x.n)>0&&d>=wr0&&d<=wr1) wt[d.slice(5)]={n:Number(x.n),amt:Number(x.amt||0)}; });
-  const iss={}; (OX_ISS_ROWS||[]).forEach(x=>{ if(x.state==='삭제됨') return; const d=String(x.io_date||'').slice(0,10); if(!d||(wr0&&d<wr0)||(wr1&&d>wr1)) return; const k=d.slice(5); if(!iss[k]) iss[k]=x; });
+  const iss={}; (OX_ISS_ROWS||[]).forEach(x=>{ if(x.state==='삭제됨'||x.confirmed_by) return; /* v660 담당자가 확인한 날은 카드에서 뺀다 */ const d=String(x.io_date||'').slice(0,10); if(!d||(wr0&&d<wr0)||(wr1&&d>wr1)) return; const k=d.slice(5); if(!iss[k]) iss[k]=x; });
   const ks=[...new Set([...Object.keys(g),...Object.keys(wt),...Object.keys(iss)])].sort(); const one=$('sl_from').value===$('sl_to').value; const g0={n:0,l:0,a:0};
   /* 이카운트에 이미 있는 날 (v562 · mvp_397) — 확장이 주문서조회에서 읽어 온 날짜별 오픈마켓 전표 수에서 데이터센터가 보낸 것을 뺀다 */
   const ecd=k=>{ const yy=String(($('sl_to').value||'').slice(0,4)||new Date().getFullYear()); const x=(OX_ECD&&OX_ECD.days||{})[yy+'-'+k]; if(!x) return null; const man=Math.max(0,Number(x.om||0)-Number(x.dc||0)); return man?{man,amt:Number(x.amt||0)}:null; };
@@ -5059,7 +5059,9 @@ async function oxIssLine(force){ const el=$('ox_issv'); if(!el&&!$('sl_days')) r
 function oxIssCls(r){ const v=r.verify||{}; if((v.sent_found&&!v.ok)||(v.ec&&!v.ec.ok)) return 'issbad'; if(!v.sent_found) return 'isswait'; return r.confirmed_by?'issdone':'issok'; }
 function oxIssSmall(r){ const c=oxIssCls(r); const st=c==='issbad'?'✖ 검증 다름':c==='isswait'?'● 검증 전':c==='issdone'?'✔ 담당자 확인 끝':'✔ 검증 맞음 · 담당자 확인 전';
   return `<small class="iv">발행 ${esc(String(r.ec_no||ecNo(r.slip)).replace(/^.*\s/,''))} · ${Number(r.total||0).toLocaleString()}원</small><small class="iv ${c}">${st}</small>`; }
-function oxIssCard(k,r){ return `<button type="button" class="iss ${oxIssCls(r)}${OX_ISS_SEL===r.slip?' sel':''}" onclick="oxIssPick('${esc(r.slip)}')" title="이 날 주문은 이카운트에 발행했습니다 — 누르면 아래 [이카운트 확인]에 이 전표가 나옵니다"><b>${k.replace('-','/')} 수집</b>${oxIssSmall(r)}</button>`; }
+function oxIssCard(k,r){ return `<button type="button" class="iss ${oxIssCls(r)}${OX_ISS_SEL===r.slip?' sel':''}" onclick="oxIssCardGo('${esc(r.slip)}')" title="이 날 주문은 이카운트에 발행했습니다 — 누르면 [발송 현황 › 발송 확인]에서 담당자 확인을 합니다"><b>${k.replace('-','/')} 수집</b>${oxIssSmall(r)}</button>`; }
+/* v660 발행한 날 카드 → 담당자 확인하는 곳(발송 현황 › 발송 확인)으로 바로 */
+function oxIssCardGo(s){ OX_ISS_SEL=s; oxIssv(); oxIssGo(); }
 function oxIssPick(s,noRe){ OX_ISS_SEL=(OX_ISS_SEL===s&&!noRe)?'':s; oxIssv(); if(!noRe) slDays(); setTimeout(()=>{ const b=document.querySelector('.ox-ecbar'); if(b) b.scrollIntoView({behavior:'smooth',block:'nearest'}); },60); }
 function oxIssv(){ const el=$('ox_issv'); const L=(OX_ISS_ROWS||[]).filter(x=>x.state!=='삭제됨');
   let r=OX_ISS_SEL?L.find(x=>x.slip===OX_ISS_SEL):null; const sel=!!r; if(!r){ OX_ISS_SEL=''; r=L[0]; }
@@ -5080,7 +5082,7 @@ async function loadOrIssues(){ const box=$('or_issues'); if(!box) return;
   let d; try{ d=await rpc('fn_store_ec_issues',{p_code:CODE,p_days:60}); }catch(e){ box.innerHTML=''; return; }
   /* v625 발송 현황과 같은 기간(올린 날 = 발행한 날)·찾기로 거르고, 위에 발행 집계 · 자동 검증 안내 · 삭제된 전표는 접음 */
   const fF=($('or_from')||{}).value||'', fT=($('or_to')||{}).value||'', fQ=(($('or_q')||{}).value||'').trim().toLowerCase();
-  OX_ISS_ROWS=d.rows||[]; orGrpBadges(); orSubInit();
+  OX_ISS_ROWS=d.rows||[]; orGrpBadges(); orSubInit(); try{ oxIssv(); slDays(); }catch(e){}
   const inR=(d.rows||[]).filter(r=>{ const day=String(r.io_date||r.at||'').slice(0,10); if(fF&&day<fF) return false; if(fT&&day>fT) return false;
     if(fQ && !(String(r.slip||'')+' '+String(r.ec_no||ecNo(r.slip))+' '+String(r.io_date||'')).toLowerCase().includes(fQ)) return false; return true; }).sort((a,b)=>String(a.io_date||'').localeCompare(String(b.io_date||''))||String(a.slip||'').localeCompare(String(b.slip||'')));
   const live=inR.filter(r=>r.state!=='삭제됨'), del=inR.length-live.length;
