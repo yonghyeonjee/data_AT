@@ -1283,8 +1283,11 @@ html.fs-big .card h2{flex-direction:column;align-items:flex-start;gap:4px}
 .stg .hb .tr b{position:absolute;left:0;top:0;bottom:0;background:var(--accent);border-radius:4px}
 .stg .hb .q{white-space:nowrap;color:var(--muted);font-variant-numeric:tabular-nums}
 .stg .hb .q b{color:var(--ink)}
-.st-online{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 12px;margin:0 0 10px;padding:10px 14px;border-radius:12px;background:var(--accent-soft,#E3F3F1);border:1px solid #B7DDD8;color:var(--ink)}
-.st-online .lbl{font-weight:700;color:var(--accent,#0F766E)} .st-online .big{font-size:1.5em;color:var(--accent,#0F766E)} .st-online .rt b{font-size:1.2em;color:var(--accent,#0F766E)} .st-online .sub{flex-basis:100%;font-size:.9em;color:var(--muted)}
+.st-online{margin:0 0 10px;padding:10px 14px 4px;border-radius:12px;background:var(--surface);border:1px solid var(--line);color:var(--ink)}
+.st-online .lbl{display:block;font-weight:700;margin-bottom:6px}
+.st-online .cvr{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;padding:7px 0;border-top:1px solid var(--line)}
+.st-online .cvr .nm{min-width:4.4em;font-weight:700} .st-online .cvr .ct{color:var(--ink-2)} .st-online .cvr .ct b{color:var(--ink)}
+.st-online .cvr .pc{margin-left:auto;font-weight:700} .st-online .cvr .sub{flex-basis:100%;font-size:.9em;color:var(--muted)}
 .st-fail{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:calc(12.5px * var(--font-scale));color:var(--muted);margin:0 0 12px}
 .st-fail b{color:var(--ink)}
 #st_months{margin-bottom:8px}
@@ -4737,7 +4740,7 @@ function slRowStore(i,e){ if(e.target.tagName==='INPUT') return; const r=SL_ROWS
 /* ── 새 판 알림 — 열어 둔 화면이 옛 판이면 아래에 띠를 띄운다.
    v620 — 상담센터 전용 판 번호 /store/ver.txt 만 본다 (전엔 사이트 공용 VERSION.txt 라 대시보드·행운권만 고쳐도 띠가 떴다).
    store.html · store/test 를 고치는 배포에서만 DC_BUILD 와 store/ver.txt 를 같은 수(그때의 VERSION.txt 번호)로 올린다 ── */
-const DC_BUILD=656;
+const DC_BUILD=657;
 /* v612 — ① 아직 아무것도 열지 않은 창(로그인·다시 확인 화면)과 비밀번호로 새로 로그인한 순간에는 묻지 않고 새 판으로 연다(적던 것이 없다)
    ② 쓰던 화면이 잠긴 동안에는 띠를 띄우지 않고, 잠금을 푼 뒤에 띄운다 (잠금 화면에서 저절로 새로 고치면 적던 것이 날아가고 잠금도 풀린다) */
 async function dcVerLatest(ms){ try{ const ac=new AbortController(), tm=setTimeout(()=>ac.abort(), ms||8000);
@@ -5835,7 +5838,10 @@ async function loadStats(){
   const saidTx=(x,k)=>{ const o=srcOf(x,'online'), s=Number(o[k]||0); return s>0?` <small style="font-weight:400">(매장에서 '온라인 보고 왔다' ${s} 포함)</small>`:''; };
   const srcMini=x=>(x&&x.src)?`<small><span class="s-on">온라인 ${srcOf(x,'online').total}</span> · <span class="s-st">매장 ${srcOf(x,'store').total}</span></small>`:'';
   const kpi=`<div class="home-kpi k6" style="margin:0 0 12px"><button><div class="v">${t.total||0}</div><div class="k">문의</div></button><button class="ok"><div class="v">${t.bought||0}</div><div class="k">구매 (계약)</div></button><button class="${Number(t.rate)>=30?'ok':''}"><div class="v">${t.rate||0}%</div><div class="k">구매 성공률</div></button><button class="${Number(t.open)>0?'warn':''}"><div class="v">${t.open||0}</div><div class="k">진행 중</div></button><button onclick="stAmtList()" title="희망 금액을 적어 둔 고객 수 (판매 전) · 같은 고객은 한 번만 셉니다 — 누르면 아래에 목록"><div class="v">${t.quoted||0}</div><div class="k">금액등록 고객</div></button><button class="amt" onclick="stAmtList()" title="금액등록 고객이 적어 둔 희망 금액을 모두 더한 값 (아직 판매 전) — 누르면 아래에 목록"><div class="v">${won(t.qamount||0)}</div><div class="k">희망 금액 합계</div></button></div>
-    ${t.src?(()=>{ const o=srcOf(t,'online'), ob=Number(o.bought)||0, od=Number(o.dps_bought)||0; return `<div class="st-online" title="온라인 문의 = 구독 문의·홈페이지 등 폼으로 들어온 문의 + 매장에서 입력했지만 고객이 온라인을 보고 온 상담. 구매 = 상담에서 판매완료 + DPS 판매 전표에 같은 고객(고객키·휴대폰 뒤 8자리)이 구매자 또는 인수자로 있는 것(문의 하루 전 ~ 180일 뒤)"><span class="lbl">온라인 문의 → 구매</span><b class="big">${ob}</b><span>/ 문의 ${o.total||0}건</span><span class="rt">구매율 <b>${o.total?(Math.round(1000*ob/o.total)/10):0}%</b></span><span class="sub">상담 판매완료 ${ob-od} · <b>DPS 에서 확인 ${od}</b> (구매자·인수자)${od?` · <a href="javascript:void 0" onclick="stDpsList()">확인된 문의 보기 ↓</a>`:''}</span></div>`; })():''}
+    ${t.src?(()=>{ const o=srcOf(t,'online'), s=srcOf(t,'store'), ob=Number(o.bought)||0, od=Number(o.dps_bought)||0, pc=(b,m)=>m?(Math.round(1000*b/m)/10):0;
+      /* 문의 후 구매율 — 전체 · 온라인(폼 문의 + 매장에서 '온라인 보고 왔다') · 오프라인(매장 입력) 세 줄 · 구매 ÷ 문의 · 문의일 기준 */
+      const row=(nm,b,m,tt,sub)=>`<div class="cvr" title="${tt}"><span class="nm">${nm}</span><span class="ct">구매 <b>${b}</b>건 / 문의 <b>${m}</b>건</span><span class="pc">${pc(b,m)}%</span>${sub||''}</div>`;
+      return `<div class="st-online"><span class="lbl">문의 후 구매율</span>${row('전체',Number(t.bought)||0,Number(t.total)||0,'전체 = 온라인 + 오프라인 · 구매 ÷ 문의 (문의일 기준)')}${row('온라인',ob,Number(o.total)||0,'온라인 = 구독 문의·홈페이지 등 폼으로 들어온 문의 + 매장에서 입력했지만 고객이 온라인을 보고 온 상담. 구매 = 상담에서 판매완료 + DPS 판매 전표에 같은 고객(고객키·휴대폰 뒤 8자리)이 구매자 또는 인수자로 있는 것(문의 하루 전 ~ 180일 뒤)',`<span class="sub">상담 판매완료 ${ob-od} · DPS 에서 확인 ${od} (구매자·인수자)${od?` · <a href="javascript:void 0" onclick="stDpsList()">확인된 문의 보기 ↓</a>`:''}</span>`)}${row('오프라인',Number(s.bought)||0,Number(s.total)||0,'오프라인 = 상담센터에서 직접 입력한 매장 상담 (온라인을 보고 왔다고 한 상담은 온라인 쪽)')}</div>`; })():''}
     ${t.src?`<div class="st-fail">문의 <b>${t.total||0}</b>건 = <span class="s-on">온라인 문의 <b>${srcOf(t,'online').total}</b>${saidTx(t,'said')}</span> · <span class="s-st">매장 입력 <b>${srcOf(t,'store').total}</b></span><span style="margin-left:auto">구매 <b>${t.bought||0}</b> = <span class="s-on">온라인 문의 <b>${srcOf(t,'online').bought}</b>${saidTx(t,'said_bought')}${t.dps?` <small style="font-weight:400" title="상담에는 구매로 안 적혔지만, 같은 고객(고객키·휴대폰 뒤 8자리 — DPS 구매자 또는 인수자)이 문의 하루 전 ~ 180일 뒤 DPS 판매 전표에 있는 온라인 문의">(DPS 에서 확인 ${t.dps} 포함)</small>`:''}</span> · <span class="s-st">매장 입력 <b>${srcOf(t,'store').bought}</b></span></span></div>`:''}
     ${DS&&DS.n?`<div class="st-fail" title="구매일 기준 — 고른 기간의 DPS 판매 전표 중, 판매일 180일 전 ~ 하루 뒤에 온라인 문의를 했던 고객(고객키·휴대폰 뒤 8자리 — 구매자 또는 인수자)의 판매">이 기간 DPS 판매 중 <span class="s-on">온라인 문의 고객 구매 <b>${DS.n}</b>건</span> (${DS.cust}명 · ${won(DS.amount||0)}) = 이 기간에 문의 <b>${DS.same||0}</b> · <b>지난 기간에 문의</b> ${DS.earlier||0}<span style="margin-left:auto"><small>위 '구매'는 문의일 기준이라, 지난달 이전에 문의하고 이번에 산 고객은 여기서 셉니다</small></span></div>`:''}
     <div class="st-fail">금액등록 <b>${t.quoted||0}</b>명 = 희망 금액을 적어 둔 고객(아직 판매 전) · 희망 금액 합계는 그 고객들의 금액을 더한 값<span style="margin-left:auto"><a href="javascript:void 0" onclick="stAmtList()">금액등록 내역 보기 ↓</a></span></div>
