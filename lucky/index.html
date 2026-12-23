@@ -1240,6 +1240,7 @@ function svFlyBall(h,el,no){
 }
 /* 결과 창 — 큰 공 · 당첨 행운권 번호 · 이름 · 짧은 축하 */
 function stOpen(i,r,h){
+  if(r.w) shAnnounce(r.rank);
   const st=$('stage'), w=r.w, no=w?String(w.no).padStart(4,'0'):'', fast=svRM(), tok=SH.tok;
   $('stRank').textContent=`${r.rank}등`; $('stRank').className='st-rank r'+r.rank;
   $('stImgBox').hidden=!r.img; if(r.img) $('stImg').src=r.img; $('stLabel').textContent=r.label;
@@ -1294,6 +1295,22 @@ async function shStore(){
   const d=await res.json().catch(()=>null);
   if(!res.ok) return {fail:true};
   return {data:d};
+}
+/* 발표 기록 — 등수 결과가 열릴 때 DB(ev.draw_log)에 남기고 잔디 행운권 방에 카드 (mvp_438 fn_lucky_announce)
+   같은 당첨은 서버가 처음 한 번만 기록 · 연습 화면(?demo=1)은 보내지 않음 · 실패하면 3초 · 10초 뒤 다시 */
+async function shAnnounceOnce(rank){
+  if(SH_AUTH==='admin'&&SH_SB){ const {error}=await SH_SB.rpc('fn_lucky_announce',{p_rank:rank}); if(error) throw new Error(error.message); return; }
+  const tok=shLs('dc_session'), code=shLs('staff_code');
+  const h={'apikey':SB_KEY,'Authorization':'Bearer '+SB_KEY,'Content-Type':'application/json','Accept':'application/json','x-dc-device':shLs('dc_device')||'nostore'};
+  if(tok) h['x-dc-session']=tok;
+  const res=await fetch(SB_URL+'/rest/v1/rpc/fn_lucky_announce',{method:'POST',headers:h,body:JSON.stringify({p_rank:rank,p_code:code||null})});
+  if(!res.ok) throw new Error('발표 기록 실패 ('+res.status+')');
+}
+function shAnnounce(rank){
+  if(DEMO||!EV||!EV.drawn) return;
+  const tries=[0,3000,10000]; let k=0;
+  const go=()=>shAnnounceOnce(rank).catch(e=>{ k++; if(k<tries.length) setTimeout(go,tries[k]); else console.warn('[lucky] '+e.message); });
+  go();
 }
 async function shAdmin(){
   if(!SH_SB){

@@ -1300,6 +1300,14 @@ html.fs-big .card h2{flex-direction:column;align-items:flex-start;gap:4px}
 /* 키보드 포커스 표시 — outline:none 을 둔 칸도 Tab 으로 가면 보이게 (2026-10-03) */
 .btn:focus-visible, .mini:focus-visible, .in:focus-visible, button:focus-visible, a:focus-visible, [tabindex]:focus-visible{outline:2px solid var(--accent) !important;outline-offset:2px}
 /* ═══ 행운 이벤트 (mvp_290) ═══ */
+.lk-win{display:grid;gap:6px;margin-top:6px}
+.lk-wr{display:grid;grid-template-columns:52px minmax(0,1.1fr) minmax(0,1.6fr) auto;gap:10px;align-items:center;padding:9px 12px;border:1px solid var(--line);border-radius:12px;background:var(--surface-2)}
+.lk-wr .rk{font-weight:800}.lk-wr .pz{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lk-wr .who{min-width:0}.lk-wr .at{font-size:calc(12px * var(--font-scale));color:var(--muted);white-space:nowrap}
+.lk-wr.pend{opacity:.62}.lk-wr.pend .who{color:var(--muted)}
+.lk-wr .gv{margin-left:6px;font-size:calc(11px * var(--font-scale));padding:1px 7px;border-radius:999px;background:var(--surface);border:1px solid var(--line)}
+.lk-wlog{margin-top:8px;font-size:calc(12px * var(--font-scale));color:var(--muted)}.lk-wlog li{margin:2px 0}
+@media (max-width:720px){.lk-wr{grid-template-columns:44px minmax(0,1fr);}.lk-wr .who,.lk-wr .at{grid-column:2}}
 .lk-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:4px 0 10px}
 .lk-stats div{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--surface-2)}
 .lk-stats b{display:block;font-size:calc(20px * var(--font-scale));line-height:1.2}
@@ -2450,6 +2458,12 @@ try{ if(localStorage.getItem('staff_code') && (sessionStorage.getItem('st_open')
         <button type="button" class="btn sm ghost" onclick="window.open(LK_URL+'?show=draw','sat_lucky_draw','noopener')">추첨 발표 화면 ↗</button>
         <button type="button" class="btn sm ghost" onclick="lkCopy()">고객 화면 주소 복사</button>
       </div>
+    </div>
+    <div class="card hidden" id="lkWin">
+      <h2>추첨 · 발표 기록 <span id="lkWinSub"></span></h2>
+      <p class="note-in" style="margin-top:0">추첨 발표 화면에서 등수 결과가 열리는 순간 DB에 기록되고 잔디 행운권 방에 카드가 갑니다 · 발표 전 등수는 당첨자를 가립니다 · 이 칸은 15초마다 새로 고침</p>
+      <div class="lk-win" id="lkWinBody"></div>
+      <details class="lk-wlog" id="lkWinLog" hidden><summary>기록 보기</summary><ul id="lkWinLogUl"></ul></details>
     </div>
     <div class="card" id="lkGive">
       <h2>행운권 등록 · 부여 <span>온라인 · 전화 · 카카오 · 방문 고객 모두</span></h2>
@@ -6365,8 +6379,31 @@ function lkOwnOpts(){ const el=$('lk_own'); if(!el) return; const o=LK.owners||{
 function lkOwnHtml(r){ const me=LK&&LK.me, o=r.owner||'';
   return (r.self_reg?'<span class="lk-own self" title="고객이 행운권 화면에서 직접 등록">고객 직접</span>':'<span class="lk-own staff" title="직원이 등록">직원 등록</span>')
     +(o?` <span class="lk-own${o===me?' me':''}" title="${r.self_reg?'처음 행운권을 준 직원 또는 구독 문의 담당':'등록한 직원'}">담당 ${esc(o)}${o===me?' (나)':''}</span>`:' <span class="lk-own none" title="상담 · 행운권을 준 직원 없음">담당 없음</span>'); }
+/* 추첨 · 발표 기록 (mvp_438) — 추첨 뒤에만 보임 · 행운권 탭이 열려 있는 동안 15초마다(추첨 전 · 추첨일 지났으면 60초마다) */
+let LK_WT=null;
+const lkKst=t=>{ if(!t) return ''; const d=new Date(new Date(t).getTime()+9*3600e3); return `${d.getUTCMonth()+1}-${String(d.getUTCDate()).padStart(2,'0')} ${String(d.getUTCHours()).padStart(2,'0')}:${String(d.getUTCMinutes()).padStart(2,'0')}:${String(d.getUTCSeconds()).padStart(2,'0')}`; };
+async function lkWins(){
+  clearTimeout(LK_WT); LK_WT=null;
+  const tab=$('tab-lucky'); if(!tab||tab.classList.contains('hidden')) return;
+  let r; try{ r=await rpc('fn_store_lucky_wins',{p_code:CODE}); }catch(e){ LK_WT=setTimeout(lkWins,60000); return; }
+  const ev=r&&r.event, card=$('lkWin');
+  if(!ev||!ev.drawn_at){ card.classList.add('hidden'); const d=ev&&ev.draw_date; if(d&&new Date().toISOString().slice(0,10)>=d) LK_WT=setTimeout(lkWins,60000); return; }
+  card.classList.remove('hidden');
+  const ranks=r.ranks||[]; let all=0, done=0;
+  $('lkWinBody').innerHTML=ranks.map(k=>(k.wins&&k.wins.length?k.wins:[{none:1}]).map(w=>{ all++;
+    if(w.none) return `<div class="lk-wr pend"><b class="rk">${k.rank}등</b><span class="pz">${esc(k.label||'')}</span><span class="who">당첨자 없음</span><span class="at"></span></div>`;
+    if(w.pending) return `<div class="lk-wr pend"><b class="rk">${k.rank}등</b><span class="pz">${esc(k.label||'')}</span><span class="who">발표 전</span><span class="at"></span></div>`;
+    done++;
+    return `<div class="lk-wr"><b class="rk">${k.rank}등</b><span class="pz" title="${esc(k.label||'')}">${esc(k.label||'')}</span><span class="who">No.${String(w.no).padStart(4,'0')} · <b>${esc(w.name||'')}</b> 고객님 · ${lkPhHtml({id:w.id,phone:w.phone})}${w.redeemed_at?'<span class="gv">경품 드림</span>':''}</span><span class="at">발표 ${esc(lkKst(w.at))}</span></div>`;
+  }).join('')).join('');
+  $('lkWinSub').textContent=`추첨 ${lkKst(ev.drawn_at).replace(/:\d\d$/,'')} · 발표 ${done}/${all}`;
+  const lg=r.log||[]; $('lkWinLog').hidden=!lg.length;
+  $('lkWinLogUl').innerHTML=lg.map(l=>`<li>${esc(lkKst(l.at))} · ${l.kind==='announce'?`${l.rank}등 발표 (No.${String(l.no).padStart(4,'0')})`:l.kind==='reset'?'추첨 되돌림':esc(l.kind)} · ${esc(l.by||'')}</li>`).join('');
+  if(done<all) LK_WT=setTimeout(lkWins,15000);
+}
 async function loadLucky(off){
   if(off!=null) LK_OFF=off;
+  if(off==null) lkWins();
   const q=($('lk_q')&&$('lk_q').value.trim())||null;
   try{ LK=await rpc('fn_store_lucky_list',{p_code:CODE,p_q:q,p_flt:LK_FLT,p_limit:pgSize('lk'),p_offset:LK_OFF,p_own:LK_OWN||null}); }catch(e){ $('lkList').innerHTML=`<div class="empty">${esc(e.message)}</div>`; return; }
   if(LK_OFF>0 && !(LK.rows||[]).length && Number(LK.total)>0) return loadLucky(Math.max(0,(Math.ceil(Number(LK.total)/pgSize('lk'))-1)*pgSize('lk')));
