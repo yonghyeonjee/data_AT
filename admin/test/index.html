@@ -1130,6 +1130,11 @@ table td input[type=checkbox], table th input[type=checkbox]{width:16px;height:1
 .iff.x2 .st.buy dl.kv{border-top-color:#CFE6D1} .iff.x2 .st.wait{border-color:#E0A100;background:#FFFBEF} .iff.x2 .st.wait dl.kv{border-top-color:#F0E0B0}
 .iff.x2 .sep{align-self:stretch;width:0;border-left:1.5px dashed var(--line);margin:0 2px}
 .iff.x2.busy{opacity:.55}
+/* v680 — 카드 이름을 또렷하게 · 1등 유입처 / 외부 채널 글자 카드 */
+.iff.x2 .st small{color:var(--ink-2);font-size:calc(12.5px * var(--font-scale))} .iff.x2 .st small em{font-style:normal;font-weight:500;color:var(--muted);margin-left:4px}
+.iff.x2 .st b.tx{font-size:calc(17px * var(--font-scale));line-height:1.3;margin-top:3px;word-break:keep-all} .iff.x2 .st b.tx i{font-style:normal;font-weight:500;color:var(--muted);margin:0 6px}
+.exsub{margin:14px 0 6px;font-size:calc(13px * var(--font-scale));font-weight:800;color:var(--ink)} .exsub span{font-weight:500;color:var(--muted);margin-left:6px;font-size:calc(12px * var(--font-scale))}
+.cdmrest{margin:8px 0 0;font-size:calc(12px * var(--font-scale));color:var(--muted)} .cdmrest b{color:var(--ink-2);font-weight:700}
 .exbar{display:block;height:10px;border-radius:99px;background:#E6EAF5;overflow:hidden;min-width:90px} .exbar i{display:block;height:100%;background:#2E7D32;border-radius:99px}
 .exmore{margin:12px 0 0} .exmore>summary{cursor:pointer;color:var(--ink-2);font-size:calc(12.5px * var(--font-scale));padding:6px 0}
 @media(max-width:760px){ .iff.x2 .sep{display:none} }
@@ -1504,7 +1509,7 @@ button[role=radio][aria-checked=true]::before,button[role=radio].on::before{bord
           <div class="qstat" data-view="exec"></div>
           <div class="home-hero exhero" id="exHero"></div>
         </div>
-        <div class="card" id="exFlowCard"><h3>고객 흐름 <span>유입 → 문의 → 구매 → 재구매 · 문의와 구매는 상담센터 상담 현황 · 상담 대시보드와 같은 숫자 (문의일 기준)</span></h3><div id="exFlow"></div></div>
+        <div class="card" id="exFlowCard"><h3>고객 흐름 <span>유입 → 문의 → 문의 후 구매 → 가망고객 → 재구매 · 문의와 구매는 상담센터 상담 현황 · 상담 대시보드와 같은 숫자 (문의일 기준)</span></h3><div id="exFlow"></div></div>
         <div class="grid g2">
           <div class="card"><h3>매출 · 고객 추이 <span id="exSerSub"></span></h3><div id="exSeries"></div></div>
           <div class="card"><h3>채널 묶음별 <span id="exGrpBasis"></span> <span>순매출 · 비중 · 직전 기간 대비 · 주문 · 식별 고객 (오픈마켓은 안심번호라 고객을 셀 수 없음)</span></h3><div id="exGroups"></div></div>
@@ -2260,6 +2265,7 @@ button[role=radio][aria-checked=true]::before,button[role=radio].on::before{bord
             <p class="note" style="margin:8px 0 0">연한 막대 = 문의 · 진한 막대 = 구매 · 초록 숫자 = 구매 금액. 이어진 상담은 한 건으로 셉니다.</p></div>
           <div class="card"><h3>채널별 <span class="sub">문의 · 구매 · 성공률 · 누르면 그 채널의 문의 목록</span></h3><div id="cdChan"></div></div>
         </div>
+        <div class="card"><h3>유입 매체별 <span class="sub">인스타그램 · 페이스북 · 네이버 · 구글 · 유튜브 … 광고 · 검색으로 추적되는 문의만 · 연한 막대 = 문의 · 진한 막대 = 구매</span></h3><div id="cdMedia"></div></div>
         <div class="card">
           <h3>표로 보기 <span class="sub">상담센터 상담 현황과 같은 표 — 탭을 눌러 바꿉니다 · 채널 × 기간 칸을 누르면 그 문의 목록</span></h3>
           <div class="cd-tabs" id="cdTabs" role="tablist" aria-label="표 고르기"></div>
@@ -5541,18 +5547,21 @@ function exFlowRender(){ const box=$('exFlow'), fl=EX.flow, d=EX.d; if(!box||!d)
   const iq=d.inquiry||{}, tr=d.traffic||{}, lk=d.links||{}, sa=d.sales||{}, pv=d.sales_prev||{}; const pg=tr.pages||{}; const L=exCmpLbl();
   const pct=(a,b)=>exPctS(exPct(a,b)); const N=x=>Number(x)||0;
   const t=(EX.cs&&EX.cs.total)||null, tp=(EX.csp&&EX.csp.total)||{};
-  const s1=tr.has
-    ? `<div class="st"><small>유입 · 방문</small><b>${n(tr.sessions)}<u>세션</u></b>${exDl(tr.sessions,tr.prev_sessions,n,L)}${exKv([['구독 페이지',n(pg.subscribe_inquiry||0)],['견적서 페이지',n(pg.quote||0)],['문자 링크 클릭',n(lk.clicks)],['링크로 온 문의',n(iq.from_links)+'건']])}</div>`
-    : `<div class="st"><small>유입 · 문자 링크</small><b>${n(lk.clicks)}<u>클릭</u></b>${exDl(lk.clicks,lk.clicks_prev,n,L)}${exKv([['문자 발송',`${n(lk.sends)}건<em>이전 ${n(lk.sends_prev)}</em>`],['링크로 온 문의',`${n(iq.from_links)}건`]])}</div>`;
-  const s5=`<div class="st"><small>재구매 · 기간 안 구매 고객 중</small><b>${n(sa.repeat_buyers)}<u>명</u><s>${exPctS(sa.repeat_rate)}</s></b>${exDlPP(sa.repeat_rate,pv.repeat_rate,L)}${exKv([['구매 고객',n(sa.buyers)+'명'],['처음 산 고객',n(sa.new_buyers)+'명'],['재구매 고객 매출 비중',exPctS(sa.repeat_net_share)]])}</div>`;
+  /* v680 — 카드 이름: ① 유입 1등(유입처 / 외부 채널) ② 문의 ③ 문의 후 구매율 ④ 가망고객(상담 중) ⑤ 재구매 비율 */
+  const MA=cdMediaAgg(EX.cs&&EX.cs.routes), CH=((EX.cs&&EX.cs.channels)||[]).filter(x=>N(x.total)).slice().sort((a,b)=>N(b.total)-N(a.total)), ON=CH.filter(x=>!/^매장/.test(x.ch)), ST=CH.filter(x=>/^매장/.test(x.ch));
+  const c1=ON[0], m1=MA.ad[0], nm=(x,k)=>x?`${esc(x[k])}<em>${n(x.total)}건</em>`:'<em>없음</em>';
+  const s1=`<div class="st"><small>① 유입 1등<em>유입처 / 외부 채널</em></small><b class="tx">${c1?esc(c1.ch):'온라인 문의 없음'}<i>/</i>${m1?esc(m1.l):'추적된 것 없음'}</b><span class="dl">${c1?`${esc(c1.ch)} ${n(c1.total)}건`:''}${c1&&m1?' · ':''}${m1?`${esc(m1.l)} ${n(m1.total)}건`:''}</span>${exKv([
+      ON[1]?['유입처 2등',nm(ON[1],'ch')]:null, MA.ad[1]?['외부 채널 2등',nm(MA.ad[1],'l')]:null, ST[0]?[esc(ST[0].ch),n(ST.reduce((z,x)=>z+N(x.total),0))+'건']:null,
+      tr.has?['홈페이지 방문',n(tr.sessions)+'세션']:null, ['문자 링크 클릭',`${n(lk.clicks)}<em>발송 ${n(lk.sends)}</em>`]])}</div>`;
+  const s5=`<div class="st"><small>⑤ 재구매 비율<em>기간 안 구매 고객 중</em></small><b>${exPctS(sa.repeat_rate)}<u>${n(sa.repeat_buyers)}명</u></b>${exDlPP(sa.repeat_rate,pv.repeat_rate,L)}${exKv([['구매 고객',n(sa.buyers)+'명'],['처음 산 고객',n(sa.new_buyers)+'명'],['재구매 고객 매출 비중',exPctS(sa.repeat_net_share)]])}</div>`;
   let mid, tbl='';
   if(t){ const o=cdSrc(t,'online'), s=cdSrc(t,'store'), op=cdSrc(tp,'online'), sp=cdSrc(tp,'store'); const wait=N(t.open)+N(t.hold);
     const pv2=(v,has)=>has?`<em>이전 ${n(v)}</em>`:'';
-    mid=`<div class="st"><small>문의</small><b>${n(t.total)}<u>건</u></b>${exDl(t.total,tp.total,n,L)}${exKv([['온라인 문의',`${n(o.total)}건${pv2(op.total,tp.total!=null)}`],['매장 입력',`${n(s.total)}건${pv2(sp.total,tp.total!=null)}`]])}</div><span class="ar" aria-hidden="true">→</span>
-    <div class="st buy"><small>구매 · 문의 중 산 것</small><b>${n(t.bought)}<u>건</u><s>${pct(t.bought,t.total)}</s></b>${exDlPP(exPct(t.bought,t.total),N(tp.total)?exPct(tp.bought,tp.total):null,L)}${exKv([['온라인 문의',`${n(o.bought)}건<em>${pct(o.bought,o.total)}</em>`],['매장 입력',`${n(s.bought)}건<em>${pct(s.bought,s.total)}</em>`],['구매 금액',wonK(t.amount||0)]])}</div><span class="sep" aria-hidden="true"></span>
-    <div class="st wait"><small>아직 진행 중 · 남은 기회</small><b>${n(wait)}<u>건</u><s>${pct(wait,t.total)}</s></b><span class="dl">문의 ${n(t.total)}건 중 결과 전</span>${exKv([['연락 전 · 상담 중',n(t.open)+'건'],['보류',n(t.hold)+'건'],['<span title="희망 금액을 적어 둔 고객 (판매 전)">금액등록</span>',`${n(t.quoted)}명<em>${wonK(t.qamount||0)}</em>`],['견적서 발행',`${n(iq.quotes)}건<em>보냄 ${n(iq.quotes_sent)}</em>`]])}</div>`;
-    tbl=exChanTbl(EX.cs.channels); }
-  else mid=`<div class="st"><small>문의</small><b>${n(iq.consults)}<u>건</u></b><span class="dl">상담 통계를 못 받았습니다 · 새로고침해 보세요</span>${exKv([['문의 고객',n(iq.people)+'명'],['견적서 발행',n(iq.quotes)+'건']])}</div><span class="sep" aria-hidden="true"></span>`;
+    mid=`<div class="st"><small>② 문의</small><b>${n(t.total)}<u>건</u></b>${exDl(t.total,tp.total,n,L)}${exKv([['온라인 문의',`${n(o.total)}건${pv2(op.total,tp.total!=null)}`],['매장 입력',`${n(s.total)}건${pv2(sp.total,tp.total!=null)}`]])}</div><span class="ar" aria-hidden="true">→</span>
+    <div class="st buy"><small>③ 문의 후 구매율<em>문의한 건 중 산 것</em></small><b>${pct(t.bought,t.total)}<u>${n(t.bought)}건 구매</u></b>${exDlPP(exPct(t.bought,t.total),N(tp.total)?exPct(tp.bought,tp.total):null,L)}${exKv([['온라인 문의',`${pct(o.bought,o.total)}<em>${n(o.bought)}건</em>`],['매장 입력',`${pct(s.bought,s.total)}<em>${n(s.bought)}건</em>`],['구매 금액',wonK(t.amount||0)]])}</div><span class="sep" aria-hidden="true"></span>
+    <div class="st wait"><small>④ 가망고객<em>상담 중</em></small><b>${n(wait)}<u>건</u><s>${pct(wait,t.total)}</s></b><span class="dl">문의 ${n(t.total)}건 중 아직 결과 전</span>${exKv([['연락 전 · 상담 중',n(t.open)+'건'],['보류',n(t.hold)+'건'],['<span title="희망 금액을 적어 둔 고객 (판매 전)">금액등록</span>',`${n(t.quoted)}명<em>${wonK(t.qamount||0)}</em>`],['견적서 발행',`${n(iq.quotes)}건<em>보냄 ${n(iq.quotes_sent)}</em>`]])}</div>`;
+    tbl=`<div class="exsub">외부 채널별 문의<span>인스타그램 · 페이스북 · 네이버 · 구글 … 광고 · 검색으로 추적되는 것만</span></div>${cdMediaHtml(EX.cs.routes)}<div class="exsub">유입처별<span>문의가 들어온 창구 · 문의 → 구매 → 가망고객</span></div>`+exChanTbl(EX.cs.channels); }
+  else mid=`<div class="st"><small>② 문의</small><b>${n(iq.consults)}<u>건</u></b><span class="dl">상담 통계를 못 받았습니다 · 새로고침해 보세요</span>${exKv([['문의 고객',n(iq.people)+'명'],['견적서 발행',n(iq.quotes)+'건']])}</div><span class="sep" aria-hidden="true"></span>`;
   const fs=fl&&fl.summary;
   box.innerHTML=`<div class="iff x2">${s1}<span class="ar" aria-hidden="true">→</span>${mid}${s5}</div>
   ${tbl}
@@ -6848,7 +6857,7 @@ async function setGasUrl(){
   $('dashFrame').src='about:blank'; loadDash();
 }
 let DASH_PAY=null, DASH_READY=false;
-const DASH_V='679';   /* 대시보드 iframe 주소의 판 — dash/index.html 을 바꾸면 올린다 (전엔 Date.now() 라 열 때마다 160KB 를 새로 받았다) */
+const DASH_V='680';   /* 대시보드 iframe 주소의 판 — dash/index.html 을 바꾸면 올린다 (전엔 Date.now() 라 열 때마다 160KB 를 새로 받았다) */
 window.addEventListener('message',e=>{ const t=e.data&&e.data.type;
   if(t==='dash-ready'){ DASH_READY=true; dpSet({frame:1}); dashSend(); }
   else if(t==='dash-rendered'){ dpDone(); }
@@ -8109,6 +8118,38 @@ function cdBars(Pd, fmtP){
 function cdPeriodRange(p){ p=String(p||''); if(/^\d{4}-\d{2}-\d{2}$/.test(p)) return {from:p,to:p};
   if(/^\d{4}-\d{2}$/.test(p)){ const [y,m]=p.split('-').map(Number); const last=new Date(y,m,0).getDate(); return {from:`${p}-01`,to:`${p}-${String(last).padStart(2,'0')}`}; }
   if(/^\d{4}$/.test(p)) return {from:`${p}-01-01`,to:`${p}-12-31`}; return {}; }
+/* 유입 매체 (v680 "네이버 인스타, 페이스북, 구글, 유튜브 · 추적되는 것만") — 유입경로 글자(routes[].r)에서 외부 채널을 읽는다. DB 는 그대로.
+   폼 문의는 끝 괄호 안(utm 소스/매체/캠페인 · 온 사이트 주소 · 우리 몰 안 자리)만 보고, 매장에서 적은 경로는 글자 전체를 본다 · 위에서부터 먼저 맞는 것
+   묶음 ad = 밖에서 온 것(보여 줌) · in = 우리 몰 · 홈페이지 안에서 누른 것 · off = 매장 · 지인 · no = 알 수 없음 */
+const CD_MEDIA=[
+  ['인스타그램','ad',/(^|[\/\s])(ig|insta|instagram)([\/_\s]|$)|instagram|인스타/i],
+  ['페이스북','ad',/(^|[\/\s])(fb|facebook)([\/_\s]|$)|facebook|페이스북/i],
+  ['메타 (인스타 · 페북)','ad',/(^|[\/\s])meta([\/_\s]|$)/i],
+  ['유튜브','ad',/youtube|youtu\.be|유튜브/i],
+  ['카카오','ad',/kakao|카카오/i],
+  ['검색광고','ad',/검색광고/],
+  ['네이버 · 구글 검색','ad',/네이버\s*[·ㆍ]\s*구글/],
+  ['네이버','ad',/naver|네이버/i],
+  ['구글','ad',/google|구글|demandgen/i],
+  ['블로그 · 카페','ad',/blog|bolg|블로그|카페|커뮤니티/i],
+  ['문자','ad',/crm_manual|(^|\/)(lms|sms)(\/|$)|문자/i],
+  ['우리 몰 · 홈페이지 안','in',/samsungsh\.co\.kr|samsungpmall|samsungsmall|samsungat\.co\.kr|sub_|goods_view|b2b_gate|\/lucky\/|쇼핑몰/i],
+  ['매장 · 지인','off',/간판|지나가다|현수막|기존고객|재방문|지인|소개|매장|행운권/],
+];
+function cdMediaOf(r){ r=String(r||'').trim(); if(!r||r==='(경로 없음)') return ['경로 기록 없음','no'];
+  const m=r.match(/\(([^()]*)\)\s*$/), k=m&&/(폼|신청서|이벤트)/.test(r.slice(0,m.index))?m[1]:r;
+  for(const x of CD_MEDIA) if(x[2].test(k)) return [x[0],x[1]];
+  if(/직접 유입/.test(k)||/(폼|신청서)$/.test(r)) return ['직접 들어옴 · 출처 모름','no'];
+  return ['기타','no']; }
+function cdMediaAgg(R){ const M={}; (R||[]).forEach(x=>{ const t=Number(x.total)||0; if(!t) return; const g=cdMediaOf(x.r), o=M[g[0]]||(M[g[0]]={l:g[0],g:g[1],total:0,bought:0,ch:{},det:{}});
+    o.total+=t; o.bought+=Number(x.bought)||0; o.ch[x.ch]=(o.ch[x.ch]||0)+t;
+    const m=String(x.r).match(/\(([^()]*)\)\s*$/), ps=m?m[1].split('/'):[], camp=ps.length>=3?ps.slice(2).join('/'):''; if(camp) o.det[camp]=(o.det[camp]||0)+t; });
+  const L=Object.values(M).sort((a,b)=>b.total-a.total); return {ad:L.filter(x=>x.g==='ad'), rest:L.filter(x=>x.g!=='ad'), all:L.reduce((s,x)=>s+x.total,0)}; }
+function cdMediaHtml(R){ const A=cdMediaAgg(R); if(!A.all) return '<div class="note" style="padding:18px;text-align:center">없음</div>';
+  const top=o=>Object.keys(o).sort((a,b)=>o[b]-o[a])[0]||'', adN=A.ad.reduce((s,x)=>s+x.total,0), pc=v=>(Math.round(1000*v/A.all)/10)+'%';
+  const bars=A.ad.length?cdHBars(A.ad.map(x=>({l:x.l,sub:top(x.det)?'캠페인 '+top(x.det):top(x.ch),total:x.total,bought:x.bought})),{limit:12,q:x=>`<b>${n(x.total)}</b>건 · 문의의 ${pc(x.total)} · 구매 ${n(x.bought)}`})
+    :'<div class="note" style="padding:14px 0">이 기간엔 광고 · 검색으로 추적된 문의가 없습니다</div>';
+  return bars+`<p class="cdmrest">추적된 문의 <b>${n(adN)}건</b> (전체 ${n(A.all)}건의 ${pc(adN)})${A.rest.length?' · 그 밖 — '+A.rest.map(x=>`${esc(x.l)} <b>${n(x.total)}</b>`).join(' · '):''}</p>`; }
 function cdHBars(rows, opt){ opt=opt||{}; const lim=opt.limit||10;
   if(!rows.length) return '<div class="note" style="padding:18px;text-align:center">없음</div>';
   const dr=x=>opt.drill?` data-drill="${esc(JSON.stringify(opt.drill(x)))}"`:'';
@@ -8193,6 +8234,7 @@ async function loadCdash(){
   $('cdPurSub').textContent=puN?`${n(puN)}건 · ${wonK(puTot)}`:'';
   $('cdPur').innerHTML=cdHBars(PU.map(x=>({l:x.pn,total:x.n,bought:0,amount:x.amount})),{limit:12,by:'amount',q:x=>`<b>${n(x.total)}건</b>${x.amount?` · <span style="color:#2E7D32">${esc(wonK(x.amount))}</span>`:' · 금액 없음'}`});
   $('cdHd').innerHTML=cdHBars(H.map(x=>({l:x.h,total:x.total,bought:x.bought,amount:x.amount})),{limit:12,drill:x=>({handler:x.l})});
+  if($('cdMedia')) $('cdMedia').innerHTML=cdMediaHtml(R);
   $('cdRoute').innerHTML=cdHBars(R.map(x=>({l:x.r,sub:x.ch,total:x.total,bought:x.bought})),{limit:12,drill:x=>({route:x.l,channel:x.sub,handler:hd})});
   const ps=Pd.map(x=>x.p), chs=[...new Set(CP.map(x=>x.ch))];
   const cell=(ch,p)=>{ const x=CP.find(y=>y.ch===ch&&y.p===p); return x?`${n(x.total)}${x.bought?` <b style="color:#1428A0">/ ${n(x.bought)}</b>`:''}`:'<span class="note">·</span>'; };
