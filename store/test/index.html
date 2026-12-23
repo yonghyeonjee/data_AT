@@ -1320,6 +1320,7 @@ html.fs-big .card h2{flex-direction:column;align-items:flex-start;gap:4px}
 .lk-stats div{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--surface-2)}
 .lk-stats b{display:block;font-size:calc(20px * var(--font-scale));line-height:1.2}
 .lk-stats span{font-size:calc(12px * var(--font-scale));color:var(--muted)}
+.lk-stats b small{font-size:calc(13px * var(--font-scale));font-weight:700;color:var(--muted)}
 .lk-links{display:flex;gap:8px;flex-wrap:wrap}
 .lk-links .btn{min-height:40px}
 .lk-row{display:flex;align-items:center;justify-content:space-between;gap:12px;border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-top:10px}
@@ -6320,11 +6321,14 @@ function lkRender(){
   const e=LK.event, s=LK.stats||{};
   $('lkGo').disabled=false; lkStDraw(); if(!document.querySelector('#lkGive .lk-sec.on')) lkWz(LK_WZ);
   $('lkSub').textContent=`${e.name} · ${lkMd(e.start_date)} ~ ${lkMd(e.end_date)} · 럭키드로우 추첨 ${lkMd(e.draw_date)||'미정'}${e.drawn?' · 추첨 끝':''}`;
+  /* 위 요약 4칸 = 오늘 · 전체(추첨 대상) · 상담 연결 · D-day (12월분 마감 12/31 · 1/1 부터는 추첨일 기준) */
+  const ymNow=new Date(Date.now()+9*36e5).toISOString().slice(0,7), decEnd=ymNow.slice(0,4)+'-12-31', inDec=ymNow.endsWith('-12');
   $('lkStats').innerHTML=[
-    [s.entrants||0,`참여 고객${s.entrants_today?' · 오늘 +'+s.entrants_today:''}`],
-    [e.drawn?'추첨 끝':(e.draw_date?lkDday(e.draw_date):'-'),`럭키드로우 추첨${e.draw_date?' · '+lkMd(e.draw_date):''}`],
-    [`${s.tickets||0}장`,`행운권${s.tickets_today?' · 오늘 +'+s.tickets_today:''} · 추첨 대상 고객 행운권 ${s.tickets_eligible||0}장`],
-    [`${s.eligible||0}명`,`추첨 대상 · 세부 내용 ${s.detail||0} · 멤버십 확인 ${s.member||0} · DPS 등록 필요 ${s.dps_need||0} · 구독 문의 ${s.consult_req||0}`]].map(([b,t])=>`<div><b>${esc(b)}</b><span>${esc(t)}</span></div>`).join('');
+    [`+${s.entrants_today||0}명`,'',`오늘 참여 · 행운권 +${s.tickets_today||0}장 · 상담 연결 +${s.consult_link_today||0}명`],
+    [`${s.entrants||0}명`,`추첨 대상 ${s.eligible||0}`,`전체 참여 · 행운권 ${s.tickets||0}장 (추첨 대상 ${s.tickets_eligible||0}장)${(s.by_src||[]).length?' · 유입 '+s.by_src.slice(0,4).map(x=>x[0]+' '+x[1]).join(' · '):''}`],
+    [`${s.consult_link||0}명`,'',`상담 연결 · 상담 완료 · 구매 예약 행운권 또는 구독 문의 (행운권) ${s.consult_req||0}`],
+    [e.drawn?'추첨 끝':(e.draw_date?lkDday(e.draw_date):'-'),!e.drawn&&inDec?`12월 ${lkDday(decEnd)}`:'',`추첨 ${lkMd(e.draw_date)||'미정'}${inDec?` · 12월분(상담 완료 · 구매 예약) ${lkMd(decEnd)} 마감`:''}`]
+  ].map(([b,m,t])=>`<div><b>${esc(b)}${m?` <small>${esc(m)}</small>`:''}</b><span>${esc(t)}</span></div>`).join('');
   const rows=LK.rows||[], tot=Number(LK.total)||0;
   lkFltInit(); $('lk_flt').querySelector('[data-v="win"]').classList.toggle('hidden',!e.drawn);
   segPick('lk_flt',LK_FLT); segCount('lk_flt',LK.counts||{}); lkOwnOpts();

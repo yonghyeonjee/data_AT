@@ -6434,6 +6434,9 @@ function lkaRender(){
   const giftCost=(Number(g.gift_unit)||0)*(s.entrants||0);
   const drawCost=(e.draw_prizes||[]).reduce((a,p)=>a+Number(p.value||0)*Number(p.qty||1),0);
   const cost=giftCost+drawCost, bud=Number(g.budget)||0;
+  /* 실제로 나간 경품 = 당첨 행운권 중 [지급] 처리된 것 (추첨 전이면 0) · 사은품은 지급 기록이 없어 예상치만 */
+  const pzVal=rk=>Number(((e.draw_prizes||[]).find(p=>Number(p.rank)===Number(rk))||{}).value||0);
+  const paid=(D.rows||[]).reduce((a,r)=>a+(r.tickets||[]).filter(t=>t.rank>0&&t.redeemed_at&&!t.void).reduce((x,t)=>x+pzVal(t.rank),0),0);
   const kpi=(t,v,sub,pct)=>`<div class="kpi"><div class="t">${t}</div><div class="v">${v}</div><div class="s">${sub||''}</div>${pct!=null?`<div class="lka-bar"><i style="width:${Math.min(100,pct)}%"></i></div>`:''}</div>`;
   const bc=s.by_channel||{}, bm=s.by_month||{};
   $('lkaKpi').innerHTML=
@@ -6441,18 +6444,22 @@ function lkaRender(){
     +kpi('추첨 대상',`${lkaWon(s.eligible)} 명`,`세부 내용 ${s.detail||0} · 멤버십 확인 ${s.member||0} · 마케팅 동의 ${s.marketing_ok||0}`,s.entrants?(s.eligible||0)/s.entrants*100:null)
     +kpi('행운권',`${lkaWon(s.tickets)}장`,`오늘 +${s.tickets_today||0} · 추첨 대상 ${lkaWon(s.tickets_eligible)}장 · `+(Object.entries(bm).sort().map(([k,v])=>`${esc(String(k).slice(5).replace(/^0/,''))}월 ${Object.values(v||{}).reduce((x,y)=>x+Number(y||0),0)}장`).join(' · ')||'-'),e.expect_tickets?(s.tickets||0)/e.expect_tickets*100:null)
     +kpi('멤버십 · 구독 문의',`${lkaWon(s.dps_need)} 명`,`DPS 등록 필요 · 처리함 ${s.dps_done||0} · 구독 문의 (행운권) ${s.consult_req||0}`)
-    +kpi('예상 경품 비용',`${lkaWon(cost)}원`,`예산 ${lkaWon(bud)}원${bud?` · ${Math.round(cost/bud*100)}%`:''}`,bud?cost/bud*100:null);
+    +kpi('예상 경품 비용',`${lkaWon(cost)}원`,`예산 ${lkaWon(bud)}원${bud?` · ${Math.round(cost/bud*100)}%`:''} · ${e.drawn_at?`경품 지급 처리 ${lkaWon(paid)}원`:'추첨 전 · 경품 지급 0원'}`,bud?cost/bud*100:null);
   $('lkaCost').innerHTML=`부여 규칙 ${(e.rules||[]).filter(r=>r.on!==false).map(r=>`${esc(r.label)} ${r.n}장${r.from?` (${Number(String(r.from).slice(5,7))}월부터)`:''}${r.once?' (행사 중 1번)':''}`).join(' · ')} (그 외 달마다 1번) · 사은품 ${lkaWon(giftCost)} (참여 ${lkaWon(s.entrants)}명 × ${lkaWon(g.gift_unit)}) · 행운권 경품 ${lkaWon(drawCost)} · 추가 기대 매출 목표 ${lkaWon(g.sales)}원`;
   /* 추첨 */
   const ws=P.winners||[];
   $('lkaDrawSub').textContent=e.draw_date?`${e.draw_date} 추첨 예정`:'추첨일 미정';
   let h=`<p class="note" style="margin:0 0 10px">추첨 대상 고객 <b>${lkaWon(s.eligible)}명</b>의 행운권 <b>${lkaWon(s.tickets_eligible)}장</b>으로 추첨 (전체 ${lkaWon(s.tickets)}장 중) · 1인 1경품 · 추첨 대상 = ${lkaNeedTxt(e.need)}</p>`;
   if(e.drawn_at){
-    h+=`<div class="callout">추첨 끝 — ${lkaWhen(e.drawn_at)} · ${esc(e.drawn_by||'')}. 매장 화면에서 <b>추첨 발표 화면</b>을 열고 [발표 시작]을 누르면 5등부터 공개됩니다.</div>`
+    h+=`<div class="callout">추첨 끝 — ${lkaWhen(e.drawn_at)} · ${esc(e.drawn_by||'')}. 추첨 발표 화면(관리자 로그인 필요)의 <b>[5등 추첨]</b> 단추 또는 스페이스 키로 5등부터 1등까지 한 등수씩 공개 · 공개 창은 X 또는 Esc 로 닫고 다음 등수.</div>`
       +`<div class="lka-win">${ws.map(w=>`<div><b>${w.rank}등</b> ${esc(w.label||'')}<br><span class="mono">${lkaNo(w.no)}</span> · ${esc(w.name)} · ${esc(w.phone4)}</div>`).join('')}</div>`
       +(D.can_edit?`<div class="filters" style="margin-top:10px"><button class="btn sm ghost" onclick="lkaReset()">추첨 되돌리기</button><span class="note">경품을 하나라도 드렸으면 되돌릴 수 없습니다</span></div>`:'');
   } else if(D.can_edit){
-    h+=`<div class="filters"><button class="btn" onclick="lkaRun()" ${s.tickets_eligible?'':'disabled'}>추첨하기</button><span class="note">누르는 순간 결과가 정해지고 고객 화면·발표 화면에 나옵니다. 발표 화면을 먼저 켜 두면 바로 발표가 시작됩니다.</span></div>`;
+    h+=`<div class="filters"><button class="btn" onclick="lkaRun()" ${s.tickets_eligible?'':'disabled'}>추첨하기</button><span class="note">누르는 순간 당첨 결과 확정 · 고객 화면(내 행운권 확인)에도 바로 표시 — 발표 직전에 누르기</span></div>`
+      +`<ol class="note" style="margin:10px 0 0;padding-left:20px;line-height:1.8"><li><b>매장 TV 준비</b> — TV 브라우저에서 이 관리자 화면 로그인 → 위 <b>[추첨 발표 화면 ↗]</b> → [전체 화면] (발표 화면은 관리자 로그인한 브라우저에서만 열림)</li>`
+      +`<li><b>[추첨하기]</b> — 추첨 대상 고객의 행운권 전부에서 등수마다 무작위 1장 · 1인 1경품 (한 번 당첨된 고객의 다른 행운권은 제외) · 시험 번호 제외</li>`
+      +`<li><b>발표</b> — 발표 화면에 [5등 추첨] 단추가 나타남(자동 시작 없음) → 단추 또는 스페이스 키로 5등부터 1등까지 한 등수씩 공개 · 공개 창은 X 또는 Esc 로 닫고 다음 등수</li>`
+      +`<li><b>발표 뒤</b> — 아래 당첨 목록으로 당첨 고객 연락 · 경품 드린 뒤 [지급] 처리</li></ol>`;
   } else h+='<p class="note">추첨은 관리자만 할 수 있습니다.</p>';
   $('lkaDrawBody').innerHTML=h;
   /* 참여 고객 */
