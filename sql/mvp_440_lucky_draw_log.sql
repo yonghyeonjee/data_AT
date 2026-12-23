@@ -1,4 +1,4 @@
--- mvp_438 행운권 추첨 기록 — 추첨 · 발표 · 되돌리기를 그때그때 DB(ev.draw_log)에 남기고 잔디 행운권 방(jandi_lucky)에 카드
+-- mvp_440 행운권 추첨 기록 — 추첨 · 발표 · 되돌리기를 그때그때 DB(ev.draw_log)에 남기고 잔디 행운권 방(jandi_lucky)에 카드
 --   추첨(fn_lucky_draw_run · 관리자 [추첨하기])  → 당첨 줄마다 'draw' 기록 + 카드 1장 (당첨자 이름은 넣지 않음 — 매장 발표 전이라)
 --   발표(fn_lucky_announce · 추첨 발표 화면에서 등수 결과가 열릴 때) → 그 등수 당첨 줄마다 'announce' 기록 + 카드 1장
 --       같은 추첨의 같은 당첨을 두 번 발표해도(새로 고침 · [처음부터]) 기록 · 카드는 처음 한 번만
@@ -22,23 +22,23 @@ create index if not exists draw_log_ticket_idx on ev.draw_log (ticket_id, kind);
 alter table ev.draw_log enable row level security;
 revoke all on ev.draw_log from public, anon, authenticated;
 revoke all on sequence ev.draw_log_id_seq from public, anon, authenticated;
-comment on table ev.draw_log is '행운권 추첨 기록 (mvp_438) — draw 추첨 · announce 발표 화면 공개 · reset 되돌리기';
+comment on table ev.draw_log is '행운권 추첨 기록 (mvp_440) — draw 추첨 · announce 발표 화면 공개 · reset 되돌리기';
 
 /* ── 잔디 카드 3종 (행운권 방) ── */
 insert into core.notify_rule (code, label, event, channel_code, enabled, template, cond, note, sort, connect, color) values
 ('lucky_drawn', '행운권 추첨 완료', 'lucky.drawn', 'jandi_lucky', true,
  '🎲 행운권 추첨 완료 · 당첨 {n}명 · {at}', '{}'::jsonb,
- '관리자 [추첨하기](fn_lucky_draw_run) 때 한 장 — 당첨자 이름은 매장 발표 전이라 넣지 않음 (mvp_438)', 68,
+ '관리자 [추첨하기](fn_lucky_draw_run) 때 한 장 — 당첨자 이름은 매장 발표 전이라 넣지 않음 (mvp_440)', 68,
  '[{"title":"🏆 경품","description":"{prizes}"},{"title":"👤 추첨","description":"{by} · 추첨 대상 고객 {ok_n}명 · 행운권 {t_n}장 · 1인 1경품"},{"title":"📺 발표","description":"당첨자는 매장 추첨 발표 화면에서 5등부터 공개 · 발표할 때마다 이 방에 카드 · [발표 기록 보기](https://db.samsungat.co.kr/store)"}]'::jsonb,
  '#1428A0'),
 ('lucky_announce', '행운권 당첨 발표', 'lucky.announce', 'jandi_lucky', true,
  '🎉 {rank}등 당첨 발표 · {prize} · 행운권 No.{no}', '{}'::jsonb,
- '추첨 발표 화면에서 등수 결과가 열릴 때(fn_lucky_announce) — 같은 당첨은 처음 한 번만 (mvp_438)', 69,
+ '추첨 발표 화면에서 등수 결과가 열릴 때(fn_lucky_announce) — 같은 당첨은 처음 한 번만 (mvp_440)', 69,
  '[{"title":"👤 당첨 고객","description":"{name} 고객님 · 뒷번호 {p4} · 행운권 {tk}장 중 1장"},{"title":"🕒 발표","description":"{at} · 발표 화면 {by}"},{"title":"📋 다음","description":"{left} · 경품 안내 연락 · [당첨자 보기](https://db.samsungat.co.kr/store)"}]'::jsonb,
  '#B5141F'),
 ('lucky_reset', '행운권 추첨 되돌림', 'lucky.reset', 'jandi_lucky', true,
  '↩️ 행운권 추첨 되돌림 · {at}', '{}'::jsonb,
- '관리자 [다시 추첨](fn_lucky_draw_reset) 때 한 장 (mvp_438)', 70,
+ '관리자 [다시 추첨](fn_lucky_draw_reset) 때 한 장 (mvp_440)', 70,
  '[{"title":"👤 되돌림","description":"{by} · 되돌린 당첨 {n}명 · 발표된 등수 {ann}개 · 다시 추첨할 수 있음"}]'::jsonb,
  '#6B7280')
 on conflict (code) do update set label=excluded.label, event=excluded.event, channel_code=excluded.channel_code, enabled=excluded.enabled,
