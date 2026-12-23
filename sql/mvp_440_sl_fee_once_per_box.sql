@@ -1,0 +1,15 @@
+-- mvp_440 (2026-12-23) 주문서 배송료 = 택배 한 번에 한 번 — DB 에는 이미 적용됨 (MCP)
+-- 원본: core.fn_src_backup tag = 'before mvp_440' (core.f_sl_fee · language sql)
+-- 왜: 고도몰 B2B·E스토어 등은 상품마다 주문번호가 따로 오고 줄마다 배송비 3,000원이 다시 적혀 와
+--     같은 상자(같은 송장 · 같은 샵링커 묶음배송 번호)인데 배송료가 2~3번 들어갔다 (12/01~12/22 9묶음 · 10/01 부터 31주문)
+-- 규칙 (core.f_sl_fee(p_order_no) · plpgsql — sql 판은 부를 때마다 계획을 다시 짜 10배 느렸다):
+--   묶음 = 같은 몰(channel_name) 이고 주문 시각 ±3일 안에서
+--          같은 주문번호 · 같은 송장(숫자만 비교 · 8자리↑ — '삼성물류배송예정' 같은 글은 송장 아님) · 같은 ship_no(전화번호 모양 제외)
+--   배송료 = 1/n 로 쪼개 온 몰(app_setting sl_fee_split_malls · 기본 SSG) 또는 500원 단위가 아닌 조각이 있으면 조각 합 하나,
+--            그 밖은 가장 큰 값 하나 · 착불·수취인부담(sl_fee_skip_types)은 0
+--   묶음 안 가장 작은 주문번호(carrier)에만 싣고 나머지 주문은 0 · 응답에 carrier · group_orders 추가
+-- 색인: orders_sl_trkd_idx (숫자만 송장) · orders_sl_shipno_idx (ship_no) — 둘 다 where source='shoplinker'
+-- pii.f_go_d_1 의 f_sl_fee 치환 지점 "nullif(btrim(o.raw_payload->>'ship_no'),'') shp" 은 본문에 그대로 둠
+-- 확인: 12/09 B2B 3주문 3,000/0/0 · SSG 조각 1258+1742 = 3,000 그대로 · 12/08(발행분) 변화 없음 · 바뀐 주문 31 전부 같은 수집일·같은 몰
+--       12월 전 주문 배송료 계산 0.3초 → 0.77초 · f_sl_range 하루 0.45초
+-- 되돌리기: fn_src_backup 'before mvp_440' 의 src 를 execute
