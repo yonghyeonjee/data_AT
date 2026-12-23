@@ -984,6 +984,7 @@ details.salebox>summary .hint{margin-left:0;flex-basis:100%;padding-left:18px}
 details.orgrp{border:1px solid #D6DAF2;border-radius:12px;margin:10px 0;background:#fff}summary.orgh{display:flex;gap:6px 12px;flex-wrap:wrap;align-items:center;padding:10px 14px;cursor:pointer;min-height:44px;background:#F5F6FC;border-radius:12px;list-style:none}summary.orgh::-webkit-details-marker{display:none}summary.orgh::before{content:'▸';color:#6B7280}details[open]>summary.orgh::before{content:'▾'}details[open]>summary.orgh{border-radius:12px 12px 0 0;border-bottom:1px solid #E3E6F3}
 .orgh b.d{font-size:calc(15px * var(--font-scale));color:#141A44}.orgh .no{font-weight:800;color:#141A44;font-variant-numeric:tabular-nums}.orgh .orgv .ecv{margin:0 4px 0 0}.orgh .cnt{color:#4A5275;font-size:calc(13px * var(--font-scale))}.orgh .cnt i{font-style:normal;font-weight:700}.orgh .cnt i.ok{color:#0B6B47}.orgh .cnt i.warn{color:#8A5A00}.orgh .cnt i.bad{color:#B42318}.orgh .amt{margin-left:auto;color:#2B3A9E}.orgrp>.item{margin:0 12px}
 #slQuickCard .sl-flt{display:none}#slQuickCard.fltopen .sl-flt{display:flex}.sl-fltbtn{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 14px;border:1px solid #D6DAEA;border-radius:10px;background:#F5F6FC;color:#141A44;font-weight:700;font-size:calc(13px * var(--font-scale));cursor:pointer;margin:6px 0 12px}.sl-fltbtn small{font-weight:500;color:#4A5275}.sl-pickhint{display:none;padding:18px 16px;border:1px dashed #C9CED8;border-radius:12px;background:#FAFBFE;color:#4A5275;font-size:calc(13.5px * var(--font-scale));text-align:center}.sl-pickhint b{color:#141A44}#slQuickCard.dayon>.note-in,#slQuickCard.dayon>#sl_rng{display:none}#slQuickCard.pick #sl_rows,#slQuickCard.pick .oc-sum,#slQuickCard.pick .ox-act,#slQuickCard.pick .ox-acthint,#slQuickCard.pick #sl_skip,#slQuickCard.pick .ox-cnote{display:none!important}#slQuickCard.pick .sl-pickhint{display:block}
+.or-back{display:inline-flex;align-items:center;min-height:40px;padding:0 14px;margin:0 0 10px;border:1px solid #C9CED8;border-radius:10px;background:#fff;color:#141A44;font-weight:700;font-size:calc(13.5px * var(--font-scale));cursor:pointer}.or-back:hover{background:#F5F6FC}.or-back.hidden{display:none}
 .ox-ecbar{flex-basis:100%;display:flex;align-items:center;gap:10px 16px;flex-wrap:wrap;background:#F7F4FC;border:1px solid #D9CCEE;border-radius:12px;padding:12px 14px;margin-top:6px}
 .ox-ecbar .ecb-l{display:flex;flex-direction:column;min-width:130px;gap:2px}.ox-ecbar .ecb-l>b{color:#4A2380;font-size:calc(15px * var(--font-scale));font-weight:800}.ox-ecbar .ecb-l small{color:#6B5A86;font-size:calc(12.5px * var(--font-scale))}.ox-ecbar .ecb-l small b{color:#3B2266}
 .ox-ecbar .ecb-m{flex:1 1 300px;font-size:calc(13.5px * var(--font-scale));color:#2A2F4A;line-height:1.9}
@@ -3057,6 +3058,7 @@ try{ if(localStorage.getItem('staff_code') && (sessionStorage.getItem('st_open')
         <span class="chips" id="or_days"><button type="button" data-k="today" onclick="orFltDay('today')">오늘</button><button type="button" data-k="yday" onclick="orFltDay('yday')">어제</button><button type="button" data-k="week" onclick="orFltDay('week')">지난 1주일</button><button type="button" data-k="month" class="on" onclick="orFltDay('month')">지난 한 달</button><button type="button" data-k="all" onclick="orFltDay('all')">전체</button></span>
         <input type="search" id="or_q" placeholder="주문번호 · 전표 번호 · 채널" oninput="orFltQ()">
       </div>
+      <button type="button" class="or-back hidden" id="orBackBtn" onclick="oxBack()">← 주문서 발송으로 돌아가기</button>
       <div class="or-sub" role="tablist"><button type="button" role="tab" data-s="chk" onclick="orSub('chk')">발송 확인 <i id="or_sub_n"></i></button><button type="button" role="tab" data-s="list" onclick="orSub('list')">발송 내역</button></div>
       <div id="or_issues" class="or-iss"></div>
       <div id="or_recent"></div>
@@ -4458,7 +4460,7 @@ function ecSend(o){
 
 /* ═══ 주문서 전용 화면 : 탭 (발송 · 발송 현황 · 코드 데이터) ═══ */
 let OX_CODE=null, OX_CODE_N=120;
-function oxTab(t){ try{ oxExtOnTab(); }catch(e){}
+function oxTab(t){ if(t!=='status'){ const b=$('orBackBtn'); if(b) b.classList.add('hidden'); } try{ oxExtOnTab(); }catch(e){}
   if(!['send','status','code'].includes(t)) t='send';
   document.querySelectorAll('.ox-tabs button').forEach(b=>{ const on=b.dataset.t===t; b.classList.toggle('on',on); b.setAttribute('aria-selected',on?'true':'false'); });
   ['send','status','code'].forEach(k=>{ const el=$('ox-'+k); if(el) el.classList.toggle('hidden',k!==t); });
@@ -4858,20 +4860,21 @@ async function oxItemPop(items){ items=items||oxNewSl(); if(!items.length) retur
        <td class="ir-p">${esc(String(r.x.product||'').replace(/^[\s┗]+/,'').slice(0,70))}<small>주문 ${r.x.n}줄${r.x.option?' · '+esc(String(r.x.option).slice(0,30)):''}</small></td>
        <td><div class="ir-cd"><select class="in ir-pf">${PF.map(p=>`<option${p===r.pf?' selected':''}>${p}</option>`).join('')}</select><input class="in ir-code" value="${esc(r.code)}" maxlength="11"></div></td>
        <td><input class="in ir-name" value="${esc(r.name)}" maxlength="100"></td><td><input class="in ir-spec" value="" maxlength="100" placeholder="(비움)"></td><td class="ir-res"><button type="button" class="btn sm ghost ir-no" title="이 상품은 이카운트 주문서에 올리지 않습니다">주문서로 등록 안 함</button></td></tr>`).join('')}</tbody></table>
-     <p class="ir-nohint">이카운트에 올리지 않는 상품(사은품·서비스 등)은 <b>[주문서로 등록 안 함]</b> — 이 모델은 앞으로 주문서에서 빠집니다 (코드 맞추기 화면에서 되돌림)</p>
+     <p class="ir-nohint">이카운트에 올리지 않는 상품(사은품·서비스 등)은 <b>[주문서로 등록 안 함]</b> — 이 모델은 앞으로 주문서에서 빠집니다 (코드 맞추기 화면에서 되돌림) · 모델명이 없는 상품은 <b>같은 상품명</b>이 빠집니다</p>
     </div>
    </div>
    <div class="ft"><small id="ir_msg">이카운트에 먼저 등록하고, 성공한 품목만 데이터센터에 넣습니다 (1분 안)</small><span style="flex:1"></span><button type="button" class="btn sm ghost" data-x="1">닫기</button><button type="button" class="btn sm" id="ir_go">선택한 품목 등록</button></div></div>`;
   document.body.appendChild(mask);
   mask.querySelector('[data-x]').onclick=close;
   mask.querySelectorAll('.ir-no').forEach(btn=>{ let arm=false; btn.onclick=async()=>{ const tr=btn.closest('tr'); const r=rows[+tr.dataset.i]; const ms=[...new Set([r.x.model,r.x.mc].map(v=>String(v||'').trim()).filter(Boolean))];
-      if(!ms.length) return toast('모델명이 없어 여기서 뺄 수 없습니다 — 코드 맞추기 화면에서 [발행 안 함]으로 지정하세요','bad');
+      const pn=String(r.x.product||'').trim(); /* v663 (mvp_432) 모델명이 없으면 샵링커 상품명으로 뺀다 */
+      if(!ms.length&&!pn) return toast('모델명도 상품명도 없어 뺄 수 없습니다','bad');
       if(!arm){ arm=true; btn.textContent='한 번 더 누르면 등록 안 함'; btn.classList.add('warn'); setTimeout(()=>{ if(arm){ arm=false; btn.textContent='주문서로 등록 안 함'; btn.classList.remove('warn'); } },6000); return; }
       arm=false; btn.disabled=true; btn.textContent='저장 중…';
-      try{ await rpc('fn_store_code_noorder',{p_code:CODE,p_models:ms,p_on:true}); }catch(e){ toast(String(e.message||e),'bad'); btn.disabled=false; btn.textContent='주문서로 등록 안 함'; btn.classList.remove('warn'); return; }
+      try{ if(ms.length) await rpc('fn_store_code_noorder',{p_code:CODE,p_models:ms,p_on:true}); else await rpc('fn_store_code_noorder_name',{p_code:CODE,p_names:[pn],p_on:true}); }catch(e){ toast(String(e.message||e),'bad'); btn.disabled=false; btn.textContent='주문서로 등록 안 함'; btn.classList.remove('warn'); return; }
       tr.classList.add('ir-off'); const on=tr.querySelector('.ir-on'); on.checked=false; tr.querySelectorAll('input,select').forEach(el=>el.disabled=true);
       tr.querySelector('.ir-res').innerHTML='<span class="st">등록 안 함</span><small>이카운트에 안 올림</small>';
-      toast(ms[0]+' — 주문서로 등록하지 않습니다 · 발송 목록을 다시 읽습니다','ok'); if(typeof loadSlList==='function') loadSlList(); }; });
+      toast((ms[0]||pn.replace(/^[\s┗]+/,'').slice(0,30))+' — 주문서로 등록하지 않습니다'+(ms.length?'':' (상품명 기준)')+' · 발송 목록을 다시 읽습니다','ok'); if(typeof loadSlList==='function') loadSlList(); }; });
   mask.querySelectorAll('.ir-pf').forEach(sel=>sel.onchange=()=>{ const tr=sel.closest('tr'); tr.querySelector('.ir-code').value=nextOf(sel.value); });
   let armed=false; const go=mask.querySelector('#ir_go');
   go.onclick=async()=>{ const pick=[...mask.querySelectorAll('tbody tr')].filter(tr=>tr.querySelector('.ir-on').checked).map(tr=>({code:tr.querySelector('.ir-code').value.trim().toUpperCase(),name:tr.querySelector('.ir-name').value.trim(),spec:tr.querySelector('.ir-spec').value.trim(),tr}));
@@ -5070,7 +5073,9 @@ function oxIssv(){ const el=$('ox_issv'); const L=(OX_ISS_ROWS||[]).filter(x=>x.
   const et=v.ec?(v.ec.ok?'<span class="ecv ok">✔ 이카운트 금액 일치</span>':'<span class="ecv bad">✖ 이카운트와 다름</span>'):'<span class="ecv">이카운트 확인 전</span>';
   OX_ISSV_H=`<span class="ecb-k">${sel?esc(String(r.io_date||'').slice(5).replace('-','/'))+' 수집 발행':'마지막 발행'}</span> <b class="ecb-no">${esc(r.ec_no||ecNo(r.slip))}</b> <b class="ecb-amt">${Number(r.total||0).toLocaleString()}원</b><br>${vt} ${et} ${r.confirmed_by?'<span class="ecv ok">✔ 담당자 확인</span>':'<span class="ecv warn">담당자 확인 전</span>'}${sel?` <button type="button" class="ecb-x" onclick="oxIssPick('')">마지막 발행 보기</button>`:''}`;
   if(el) el.innerHTML=OX_ISSV_H; }
-function oxIssGo(){ /* v630 이 상자의 전표 수집일로 기간을 맞춰 연다 (발송 현황은 수집일 기준) */
+var OX_BACK=false;
+function oxBack(){ OX_BACK=false; const b=$('orBackBtn'); if(b) b.classList.add('hidden'); oxTab('send'); window.scrollTo({top:0,behavior:'smooth'}); }
+function oxIssGo(){ OX_BACK=true; { const b=$('orBackBtn'); if(b) b.classList.remove('hidden'); } /* v630 이 상자의 전표 수집일로 기간을 맞춰 연다 (발송 현황은 수집일 기준) */
   const r=window.__lastIss, day=r?String(r.io_date||r.at||'').slice(0,10):'';
   if(/^\d{4}-\d{2}-\d{2}$/.test(day)){ const f=$('or_from'), t=$('or_to'); if(f&&t){ f.value=day; t.value=day; } const q=$('or_q'); if(q) q.value='';
     document.querySelectorAll('#or_days button').forEach(b=>b.classList.remove('on')); OR_LIMIT=300; }
