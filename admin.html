@@ -891,6 +891,19 @@ main:has(#v-dash:not(.hidden))>header{height:44px}
 .cvr-card .cvr{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;padding:8px 0;border-top:1px solid var(--line);font-size:calc(13.5px * var(--font-scale))}
 .cvr-card .cvr .nm{min-width:4.4em;font-weight:700} .cvr-card .cvr .ct{color:var(--ink-2);font-variant-numeric:tabular-nums} .cvr-card .cvr .ct b{color:var(--ink)}
 .cvr-card .cvr .pc{margin-left:auto;font-weight:800;font-variant-numeric:tabular-nums} .cvr-card .cvr .sub{flex-basis:100%;font-size:.9em;color:var(--muted)}
+/* 상담 대시보드 요약 줄 · 탭 표 — 상담센터(store.html .st-fail · .slt tr.stsrc)와 같은 모양 */
+.s-on{color:#1A56B0} .s-st{color:#0F766E}
+.cd-lines{margin:0 0 16px;display:flex;flex-direction:column;gap:7px;font-size:calc(12.5px * var(--font-scale));color:var(--muted)}
+.cd-lines>div{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:baseline;justify-content:space-between} .cd-lines b{color:var(--ink)} .cd-lines .s-on b{color:#1A56B0} .cd-lines .s-st b{color:#0F766E} .cd-lines .r{text-align:right} .cd-lines small{font-weight:400}
+.cd-tabs{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}
+.cd-tabs button{border:1px solid var(--line-2);background:var(--surface);color:var(--ink-2);font-size:calc(12.5px * var(--font-scale));font-weight:600;padding:6px 13px;border-radius:99px;cursor:pointer;min-height:40px;white-space:nowrap}
+.cd-tabs button.on{background:var(--navy);border-color:var(--navy);color:#fff} .cd-tabs button i{font-style:normal;opacity:.75;margin-left:4px;font-weight:500}
+.cdt td small.cd-mini{display:block;font-weight:600;font-size:.82em;white-space:nowrap}
+.cdt tr.cdm td{font-weight:700;border-bottom-color:#EEF0F4}
+.cdt tr.cds td{font-size:calc(12px * var(--font-scale));padding-top:6px;padding-bottom:6px;border-bottom-color:#EEF0F4}
+.cdt tr.cds td:first-child{padding-left:22px;white-space:nowrap;font-weight:600}
+.cdt tr.cds.on td{background:#F3F7FF;color:#1A56B0} .cdt tr.cds.st td{background:#F1FAF7;color:#0F766E;border-bottom:1px solid var(--line)}
+.cdt tr.cds.z td{color:#A3ABB8;font-weight:400}
 .lka-top{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px;margin:0 0 12px}
 .lka-top div{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--surface-2)}
 .lka-top b{display:block;font-size:calc(20px * var(--font-scale));line-height:1.2} .lka-top b small{font-size:calc(13px * var(--font-scale));font-weight:700;color:var(--muted)}
@@ -2223,10 +2236,19 @@ button[role=radio][aria-checked=true]::before,button[role=radio].on::before{bord
         </div>
         <div class="mkpis" id="cdKpi"></div>
         <div id="cdConv"></div>
+        <div id="cdLines"></div>
         <div class="cdg">
           <div class="card"><h3>기간별 문의 → 구매 <span class="sub" id="cdTrendSub"></span></h3><div id="cdTrend"></div>
             <p class="note" style="margin:8px 0 0">연한 막대 = 문의 · 진한 막대 = 구매 · 초록 숫자 = 구매 금액. 이어진 상담은 한 건으로 셉니다.</p></div>
           <div class="card"><h3>채널별 <span class="sub">문의 · 구매 · 성공률 · 누르면 그 채널의 문의 목록</span></h3><div id="cdChan"></div></div>
+        </div>
+        <div class="card">
+          <h3>표로 보기 <span class="sub">상담센터 상담 현황과 같은 표 — 탭을 눌러 바꿉니다 · 채널 × 기간 칸을 누르면 그 문의 목록</span></h3>
+          <div class="cd-tabs" id="cdTabs" role="tablist" aria-label="표 고르기"></div>
+          <div id="cdPane"></div>
+          <div id="cdTable" class="hidden"></div>
+        </div>
+        <div class="cdg">
           <div class="card"><h3>문의 유형 <span class="sub">구매 목적 — 혼수·입주·이사 · 구독 · 소모품 · 사업자 · 일반 제품</span></h3><div id="cdPurpose"></div>
             <p class="note" style="margin:8px 0 0">구독 폼의 구매 목적(신규구독·이사·입주·가전교체·혼수·신혼…) · 홈페이지 문의의 개인/사업자 · 폼 종류(소모품·렌탈, VMS·B2B) · 매장 상담의 문의 유형(구독·일시불) 순으로 읽습니다.</p></div>
           <div class="card"><h3>관심 제품 <span class="sub">문의 때 적은 카테고리 · 여러 개면 각각</span></h3><div id="cdInt"></div></div>
@@ -2234,10 +2256,6 @@ button[role=radio][aria-checked=true]::before,button[role=radio].on::before{bord
             <p class="note" style="margin:8px 0 0">금액은 연결된 판매 입력(같은 주문번호 합계)이 있으면 그 값, 없으면 상담에 적은 예상 금액입니다. '(제품 미기록)' 은 구매완료인데 제품을 안 적은 건.</p></div>
           <div class="card"><h3>담당자별 <span class="sub">문의 · 구매 · 금액</span></h3><div id="cdHd"></div></div>
           <div class="card"><h3>유입경로 <span class="sub">채널 안에서 어디서 왔나</span></h3><div id="cdRoute"></div></div>
-        </div>
-        <div class="card">
-          <h3>표로 보기 <span class="sub">채널 × 기간 · 칸을 누르면 그 채널·기간의 문의 목록</span></h3>
-          <div id="cdTable"></div>
         </div>
       </div>
 
@@ -8047,6 +8065,38 @@ function cvCard(t){ t=t||{}; if(!t.src) return '';
     +row('전체',Number(t.bought)||0,Number(t.total)||0,'전체 = 온라인 + 오프라인 · 구매 ÷ 문의 (문의일 기준)')
     +row('온라인',ob,Number(o.total)||0,'온라인 = 구독 문의·홈페이지 등 폼으로 들어온 문의 + 매장에서 입력했지만 고객이 온라인을 보고 온 상담. 구매 = 상담에서 판매완료 + DPS 판매 전표에 같은 고객(고객키·휴대폰 뒤 8자리)이 구매자 또는 인수자로 있는 것(문의 하루 전 ~ 180일 뒤)',`<span class="sub">상담 판매완료 ${n(ob-od)} · DPS 에서 확인 ${n(od)} (구매자·인수자)${sd?` · 문의 중 매장에서 '온라인 보고 왔다' ${n(sd)} 포함`:''}</span>`)
     +row('오프라인',Number(s.bought)||0,Number(s.total)||0,'오프라인 = 상담센터에서 직접 입력한 매장 상담 (온라인을 보고 왔다고 한 상담은 온라인 쪽)')+`</div>`; }
+/* 요약 줄 · 탭 표 — 상담센터(store) 상담 현황(loadStats)과 같은 구성. 값은 같은 f_consult_stats (src · quoted · dps_sales · methods). 상담센터 쪽을 바꾸면 여기도 같이 */
+let CD_TAB='period', CD_PANES=[];
+function cdSrc(x,k){ return (x&&x.src&&x.src[k])||{total:0,open:0,hold:0,done:0,reject:0,bought:0,quoted:0,rate:0}; }
+function cdLinesHtml(d){ const t=d.total||{}, DS=d.dps_sales||null, o=cdSrc(t,'online'), s=cdSrc(t,'store'), dps=Number(t.dps_bought)||0;
+  const said=k=>{ const v=Number(o[k]||0); return v>0?` <small>(매장에서 '온라인 보고 왔다' ${n(v)} 포함)</small>`:''; };
+  const nonbuy=(Number(t.hold)||0)+(Number(t.done)||0)+(Number(t.reject)||0);
+  return `<div class="cd-lines">`
+    +(t.src?`<div><span>문의 <b>${n(t.total||0)}</b>건 = <span class="s-on">온라인 문의 <b>${n(o.total)}</b>${said('said')}</span> · <span class="s-st">매장 입력 <b>${n(s.total)}</b></span></span><span class="r">구매 <b>${n(t.bought||0)}</b> = <span class="s-on">온라인 문의 <b>${n(o.bought)}</b>${said('said_bought')}${dps?` <small title="상담에는 구매로 안 적혔지만, 같은 고객(고객키·휴대폰 뒤 8자리 — DPS 구매자 또는 인수자)이 문의 하루 전 ~ 180일 뒤 DPS 판매 전표에 있는 온라인 문의">(DPS 에서 확인 ${n(dps)} 포함)</small>`:''}</span> · <span class="s-st">매장 입력 <b>${n(s.bought)}</b></span></span></div>`:'')
+    +(DS&&DS.n?`<div title="구매일 기준 — 고른 기간의 DPS 판매 전표 중, 판매일 180일 전 ~ 하루 뒤에 온라인 문의를 했던 고객(고객키·휴대폰 뒤 8자리 — 구매자 또는 인수자)의 판매"><span>이 기간 DPS 판매 중 <span class="s-on">온라인 문의 고객 구매 <b>${n(DS.n)}</b>건</span> (${n(DS.cust)}명 · ${won(DS.amount||0)}) = 이 기간에 문의 <b>${n(DS.same||0)}</b> · <b>지난 기간에 문의</b> ${n(DS.earlier||0)}</span><span class="r"><small>위 '구매'는 문의일 기준이라, 지난달 이전에 문의하고 이번에 산 고객은 여기서 셉니다</small></span></div>`:'')
+    +`<div><span>금액등록 <b>${n(t.quoted||0)}</b>명 = 희망 금액을 적어 둔 고객(아직 판매 전) · 희망 금액 합계 <b>${won(t.qamount||0)}</b></span></div>`
+    +`<div><span>비계약 <b>${n(nonbuy)}</b>건 = 보류 <b>${n(t.hold||0)}</b> · 완료(구매 없음) <b>${n(t.done||0)}</b> · 거절 <b>${n(t.reject||0)}</b></span><span class="r">진행 중 <b>${n(t.open||0)}</b> = 아직 새 문의이거나 상담 중</span></div></div>`; }
+function cdPanesBuild(d, grain, fmtP){ const Pd=d.periods||[], C=d.channels||[], H=d.handlers||[], R=d.routes||[], M=(d.methods||[]).filter(x=>x.m!=='미기록');
+  const pl=grain==='day'?'일':grain==='year'?'연':'월';
+  const th=k=>`<th>${k}</th><th class="num">문의</th><th class="num">진행중</th><th class="num">보류</th><th class="num">완료</th><th class="num">거절</th><th class="num" title="희망 금액을 적어 둔 고객 수 (판매 전)">금액등록</th><th class="num">구매</th><th class="num">성공률</th>`;
+  const rate=x=>x.rate!=null?x.rate+'%':(x.total?Math.round(100*x.bought/x.total)+'%':'-');
+  const mini=x=>x.src?`<small class="cd-mini"><span class="s-on">온라인 ${n(cdSrc(x,'online').total)}</span> · <span class="s-st">매장 ${n(cdSrc(x,'store').total)}</span></small>`:'';
+  const row=(k,x,cls,mn)=>`<tr${cls?` class="${cls}"`:''}><td>${esc(k)}</td><td class="num">${n(x.total||0)}${mn?mini(x):''}</td><td class="num">${n(x.open||0)}</td><td class="num">${n(x.hold||0)}</td><td class="num">${n(x.done||0)}</td><td class="num">${n(x.reject||0)}</td><td class="num">${x.quoted!=null?n(x.quoted):'-'}</td><td class="num"><b>${n(x.bought||0)}</b></td><td class="num">${rate(x)}</td></tr>`;
+  const tbl=(head,body,cols)=>`<div class="tw"><table class="cdt"><thead><tr>${head}</tr></thead><tbody>${body||`<tr><td colspan="${cols||9}" class="note">없음</td></tr>`}</tbody></table></div>`;
+  const srcRows=x=>x.src?[['online','on','온라인 문의'],['store','st','매장 입력']].map(([k,c,l])=>{ const y=cdSrc(x,k); return row('└ '+l, y, 'cds '+c+(y.total?'':' z')); }).join(''):'';
+  const P=[];
+  P.push({k:'period', l:pl+'별', n:Pd.length, h:tbl(th(pl+'별'), Pd.slice().reverse().map(x=>row(fmtP(x.p),x,'',true)).join(''))});
+  P.push({k:'channel', l:'채널별', n:C.length, h:tbl(th('채널'), C.map(x=>row(x.ch,x)).join(''))});
+  if(H.length) P.push({k:'handler', l:'담당자별', n:H.length, h:`<p class="note" style="margin:0 0 8px">담당자마다 세 줄 — 합계 · <span class="s-on"><b>온라인 문의</b></span>(구독 문의 · 홈페이지 등 폼으로 들어온 문의 + 매장에서 입력했지만 고객이 온라인을 보고 온 상담) · <span class="s-st"><b>매장 입력</b></span>(그 밖에 상담센터에서 직접 입력한 상담)</p>`+tbl(th('담당자'), H.map(x=>row(x.h,x,x.src?'cdm':'')+srcRows(x)).join(''))});
+  P.push({k:'chper', l:`채널 × ${pl}`, n:null, h:''});   /* 내용은 #cdTable (칸을 누르면 문의 목록) */
+  if(R.length) P.push({k:'route', l:'유입경로', n:R.length, h:`<p class="note" style="margin:0 0 8px">채널 안에서 어디서 보고 왔는지 (홈페이지 문의 → 네이버·블로그·카페…)</p>`+tbl('<th>채널</th><th>유입경로</th><th class="num">문의</th><th class="num">구매</th><th class="num">성공률</th>', R.map(x=>`<tr><td>${esc(x.ch)}</td><td>${esc(x.r)}</td><td class="num">${n(x.total||0)}</td><td class="num"><b>${n(x.bought||0)}</b></td><td class="num">${rate(x)}</td></tr>`).join(''),5)});
+  if(M.length) P.push({k:'method', l:'상담 방법', n:M.length, h:tbl('<th>상담 방법</th><th class="num">문의</th><th class="num">구매</th><th class="num">성공률</th>', M.map(x=>`<tr><td>${esc(x.m)}</td><td class="num">${n(x.total||0)}</td><td class="num"><b>${n(x.bought||0)}</b></td><td class="num">${rate(x)}</td></tr>`).join(''),4)});
+  return P; }
+function cdTabShow(k){ if(k) CD_TAB=k; if(!CD_PANES.find(p=>p.k===CD_TAB)) CD_TAB=(CD_PANES[0]||{}).k;
+  const tb=$('cdTabs'), pn=$('cdPane'), ct=$('cdTable'); if(!tb||!pn) return;
+  tb.innerHTML=CD_PANES.map(p=>`<button type="button" role="tab" data-k="${p.k}" class="${p.k===CD_TAB?'on':''}" aria-selected="${p.k===CD_TAB}">${esc(p.l)}${p.n!=null?`<i>${n(p.n)}</i>`:''}</button>`).join('');
+  pn.innerHTML=(CD_PANES.find(p=>p.k===CD_TAB)||{}).h||''; if(ct) ct.classList.toggle('hidden', CD_TAB!=='chper'); }
+document.addEventListener('click', e=>{ const tb=e.target.closest('#cdTabs button'); if(tb) cdTabShow(tb.dataset.k); });
 async function loadCdash(){
   const sel=$('cd_hd'); if(sel && sel.options.length<=1 && (STAFF||[]).length) sel.innerHTML='<option value="">전체 상담사</option>'+STAFF.map(h=>`<option>${esc(h.name)}</option>`).join('');
   $('cd_scope').querySelectorAll('button').forEach(b=>b.classList.toggle('on', b.dataset.v===CD_SCOPE));
@@ -8071,6 +8121,7 @@ async function loadCdash(){
     ['희망 금액 합계', wonK(t.qamount||0), '', '금액등록 고객의 희망 금액 합', ''],
   ].map(([k,v,u,sub,cls])=>`<div class="mk ${cls}"><div class="t">${k}</div><div class="v">${v}${u?`<small>${u}</small>`:''}</div>${sub?`<div class="s">${esc(sub)}</div>`:''}</div>`).join('');
   { const cv=$('cdConv'); if(cv) cv.innerHTML=cvCard(t); }
+  { const ln=$('cdLines'); if(ln) ln.innerHTML=cdLinesHtml(d); CD_PANES=cdPanesBuild(d, grain, fmtP); cdTabShow(); }
   $('cdTrendSub').textContent=`${grain==='day'?'일별':grain==='year'?'연별':'월별'} · 문의 ${n(t.total||0)} · 구매 ${n(t.bought||0)}`;
   $('cdTrend').innerHTML=cdBars(Pd, fmtP);
   $('cdChan').innerHTML=cdHBars(C.map(x=>({l:x.ch,total:x.total,bought:x.bought,amount:x.amount})),{drill:x=>({channel:x.l,handler:hd})});
