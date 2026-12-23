@@ -410,7 +410,13 @@ body.show{background:radial-gradient(55% 65% at 30% 55%,rgba(80,185,230,.55),tra
 .sv-top{grid-column:1/-1;display:flex;align-items:center;gap:1.6vh;white-space:nowrap}
 .sv-top img{height:3vh;filter:brightness(0) invert(1)}
 .sv-top i{width:2px;height:3.2vh;background:rgba(255,255,255,.45)}
-.sv-top span{font-size:3.4vh;font-weight:800;letter-spacing:-.02em}
+.sv-top span{position:relative;font-size:3.4vh;font-weight:800;letter-spacing:-.02em;
+  background:linear-gradient(105deg,#E8EEF2 0 40%,#fff 45%,#BFE6FF 48%,#fff 51%,#E8EEF2 56% 100%);background-size:300% 100%;background-position:100% 0;
+  -webkit-background-clip:text;background-clip:text;color:transparent;animation:topShine 5.5s ease-in-out infinite}
+.sv-top span::after{content:'';position:absolute;right:-1.5vh;top:-.9vh;width:1.9vh;height:1.9vh;background:#fff;
+  clip-path:polygon(50% 0,60% 40%,100% 50%,60% 60%,50% 100%,40% 60%,0 50%,40% 40%);opacity:0;animation:topSpk 5.5s ease-in-out infinite}
+@keyframes topShine{0%{background-position:100% 0;filter:none}30%{filter:drop-shadow(0 0 1.2vh rgba(150,210,255,.75))}45%,100%{background-position:0 0;filter:none}}
+@keyframes topSpk{0%,28%,52%,100%{opacity:0;transform:scale(.2) rotate(-45deg)}38%{opacity:1;transform:scale(1.2) rotate(0)}}
 .sv-top em{margin-left:1.4vh;font-style:normal;font-size:1.9vh;font-weight:800;letter-spacing:.3em;color:#FFDFA0;opacity:.9}
 /* 왼쪽 — 제목 + 추첨기 */
 .sv-left{display:flex;flex-direction:column;align-items:center;min-height:0}
@@ -421,6 +427,27 @@ body.show{background:radial-gradient(55% 65% at 30% 55%,rgba(80,185,230,.55),tra
 /* 추첨기 — SVG(받침대 · 금속 링 · 아크릴 구 · 배출관) 사이에 캔버스(공) · 좌표 가로 0~1000 · 세로 30~975 */
 .sv-rig{position:relative;height:100%;max-height:64vh;max-width:100%;aspect-ratio:1000/945;flex:none}
 .sv-rig>svg,.sv-rig>canvas{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none}
+/* 받침 간판 '삼성스토어 시흥' 반짝임 — 대기 땐 천천히 · 섞는 동안 빠르게 · 공이 받침에 멈추면 번쩍 */
+.sv-rig .pl-sweep{animation:plSweep 4.4s cubic-bezier(.5,0,.3,1) infinite}
+.sv-rig .pl-glow{opacity:.18;animation:plGlow 4.4s ease-in-out infinite}
+.sv-rig .pl-edge{animation:plEdge 4.4s ease-in-out infinite}
+.sv-rig .spk{transform-box:fill-box;transform-origin:center;opacity:0;animation:spk 3.3s ease-in-out infinite}
+.sv-rig .spk.d1{animation-delay:.8s}.sv-rig .spk.d2{animation-delay:1.6s}.sv-rig .spk.d3{animation-delay:2.4s}
+.sv-rig .spk.w{animation:none;opacity:0}
+.sv-rig.mixing .pl-sweep{animation-duration:1.6s}
+.sv-rig.mixing .pl-glow,.sv-rig.mixing .pl-edge{animation-duration:1.6s}
+.sv-rig.mixing .spk{animation-duration:1.4s}
+.sv-rig.win .pl-glow{animation:plWin .6s ease-in-out 3}
+.sv-rig.win .pl-edge{animation:plEdgeW .6s ease-in-out 3}
+.sv-rig.win .spk.w{animation:spkW 1.8s ease-out 1 both}
+.sv-rig.win .spk.w.d1{animation-delay:.25s}.sv-rig.win .spk.w.d2{animation-delay:.5s}
+@keyframes plSweep{0%{transform:translateX(0)}42%,100%{transform:translateX(360px)}}
+@keyframes plGlow{0%,100%{opacity:.2}22%{opacity:1}48%{opacity:.25}}
+@keyframes plEdge{0%,100%{stroke-opacity:.16}22%{stroke-opacity:.85}48%{stroke-opacity:.18}}
+@keyframes plWin{50%{opacity:1}}
+@keyframes plEdgeW{50%{stroke-opacity:.9}}
+@keyframes spk{0%,100%{opacity:0;transform:scale(.2) rotate(-45deg)}12%{opacity:1;transform:scale(1.35) rotate(0)}26%{opacity:0;transform:scale(.2) rotate(45deg)}}
+@keyframes spkW{0%{opacity:0;transform:scale(.2) rotate(-45deg)}25%{opacity:1;transform:scale(1.5) rotate(0)}100%{opacity:0;transform:scale(.3) rotate(135deg)}}
 .sv-msg{margin-top:.6vh;min-height:4vh;font-size:3.4vh;font-weight:800;color:#FFDFA0;text-align:center;white-space:nowrap;text-shadow:0 .3vh 1.2vh rgba(0,30,50,.4)}
 .sv-msg.go{animation:svblink 1s ease-in-out infinite}
 /* 추첨 단추 — 추첨기 아래 · 등수마다 한 번씩 누름 (당첨자 뽑기 자체는 관리자 화면 [추첨하기]) */
@@ -525,7 +552,7 @@ body.show{background:radial-gradient(55% 65% at 30% 55%,rgba(80,185,230,.55),tra
   .sv-row{min-height:0}
   .sv-h1{font-size:6vh}
 }
-@media (prefers-reduced-motion:reduce){.sv-row.now,.sv-msg.go,.mc-go{animation:none}.sv-stage,.st-win,.st-cong,.st-no b i{transition:none}}
+@media (prefers-reduced-motion:reduce){.sv-row.now,.sv-msg.go,.mc-go,.sv-rig *,.sv-top span,.sv-top span::after{animation:none!important}.sv-top span{background-position:100% 0}.sv-stage,.st-win,.st-cong,.st-no b i{transition:none}}
 /* 저사양 기기 — 흐림 효과 끔 (공 개수 · 꽃가루도 줄임 · mcInit) */
 body.low .sv-stage,body.low .sv-row{backdrop-filter:none}
 body.shdemo .sv-how{right:36vh}
@@ -1159,7 +1186,7 @@ function showNext(){
   if(!r.w){ shT(()=>{ if(tok!==SH.tok) return; msg.classList.remove('go'); stOpen(i,r,null); }, fast?0:800); return; }
   MC.mix(true);
   shT(()=>{ if(tok!==SH.tok) return; msg.classList.remove('go');
-    MC.draw(String(r.w.no).padStart(4,'0')).then(h=>{ if(tok!==SH.tok) return; shT(()=>{ if(tok===SH.tok) stOpen(i,r,h); }, fast?0:800); });
+    MC.draw(String(r.w.no).padStart(4,'0')).then(h=>{ if(tok!==SH.tok) return; MC.flash(); shT(()=>{ if(tok===SH.tok) stOpen(i,r,h); }, fast?0:800); });
   }, fast?0:3200);
 }
 /* 받침의 공 → 결과 창 큰 공 자리로 (같은 공이 커지며 이동) */
@@ -1251,7 +1278,7 @@ async function shFetch(){
    공 위치 = 구 안쪽 반지름 1 기준 3D (x 오른쪽 · y 아래 · z 화면 앞) · 앞뒤 순서대로 그림 · 뒤 공은 아크릴 너머라 흐리게
    움직임 = 간단한 물리(중력 · 아래에서 부는 바람 · 벽/공 충돌 · 겹침 풀기 3회) · 배출관은 경로 따라 중력으로 굴러 내려가 멈춤 */
 const BALL_COLS=['#F1ECE2','#8DC2DE','#2F6B9B','#D25B56','#E2C68C'];
-const MC={mix(){},draw(){ return Promise.resolve(null); },release(){},reset(){},hideHeld(){},setRange(){}};
+const MC={mix(){},draw(){ return Promise.resolve(null); },release(){},reset(){},hideHeld(){},setRange(){},flash(){}};
 function ballSVG(no,col){
   const k='bl'+(ballSVG.n=(ballSVG.n||0)+1);
   return `<svg viewBox="0 0 200 200" aria-hidden="true"><defs>`
@@ -1292,13 +1319,26 @@ function mcInit(){
       <linearGradient id="kT" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#DCE5EA"/><stop offset=".55" stop-color="#93A4AF"/><stop offset="1" stop-color="#55666F"/></linearGradient>
       <radialGradient id="kF"><stop offset="0" stop-color="#00101A" stop-opacity=".5"/><stop offset="1" stop-color="#00101A" stop-opacity="0"/></radialGradient>
       <radialGradient id="kI" cx="44%" cy="36%" r="64%"><stop offset="0" stop-color="#E6F6FF" stop-opacity=".11"/><stop offset=".62" stop-color="#9CCBE4" stop-opacity=".07"/><stop offset=".9" stop-color="#0A2D40" stop-opacity=".2"/><stop offset="1" stop-color="#05202E" stop-opacity=".4"/></radialGradient>
-      <linearGradient id="kP" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0B1A22"/><stop offset="1" stop-color="#11242E"/></linearGradient></defs>
+      <linearGradient id="kP" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0B1A22"/><stop offset="1" stop-color="#11242E"/></linearGradient>
+      <linearGradient id="kW" x1="0" x2="1"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+      <filter id="kG" x="-20%" y="-60%" width="140%" height="220%"><feGaussianBlur stdDeviation="6"/></filter>
+      <clipPath id="kC"><text x="430" y="861" text-anchor="middle" dominant-baseline="central" font-size="31" font-weight="800" style="font-family:'Pretendard Variable',Pretendard,sans-serif">삼성스토어 시흥</text></clipPath>
+      <clipPath id="kQ"><rect x="252" y="832" width="356" height="76" rx="12"/></clipPath></defs>
     <ellipse cx="530" cy="952" rx="450" ry="30" fill="url(#kF)"/>
     <path d="M196,936 A234,30 0 0 0 664,936 L664,948 A234,30 0 0 1 196,948 Z" fill="#1A252C"/>
     <path d="M272,772 L196,936 A234,30 0 0 0 664,936 L588,772 Z" fill="url(#kS)"/>
     <ellipse cx="430" cy="772" rx="158" ry="24" fill="url(#kT)"/>
-    <rect x="252" y="842" width="356" height="54" rx="10" fill="url(#kP)" stroke="#fff" stroke-opacity=".12"/>
-    <text x="430" y="870" text-anchor="middle" dominant-baseline="central" font-size="23" font-weight="700" fill="#DCE7EE" letter-spacing="1" style="font-family:'Pretendard Variable',Pretendard,sans-serif">삼성스토어 시흥 행운권 추첨</text>
+    <rect x="252" y="832" width="356" height="76" rx="12" fill="url(#kP)"/>
+    <rect class="pl-edge" x="252" y="832" width="356" height="76" rx="12" fill="none" stroke="#BFE6FF" stroke-opacity=".14" stroke-width="1.6"/>
+    <text class="pl-glow" x="430" y="861" text-anchor="middle" dominant-baseline="central" font-size="31" font-weight="800" fill="#8FD0F5" filter="url(#kG)" style="font-family:'Pretendard Variable',Pretendard,sans-serif">삼성스토어 시흥</text>
+    <text x="430" y="861" text-anchor="middle" dominant-baseline="central" font-size="31" font-weight="800" fill="#E3ECF1" style="font-family:'Pretendard Variable',Pretendard,sans-serif">삼성스토어 시흥</text>
+    <g clip-path="url(#kC)"><rect class="pl-sweep" x="236" y="836" width="64" height="50" transform="skewX(-20)" fill="url(#kW)"/></g>
+    <g clip-path="url(#kQ)"><rect class="pl-sweep" x="196" y="832" width="70" height="76" transform="skewX(-20)" fill="#fff" fill-opacity=".12"/></g>
+    <text x="430" y="891" text-anchor="middle" dominant-baseline="central" font-size="14" font-weight="700" fill="#8FA6B3" letter-spacing="7" style="font-family:'Pretendard Variable',Pretendard,sans-serif">행운권 추첨</text>
+    <g transform="translate(316 843)"><path class="spk" d="M0,-10 L2.3,-2.3 L10,0 L2.3,2.3 L0,10 L-2.3,2.3 L-10,0 L-2.3,-2.3 Z" fill="#fff"/></g>
+    <g transform="translate(548 848) scale(.8)"><path class="spk d1" d="M0,-10 L2.3,-2.3 L10,0 L2.3,2.3 L0,10 L-2.3,2.3 L-10,0 L-2.3,-2.3 Z" fill="#DFF3FF"/></g>
+    <g transform="translate(560 882) scale(.6)"><path class="spk d2" d="M0,-10 L2.3,-2.3 L10,0 L2.3,2.3 L0,10 L-2.3,2.3 L-10,0 L-2.3,-2.3 Z" fill="#fff"/></g>
+    <g transform="translate(300 884) scale(.65)"><path class="spk d3" d="M0,-10 L2.3,-2.3 L10,0 L2.3,2.3 L0,10 L-2.3,2.3 L-10,0 L-2.3,-2.3 Z" fill="#DFF3FF"/></g>
     <ellipse cx="430" cy="700" rx="92" ry="14" fill="#0D171E"/>
     <circle cx="${cx}" cy="${cy}" r="${Ri}" fill="url(#kI)"/>
     <ellipse cx="${cx}" cy="${cy+Ri-16}" rx="56" ry="8" fill="#00141E" fill-opacity=".5"/>
@@ -1327,7 +1367,13 @@ function mcInit(){
     <rect x="0" y="30" width="1000" height="945" fill="#DDF1FA" fill-opacity=".5" mask="url(#jE)"/>
     <g mask="url(#jM)"><path d="${TUBE}" transform="translate(-12 -24)" fill="none" stroke="#fff" stroke-opacity=".16" stroke-width="6" stroke-linecap="round"/></g>
     <ellipse cx="${f1(P0[0])}" cy="${f1(P0[1])}" rx="11" ry="62" transform="rotate(${f1(th*180/Math.PI)} ${f1(P0[0])} ${f1(P0[1])})" fill="url(#jS)"/>
-    <ellipse cx="${PE[0]}" cy="${PE[1]}" rx="10" ry="58" fill="url(#jS)"/>`;
+    <ellipse cx="${PE[0]}" cy="${PE[1]}" rx="10" ry="58" fill="url(#jS)"/>
+    <g transform="translate(236 168) scale(1.1)"><path class="spk d1" d="M0,-10 L2.3,-2.3 L10,0 L2.3,2.3 L0,10 L-2.3,2.3 L-10,0 L-2.3,-2.3 Z" fill="#fff"/></g>
+    <g transform="translate(318 236) scale(.6)"><path class="spk d3" d="M0,-10 L2.3,-2.3 L10,0 L2.3,2.3 L0,10 L-2.3,2.3 L-10,0 L-2.3,-2.3 Z" fill="#fff"/></g>
+    <g transform="translate(694 238) scale(.7)"><path class="spk d2" d="M0,-10 L2.3,-2.3 L10,0 L2.3,2.3 L0,10 L-2.3,2.3 L-10,0 L-2.3,-2.3 Z" fill="#E6F6FF"/></g>
+    <g transform="translate(872 812) scale(1.2)"><path class="spk w" d="M0,-10 L2.3,-2.3 L10,0 L2.3,2.3 L0,10 L-2.3,2.3 L-10,0 L-2.3,-2.3 Z" fill="#fff"/></g>
+    <g transform="translate(934 806) scale(.8)"><path class="spk w d1" d="M0,-10 L2.3,-2.3 L10,0 L2.3,2.3 L0,10 L-2.3,2.3 L-10,0 L-2.3,-2.3 Z" fill="#DFF3FF"/></g>
+    <g transform="translate(846 852) scale(.7)"><path class="spk w d2" d="M0,-10 L2.3,-2.3 L10,0 L2.3,2.3 L0,10 L-2.3,2.3 L-10,0 L-2.3,-2.3 Z" fill="#fff"/></g>`;
 
   /* ── 공 ── */
   let balls=[], air=0, airT=AIR_IDLE, cap=null, range=999, SPR=null, SPRK=0;
@@ -1428,9 +1474,9 @@ function mcInit(){
     if(!RM){ const H=LOW?1/150:1/240, n=Math.max(1,Math.ceil(dt/H)); for(let i=0;i<n;i++) step(dt/n); }
     capStep(dt); render(); })(0);
   /* ── 바깥에서 쓰는 단추 ── */
-  MC.mix=on=>{ if(!RM) airT=on?1:AIR_IDLE; };
+  MC.mix=on=>{ if(!RM) airT=on?1:AIR_IDLE; rig.classList.toggle('mixing',!!on); if(on) rig.classList.remove('win'); };
   MC.draw=num=>new Promise(res=>{
-    airT=AIR_IDLE; if(cap){ if(cap.ph==='held'||cap.ph==='gone') cap=null; else { res(null); return; } }
+    airT=AIR_IDLE; rig.classList.remove('mixing'); if(cap){ if(cap.ph==='held'||cap.ph==='gone') cap=null; else { res(null); return; } }
     const live=balls.length?balls:null; if(!live){ res(null); return; }
     const T=[ux*(1-RB),uy*(1-RB),0]; let best=balls[0], bd=1e9;
     for(const b of balls){ const d=Math.hypot(b.p[0]-T[0],b.p[1]-T[1],b.p[2]*1.6); if(d<bd){ bd=d; best=b; } }
@@ -1439,7 +1485,8 @@ function mcInit(){
   });
   MC.hideHeld=()=>{ if(cap) cap.hide=true; };
   MC.release=()=>{ if(cap&&cap.ph==='held'){ cap.ph='gone'; cap.t=0; cap.hide=false; if(RM) cap=null; } airT=AIR_IDLE; };
-  MC.reset=()=>{ spawn(); render(); };
+  MC.reset=()=>{ rig.classList.remove('mixing','win'); spawn(); render(); };
+  MC.flash=()=>{ rig.classList.remove('win'); void rig.offsetWidth; rig.classList.add('win'); };
   MC.setRange=n=>{ n=Math.max(100,Math.min(9999,Math.round(+n)||999)); if(n===range) return; range=n; balls.forEach(b=>{ b.num=rnd(); }); };
 }
 /* 발표 화면 축하 — 짧고 차분하게 (1등만 두 번) */
