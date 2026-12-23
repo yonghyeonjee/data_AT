@@ -885,6 +885,16 @@ main:has(#v-dash:not(.hidden))>header{height:44px}
 .cdsvg text{font-family:'IBM Plex Mono',ui-monospace,monospace;font-size:11px;fill:var(--muted)}
 .cdsvg text.v{fill:var(--ink);font-weight:600}
 .cdsvg text.a{fill:#2E7D32;font-weight:600;font-size:10.5px}
+/* 문의 후 구매율 카드 · 행운권 요약 4칸 — 상담센터(store.html .st-online · .lk-stats)와 같은 모양 */
+.cvr-card{margin:0 0 16px;padding:12px 16px 4px;border-radius:12px;background:var(--surface);box-shadow:var(--shadow);color:var(--ink)}
+.cvr-card .lbl{display:block;font-weight:700;margin-bottom:6px;font-size:calc(13.5px * var(--font-scale))} .cvr-card .lbl small{font-weight:500;color:var(--muted);margin-left:6px}
+.cvr-card .cvr{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;padding:8px 0;border-top:1px solid var(--line);font-size:calc(13.5px * var(--font-scale))}
+.cvr-card .cvr .nm{min-width:4.4em;font-weight:700} .cvr-card .cvr .ct{color:var(--ink-2);font-variant-numeric:tabular-nums} .cvr-card .cvr .ct b{color:var(--ink)}
+.cvr-card .cvr .pc{margin-left:auto;font-weight:800;font-variant-numeric:tabular-nums} .cvr-card .cvr .sub{flex-basis:100%;font-size:.9em;color:var(--muted)}
+.lka-top{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px;margin:0 0 12px}
+.lka-top div{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--surface-2)}
+.lka-top b{display:block;font-size:calc(20px * var(--font-scale));line-height:1.2} .lka-top b small{font-size:calc(13px * var(--font-scale));font-weight:700;color:var(--muted)}
+.lka-top span{font-size:calc(12px * var(--font-scale));color:var(--muted)}
 .mk.cd-ok{border-top-color:#2E7D32} .mk.cd-warn{border-top-color:#B45309} .mk.cd-bad{border-top-color:#B3261E}
 .d21{grid-template-columns:2fr 1fr} .d11{grid-template-columns:1fr 1fr} .d12{grid-template-columns:1fr 2fr}
 @media(max-width:1080px){.d21,.d11,.d12{grid-template-columns:1fr}}
@@ -2212,6 +2222,7 @@ button[role=radio][aria-checked=true]::before,button[role=radio].on::before{bord
           </div>
         </div>
         <div class="mkpis" id="cdKpi"></div>
+        <div id="cdConv"></div>
         <div class="cdg">
           <div class="card"><h3>기간별 문의 → 구매 <span class="sub" id="cdTrendSub"></span></h3><div id="cdTrend"></div>
             <p class="note" style="margin:8px 0 0">연한 막대 = 문의 · 진한 막대 = 구매 · 초록 숫자 = 구매 금액. 이어진 상담은 한 건으로 셉니다.</p></div>
@@ -2461,6 +2472,7 @@ button[role=radio][aria-checked=true]::before,button[role=radio].on::before{bord
             <button class="btn sm ghost" onclick="window.open('/lucky/?show=draw&demo=1&drawn=1','sat_lucky_practice','noopener')" title="가짜 당첨자로 [5등 추첨]~1등 발표를 미리 해 보는 화면 · 실제 추첨과 무관 · 새로 고침하면 처음부터">추첨 연습(가짜 데이터) ↗</button>
             <button class="btn sm ghost" onclick="window.open('/lucky/?demo=1','sat_lucky_demo','noopener')">미리 보기(가짜 데이터) ↗</button>
           </div>
+          <div class="lka-top" id="lkaTop"></div>
           <div class="kpis" id="lkaKpi"></div>
           <div class="note" id="lkaCost"></div>
         </div>
@@ -6428,7 +6440,7 @@ async function loadLucky(evId){
 function lkaRender(){
   const D=LKA||{}, e=D.event, P=D.pub||{}, s=D.stats||{};
   $('lkaEv').innerHTML=(D.events||[]).map(x=>`<option value="${x.id}"${e&&x.id===e.id?' selected':''}>${esc(x.name)} · ${esc(String(x.start_date).slice(5))}~${esc(String(x.end_date).slice(5))}${x.active?'':' (꺼짐)'}</option>`).join('')||'<option>회차 없음</option>';
-  if(!e){ $('lkaKpi').innerHTML=''; $('lkaRows').innerHTML='<tr><td colspan="5" class="empty">회차가 없습니다. 아래 설정에서 [새 회차로 저장]을 누르세요.</td></tr>'; lkaFill(null); return; }
+  if(!e){ $('lkaKpi').innerHTML=''; if($('lkaTop')) $('lkaTop').innerHTML=''; $('lkaRows').innerHTML='<tr><td colspan="5" class="empty">회차가 없습니다. 아래 설정에서 [새 회차로 저장]을 누르세요.</td></tr>'; lkaFill(null); return; }
   const g=e.goal||{};
   $('lkaSub').textContent=`${e.start_date} ~ ${e.end_date} · 추첨 ${e.draw_date||'미정'}${e.keep_open?' · 계속 열림':''}${e.drawn_at?' · 추첨 끝':''}`;
   /* 예상 경품 비용 = 1단계 사은품 × 참여 고객 + 행운권 경품(정한 인원 전부) */
@@ -6440,6 +6452,16 @@ function lkaRender(){
   const paid=(D.rows||[]).reduce((a,r)=>a+(r.tickets||[]).filter(t=>t.rank>0&&t.redeemed_at&&!t.void).reduce((x,t)=>x+pzVal(t.rank),0),0);
   const kpi=(t,v,sub,pct)=>`<div class="kpi"><div class="t">${t}</div><div class="v">${v}</div><div class="s">${sub||''}</div>${pct!=null?`<div class="lka-bar"><i style="width:${Math.min(100,pct)}%"></i></div>`:''}</div>`;
   const bc=s.by_channel||{}, bm=s.by_month||{};
+  /* 위 요약 4칸 — 상담센터(store) 행운권 탭과 같은 내용 : 오늘 · 전체(추첨 대상) · 상담 연결 · D-day (ev.f_stats · mvp_436) */
+  { const el=$('lkaTop'); if(el){ const md=d=>d?String(d).slice(5,10).replace('-','/'):'', td=new Date(Date.now()+9*36e5).toISOString().slice(0,10);
+      const dday=d=>{ const k=Math.round((Date.parse(String(d).slice(0,10)+'T00:00:00+09:00')-Date.parse(td+'T00:00:00+09:00'))/864e5); return k>0?'D-'+k:k===0?'D-DAY':'추첨일 지남'; };
+      const decEnd=td.slice(0,4)+'-12-31', inDec=td.slice(5,7)==='12', drawn=!!e.drawn_at, bs=Array.isArray(s.by_src)?s.by_src:[];
+      el.innerHTML=[
+        [`+${lkaWon(s.entrants_today)}명`,'',`오늘 참여 · 행운권 +${lkaWon(s.tickets_today)}장 · 상담 연결 +${lkaWon(s.consult_link_today)}명`],
+        [`${lkaWon(s.entrants)}명`,`추첨 대상 ${lkaWon(s.eligible)}`,`전체 참여 · 행운권 ${lkaWon(s.tickets)}장 (추첨 대상 ${lkaWon(s.tickets_eligible)}장)${bs.length?' · 유입 '+bs.slice(0,4).map(x=>x[0]+' '+x[1]).join(' · '):''}`],
+        [`${lkaWon(s.consult_link)}명`,'',`상담 연결 · 상담 완료 · 구매 예약 행운권 또는 구독 문의 (행운권) ${lkaWon(s.consult_req)}`],
+        [drawn?'추첨 끝':(e.draw_date?dday(e.draw_date):'-'),!drawn&&inDec?`12월 ${dday(decEnd)}`:'',`추첨 ${md(e.draw_date)||'미정'}${inDec?` · 12월분(상담 완료 · 구매 예약) ${md(decEnd)} 마감`:''}`]
+      ].map(([b,m,t])=>`<div><b>${esc(b)}${m?` <small>${esc(m)}</small>`:''}</b><span>${esc(t)}</span></div>`).join(''); } }
   $('lkaKpi').innerHTML=
      kpi('참여 고객',lkaWon(s.entrants),`오늘 +${s.entrants_today||0} · 목표 ${lkaWon(g.visitors)} · `+(Object.entries(bc).map(([k,v])=>`${esc(k)} ${v}`).join(' · ')||'경로 없음'),g.visitors?(s.entrants||0)/g.visitors*100:null)
     +kpi('추첨 대상',`${lkaWon(s.eligible)} 명`,`세부 내용 ${s.detail||0} · 멤버십 확인 ${s.member||0} · 마케팅 동의 ${s.marketing_ok||0}`,s.entrants?(s.eligible||0)/s.entrants*100:null)
@@ -7508,7 +7530,7 @@ async function loadConsultStats(){
   const R=(d.routes||[]);
   const t3b=R.length?`<details style="margin-top:12px"><summary style="cursor:pointer">채널 안에서 유입경로별로 (홈페이지 문의 → 네이버·블로그·카페…)</summary><div class="tw" style="margin-top:8px"><table><thead><tr><th>채널</th><th>유입경로</th><th class="num">문의</th><th class="num">구매</th><th class="num">성공률</th></tr></thead><tbody>${R.map(x=>`<tr><td>${esc(x.ch)}</td><td>${esc(x.r)}</td><td class="num">${n(x.total)}</td><td class="num"><b>${n(x.bought)}</b></td><td class="num">${x.rate}%</td></tr>`).join('')}</tbody></table></div></details>`:'';
   const M=(d.methods||[]);
-  box.className=''; box.innerHTML=kpi
+  box.className=''; box.innerHTML=kpi+cvCard(t)
     +`<div class="dgrid d11"><div><div class="tw"><table><thead>${th(grain==='day'?'일별':grain==='year'?'연별':'월별')}</thead><tbody>${Pd.slice().reverse().map(x=>row(fmtP(x.p),x)).join('')||'<tr><td colspan="8" class="note">없음</td></tr>'}</tbody></table></div></div>`
     +`<div><div class="tw"><table><thead>${th('채널별')}</thead><tbody>${C.map(x=>row(x.ch,x)).join('')||'<tr><td colspan="8" class="note">없음</td></tr>'}</tbody></table></div></div></div>`
     +t3+t3b+(M.length?`<p class="note" style="margin-top:10px">상담 방법 · ${M.map(x=>`${esc(x.m)} ${n(x.total)}건 (구매 ${n(x.bought)})`).join(' · ')}</p>`:'');
@@ -8016,6 +8038,15 @@ function cdHBars(rows, opt){ opt=opt||{}; const lim=opt.limit||10;
     const q=opt.q?opt.q(x):`<b>${n(t)}</b> · 구매 ${n(b)}${t?` (${rate}%)`:''}${x.amount?` · <span style="color:#2E7D32">${esc(wonK(x.amount))}</span>`:''}`;
     return `<span class="n" title="${esc(x.l)}"${dr(x)}>${esc(x.l)}${x.sub?` <small class="note">${esc(x.sub)}</small>`:''}</span><span class="tr" title="${esc(x.l)} · ${q.replace(/<[^>]+>/g,'')}"${dr(x)}><i style="width:${(100*v/mx).toFixed(1)}%"></i>${key==='total'?`<b style="width:${(100*b/mx).toFixed(1)}%"></b>`:''}</span><span class="q"${dr(x)}>${q}</span>`; }).join('')}</div>`
     + (rows.length>lim?`<p class="note" style="margin:6px 0 0">외 ${rows.length-lim}개</p>`:''); }
+/* 문의 후 구매율 — 상담센터(store) 상담 현황과 같은 카드 : 전체 · 온라인(폼 문의 + 매장에서 '온라인 보고 왔다') · 오프라인(매장 입력) · 구매 ÷ 문의 · 문의일 기준
+   값은 f_consult_stats 의 total.src (mvp_404 · 421 · 434) — 상담 대시보드와 상담 › 처리현황이 같이 쓴다. 상담센터 카드를 바꾸면 여기도 같이 */
+function cvCard(t){ t=t||{}; if(!t.src) return '';
+  const o=t.src.online||{}, s=t.src.store||{}, ob=Number(o.bought)||0, od=Number(o.dps_bought)||0, sd=Number(o.said)||0, pc=(b,m)=>m?(Math.round(1000*b/m)/10):0;
+  const row=(nm,b,m,tt,sub)=>`<div class="cvr" title="${tt}"><span class="nm">${nm}</span><span class="ct">구매 <b>${n(b)}</b>건 / 문의 <b>${n(m)}</b>건</span><span class="pc">${pc(b,m)}%</span>${sub||''}</div>`;
+  return `<div class="cvr-card"><span class="lbl">문의 후 구매율<small>상담센터 상담 현황과 같은 기준 · 문의일 기준</small></span>`
+    +row('전체',Number(t.bought)||0,Number(t.total)||0,'전체 = 온라인 + 오프라인 · 구매 ÷ 문의 (문의일 기준)')
+    +row('온라인',ob,Number(o.total)||0,'온라인 = 구독 문의·홈페이지 등 폼으로 들어온 문의 + 매장에서 입력했지만 고객이 온라인을 보고 온 상담. 구매 = 상담에서 판매완료 + DPS 판매 전표에 같은 고객(고객키·휴대폰 뒤 8자리)이 구매자 또는 인수자로 있는 것(문의 하루 전 ~ 180일 뒤)',`<span class="sub">상담 판매완료 ${n(ob-od)} · DPS 에서 확인 ${n(od)} (구매자·인수자)${sd?` · 문의 중 매장에서 '온라인 보고 왔다' ${n(sd)} 포함`:''}</span>`)
+    +row('오프라인',Number(s.bought)||0,Number(s.total)||0,'오프라인 = 상담센터에서 직접 입력한 매장 상담 (온라인을 보고 왔다고 한 상담은 온라인 쪽)')+`</div>`; }
 async function loadCdash(){
   const sel=$('cd_hd'); if(sel && sel.options.length<=1 && (STAFF||[]).length) sel.innerHTML='<option value="">전체 상담사</option>'+STAFF.map(h=>`<option>${esc(h.name)}</option>`).join('');
   $('cd_scope').querySelectorAll('button').forEach(b=>b.classList.toggle('on', b.dataset.v===CD_SCOPE));
@@ -8036,7 +8067,10 @@ async function loadCdash(){
     ['진행 중', n(inprog), '건', `연락 전·상담중 ${n(t.open||0)} · 보류 ${n(t.hold||0)}`, inprog?'cd-warn':''],
     ['완료(비구매)', n(t.done||0), '건', '상담완료·확인완료', ''],
     ['거절', n(t.reject||0), '건', t.total?`${Math.round(100*(t.reject||0)/t.total)}%`:'', (t.reject||0)?'cd-bad':''],
+    ['금액등록 고객', n(t.quoted||0), '명', '희망 금액을 적어 둔 고객 · 판매 전', ''],
+    ['희망 금액 합계', wonK(t.qamount||0), '', '금액등록 고객의 희망 금액 합', ''],
   ].map(([k,v,u,sub,cls])=>`<div class="mk ${cls}"><div class="t">${k}</div><div class="v">${v}${u?`<small>${u}</small>`:''}</div>${sub?`<div class="s">${esc(sub)}</div>`:''}</div>`).join('');
+  { const cv=$('cdConv'); if(cv) cv.innerHTML=cvCard(t); }
   $('cdTrendSub').textContent=`${grain==='day'?'일별':grain==='year'?'연별':'월별'} · 문의 ${n(t.total||0)} · 구매 ${n(t.bought||0)}`;
   $('cdTrend').innerHTML=cdBars(Pd, fmtP);
   $('cdChan').innerHTML=cdHBars(C.map(x=>({l:x.ch,total:x.total,bought:x.bought,amount:x.amount})),{drill:x=>({channel:x.l,handler:hd})});
