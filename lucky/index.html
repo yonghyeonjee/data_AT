@@ -664,9 +664,9 @@ body.show{background:radial-gradient(55% 65% at 30% 55%,rgba(80,185,230,.55),tra
   </div>
   <div class="sv-gate" id="shGate" hidden>
     <div>
-      <h2>관리자 로그인 필요</h2>
-      <p id="shGateMsg">추첨 발표 화면은 관리자만 열 수 있습니다.<br>이 브라우저에서 관리자 화면에 로그인한 뒤<br>프로모션 관리 › [추첨 발표 화면]으로 열어 주세요.</p>
-      <a href="/admin.html">관리자 화면 열기</a><button type="button" onclick="location.reload()">다시 확인</button>
+      <h2>로그인 필요</h2>
+      <p id="shGateMsg">추첨 발표 화면은 관리자 또는 담당자만 열 수 있습니다.<br>이 브라우저에서 담당자 화면(상담 센터)이나 관리자 화면에 로그인한 뒤<br>다시 열어 주세요.</p>
+      <a href="/store.html">담당자 화면 열기</a><a href="/admin.html">관리자 화면 열기</a><button type="button" onclick="location.reload()">다시 확인</button>
     </div>
   </div>
 </main>
@@ -1170,20 +1170,39 @@ async function shLoad(){
     shRender();
   }catch(e){ $('shMsg').textContent=e.message; }
 }
-/* 발표 화면은 관리자만 — 관리자 화면(같은 주소)에서 로그인한 세션으로 fn_lucky_show 를 부른다 (mvp_436) · 미리 보기(?demo=1)는 가짜 데이터라 그대로 */
-let SH_SB=null;
+/* 발표 화면은 관리자 화면 또는 담당자 화면(store)에 로그인한 브라우저만 (mvp_436 · mvp_437 fn_lucky_show) · 미리 보기(?demo=1)는 가짜 데이터라 그대로
+   담당자 = store 가 이 기기에 둔 세션(dc_session)·담당자 코드(staff_code)를 같은 주소라 그대로 씀 · 관리자 = admin.html 로그인(supabase-js 저장 키 공유)
+   담당자 확인이 한 번 실패하면 이 화면에서는 다시 안 보냄 (틀린 코드로 잠금 횟수가 쌓이지 않게) */
+let SH_SB=null, SH_AUTH=null;
+const shLs=k=>{ try{ return localStorage.getItem(k)||''; }catch(e){ return ''; } };
 function shGate(msg){ if(msg) $('shGateMsg').innerHTML=msg; $('shGate').hidden=false; $('shMsg').textContent=''; return null; }
-async function shFetch(){
-  if(DEMO) return api('fn_lucky_info',{});
+async function shStore(){
+  const tok=shLs('dc_session'), code=shLs('staff_code');
+  if(!tok&&!code) return null;
+  const h={'apikey':SB_KEY,'Authorization':'Bearer '+SB_KEY,'Content-Type':'application/json','Accept':'application/json','x-dc-device':shLs('dc_device')||'nostore'};
+  if(tok) h['x-dc-session']=tok;
+  const res=await fetch(SB_URL+'/rest/v1/rpc/fn_lucky_show',{method:'POST',headers:h,body:JSON.stringify({p_code:code||null})});
+  const d=await res.json().catch(()=>null);
+  if(!res.ok) return {fail:true};
+  return {data:d};
+}
+async function shAdmin(){
   if(!SH_SB){
     if(!window.supabase) await new Promise((ok,no)=>{ const sc=document.createElement('script'); sc.src='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2'; sc.onload=ok; sc.onerror=()=>no(new Error('연결이 느립니다. 잠시 후 다시 시도해 주세요')); document.head.appendChild(sc); });
     SH_SB=window.supabase.createClient(SB_URL,SB_KEY);   /* 저장 키가 관리자 화면과 같아 로그인을 함께 씀 */
   }
   const {data:{session}}=await SH_SB.auth.getSession();
-  if(!session) return shGate();
+  if(!session) return null;
   const {data,error}=await SH_SB.rpc('fn_lucky_show',{});
-  if(error){ if(error.code==='42501'||/권한|관리자|JWT/i.test(error.message||'')) return shGate(`추첨 발표 화면은 관리자만 열 수 있습니다.<br>지금 로그인한 계정은 관리자가 아닙니다.<br>관리자 계정으로 다시 로그인해 주세요.`); throw new Error(error.message); }
-  $('shGate').hidden=true; return data;
+  if(error){ if(error.code==='42501'||/권한|관리자|JWT/i.test(error.message||'')) return {fail:true}; throw new Error(error.message); }
+  return {data};
+}
+async function shFetch(){
+  if(DEMO) return api('fn_lucky_info',{});
+  let r=null;
+  if(SH_AUTH!=='admin'&&SH_AUTH!=='nostore'){ r=await shStore(); if(r&&!r.fail){ SH_AUTH='store'; $('shGate').hidden=true; return r.data; } if(SH_AUTH==='store'||r) SH_AUTH='nostore'; }
+  r=await shAdmin(); if(r&&!r.fail){ SH_AUTH='admin'; $('shGate').hidden=true; return r.data; }
+  return shGate(r&&r.fail?`추첨 발표 화면은 관리자 또는 담당자만 열 수 있습니다.<br>지금 로그인한 관리자 계정은 권한이 없습니다.<br>담당자 화면이나 관리자 계정으로 다시 로그인해 주세요.`:null);
 }
 /* 추첨기 — 유리 구 안에서 번호 공(로또 공 모양)이 바람에 섞인다 · 좌표는 구 반지름 1 기준 */
 const MC={speed:1,balls:[],n:0,take(){},back(){},fill(){}};
