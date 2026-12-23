@@ -734,6 +734,7 @@ body.embed .mast .seg button[aria-pressed="true"]{background:var(--navy);color:#
 .q tr.pin td{background:#E9EEFC;border-top:2px solid var(--navy);border-bottom:2px solid var(--navy);}.q tr.pin td:first-child{border-left:4px solid var(--navy)}.q tr.pin td:last-child{border-right:2px solid var(--navy)}
 .pintg{display:inline-block;margin-right:6px;padding:1px 6px;border-radius:4px;background:var(--navy);color:#fff;font-size:10.5px;font-weight:700;vertical-align:1px}
 .mby{display:block;font-size:10.5px;color:#8A919B;white-space:nowrap;overflow:hidden;line-height:13px}.mb.big .mby{font-size:11.5px;line-height:15px}
+.tile .tbk{font-size:11.5px;color:var(--muted);line-height:1.35;margin:-2px 0 4px;text-align:left;word-break:keep-all}
 .sfq.full td,.sfq.full th{padding:8px 7px;font-size:13.5px;white-space:nowrap}.sfq.full thead th{font-size:12px}
 .sfq td.gn,.sfq th.gn{color:var(--navy)}.sfq td.sb,.sfq th.sb{color:#F26B1D}.sfq th.c{text-align:center}.sfq thead tr:first-child th[colspan]{border-bottom:1px solid var(--rule-soft)}.sfq td.gc{font-weight:700;color:var(--ink-2);background:#FAFBFD;vertical-align:middle}
 .sfq tr.gsub td{background:#F3F5F9;font-weight:700}.sfq tr.sum td{background:#E9EDF5}.sfq tr.gh td{background:#FAFBFD;font-weight:700;color:var(--ink-2);font-size:12px;padding-top:5px;padding-bottom:5px}
@@ -1094,7 +1095,7 @@ function dashSrc(){ if(!GAS_READY){ try{ if(sessionStorage.getItem('dash_src')==
 const DC_URL_AUTH = 'https://wdahskrcpjooqhwwxjiu.supabase.co/rest/v1/rpc/fn_dash_payload';
 /* v516 — 판 번호. 관리자 콘솔(admin#dash)은 DASH_V 를 붙여 늘 새 판을 받지만, 따로 연 /dash/ 는 GitHub Pages 캐시(10분) 때문에 옛 판이 보일 수 있다.
    → 따로 열면 /dash/ver.txt(캐시 안 탐)를 보고 더 새 판이 있으면 ?v=판 을 붙여 다시 연다. 배포 때 DASH_BUILD · dash/ver.txt · admin 의 DASH_V 를 같은 수로 올린다 */
-const DASH_BUILD='670';
+const DASH_BUILD='671';
 (function(){ if(/[?&]embed=1/.test(location.search)) return;
   fetch('/dash/ver.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{ t=String(t||'').trim();
     if(!/^\d+$/.test(t)||+t<=+DASH_BUILD) return; const u=new URL(location.href); if(u.searchParams.get('v')===t) return;
@@ -2892,9 +2893,9 @@ function selTri(){ if(isMonthSel()){ const m=DAYS[a].slice(0,7); return PU_NM[CM
   const yr=preset==='ty'||preset==='ly', c=yr?null:cmp;
   return {r:r,p:c?{lo:c.lo,hi:c.hi}:null,y:y,pn:c?(c.label.indexOf('직전')===0?'직전 대비':c.label+' 대비'):''}; }
 /* ── 하루 배열 ── */
-function dayArr(){ const key=mkey(), z=()=>new Float64Array(ND), D={tot:z(),on:z(),st:z(),sub:z(),subn:z(),live:z(),mon:z(),cx:z(),cxn:z(),ord:z(),sp:z(),sa:z()};
+function dayArr(){ const key=mkey(), z=()=>new Float64Array(ND), D={stc:z(),tot:z(),on:z(),st:z(),sub:z(),subn:z(),live:z(),mon:z(),cx:z(),cxn:z(),ord:z(),sp:z(),sa:z()};
   for(const c of CELLS){ const v=val(c); if(inScope(c[1])){ D.tot[c[0]]+=v; if(ONCH[c[1]])D.on[c[0]]+=v; }
-    if(c[1]===STORE_CH){ const s=SSUB?0:(key==='g'?(c.sg||0):key==='r'?(c.sr||0):(c.sg||0)-(c.sr||0)); D.st[c[0]]+=v-s; D.sub[c[0]]+=s; } }
+    if(c[1]===STORE_CH){ D.stc[c[0]]+=v; const s=SSUB?0:(key==='g'?(c.sg||0):key==='r'?(c.sr||0):(c.sg||0)-(c.sr||0)); D.st[c[0]]+=v-s; D.sub[c[0]]+=s; } }
   for(const c of OC) if(inScope(c[1]))D.ord[c[0]]+=c[2];
   if(SUBC) for(const r of SUBC.rows){ if(r[1]!==1)continue; const dead=r[2]===2, i=r[0]; if(dead){D.cx[i]+=r[4];D.cxn[i]+=r[3];}
     if(key==='g'||(key==='r'?dead:!dead))D.sub[i]+=r[4]; if(!dead){D.live[i]+=r[4];D.subn[i]+=r[3];D.mon[i]+=r[6]||0;} }
@@ -2915,10 +2916,10 @@ function buyV(r){ if(!EX)return null; let v=0,q=0,alt=0,bad=false,to='';
 function rbV(r){ if(!EX)return null; let v=0,g=0,to=''; for(const m of rMonths(r)){ const x=EX.rb[m]; if(!x)return {v:null}; v+=+x[3];g+=+x[1];to=x[6]||''; }
   return {v:v,g:g,to:to,part:!!to&&to<mLast(DAYS[r.hi].slice(0,7))}; }
 /* 매장 합계 = 사원 표(매장)와 같은 규칙 (2026-12-23): 달을 통째로 덮으면 DPS 화면 값, 일부면 실적 줄 · 판매/매출 은 SFB · 구독 = 매장 사원 구독 */
-function stTot(r,b){ if(!EX||!r)return null; b=b||SFB; const SC=b==='rev'?EX.scrr:EX.scr, LN=b==='rev'?EX.perfr:EX.perf, lastD=DAYS[ND-1], isSt=nm=>EX.names.some((n,j)=>n===nm&&EX.store[j]), full=new Set();
+function stTot(r,b,m){ if(!EX||!r)return null; b=b||SFB; m=m||SFM; const SC=b==='rev'?EX.scrr:EX.scr, LN=b==='rev'?EX.perfr:EX.perf, lastD=DAYS[ND-1], isSt=nm=>m!=='store'||EX.names.some((n,j)=>n===nm&&EX.store[j]), full=new Set();
   for(const m of rMonths(r)){ const e=mLast(m); if(SC&&SC[m]&&DAYS[r.lo]<=m+'-01'&&DAYS[r.hi]>=(e<lastD?e:lastD))full.add(m); }
   let a=0,p=0,s=0,sn=0;
-  for(const x of (LN||[])){ if(!EX.store[x[1]])continue; const i=x[0]+EX.off; if(i<r.lo||i>r.hi||full.has((DAYS[i]||'').slice(0,7)))continue; a+=+x[2]; p+=+x[3]; }
+  for(const x of (LN||[])){ if(m==='store'&&!EX.store[x[1]])continue; const i=x[0]+EX.off; if(i<r.lo||i>r.hi||full.has((DAYS[i]||'').slice(0,7)))continue; a+=+x[2]; p+=+x[3]; }
   for(const m of full)for(const nm in SC[m]){ if(!isSt(nm))continue; a+=SC[m][nm][0]; p+=SC[m][nm][1]; }
   for(const x of ((SUBC&&SUBC.staff)||[])){ if(x[0]<r.lo||x[0]>r.hi||!isSt(x[1]))continue; s+=+x[3]; sn+=+x[2]; }
   return {a:a,p:p,s:s,sn:sn}; }
@@ -2927,7 +2928,7 @@ function mv(k,r){ if(!r)return null;
   if(k==='buy')return buyV(r); if(k==='rb')return rbV(r);
   if(k==='pl'){ if(!EX)return null; let v=0,am=0; for(const m of rMonths(r)){ const x=pnlM(m,r); if(!x)return {v:null}; v+=pnV(x); am+=x.a; } return {v:v,am:am}; }
   if(k==='pf'||k==='st'||k==='sub'||k==='stt'){ const t=stTot(r); if(!t)return null; return k==='pf'?{v:t.p+t.s*SUB_RATE,p:t.p,s:t.s,a:t.a}:k==='st'?{v:t.a,p:t.p}:k==='sub'?{v:t.s,n:t.sn}:{v:t.a+t.s,g:t.a,s:t.s}; }
-  if(k==='tot'&&SFB==='rev'&&metric==='n'&&EX&&STORE_CH>=0&&inScope(STORE_CH)){ const x=stTot(r,'rev'), y=stTot(r,'sale'); return {v:ps('tot',r)+(x.a-y.a)}; }   /* 매출 기준 = 매장 일반만 DPS 매출로 바꿈 (온라인은 판매일 = 매출일) */
+  if(k==='tot'&&metric==='n'&&EX&&STORE_CH>=0&&inScope(STORE_CH)){ const x=stTot(r,SFB,'store'); return {v:ps('tot',r)-ps('stc',r)+x.a}; }   /* 순판매면 매장(시흥) 몫 = DPS 판매/매출(사원 표 매장 합계) · 온라인은 판매일 = 매출일 */
   return {v:ps(k,r)}; }
 function tri(k,T){ const c=mv(k,T.r); let p=T.p, y=T.y;
   if(k==='buy'&&c&&c.to&&T.pt){ const cut=Math.max(0,T.r.hi-idxOf(c.to,-1)), f=x=>x?{lo:x.lo,hi:Math.max(x.lo,x.hi-cut)}:null; p=f(p); y=f(y); }   /* 매입을 16일까지만 받았으면 앞 달도 16일까지 */
@@ -2966,7 +2967,8 @@ function barsHtml(items,h,big){ if(!items.length)return ''; const V=[]; items.fo
 function barLegend(k){ const sw=c=>'<i style="background:'+c+'"></i>', pr=CMP3==='y'&&(UNIT==='m'||k==='rb'||k==='pl');
   return '<div class="mblg"><span>'+sw('var(--navy)')+'고른 기간</span>'+(pr?'<span>'+sw('#B4BFE9')+'올해 다른 달</span><span>'+sw('#C6CBD3')+'작년 같은 달</span>':'<span>'+sw('#B4BFE9')+'비교하는 달</span>')+'</div>'; }
 /* ── 첫 화면 ── */
-const TL=[['tot',()=>(selAll()?'전체 ':scopeName()+' ')+(metric==='n'?(SFB==='rev'?'매출':'판매'):mname())],['on',()=>'온라인'],['stt',()=>'매장 전체'],['st',()=>'매장 일반'],['sub',()=>'매장 구독'],['pf',()=>'매장이익'],['pl',()=>'이익(손익)'],['buy',()=>'매입액']];   /* 장려금 카드 뺌 · 매장 전체 = 일반 + 구독 (2026-12-23) */
+const SFP=()=>SFM==='store'?'매장 ':'사원 ';   /* 위 카드 = 사원 표 합계 줄 · 사원 카드 [전체/매장] 따름 (2026-12-23) */
+const TL=[['tot',()=>(selAll()?'전체 ':scopeName()+' ')+(metric==='n'?(SFB==='rev'?'매출':'판매'):mname())],['on',()=>'온라인'],['stt',()=>SFP()+'합계'],['st',()=>SFP()+'일반'],['sub',()=>SFP()+'구독'],['pf',()=>SFP()+'이익 합계'],['pl',()=>'이익(손익)'],['buy',()=>'매입액']];   /* 장려금 카드 뺌 · 매장 전체 = 일반 + 구독 (2026-12-23) */
 const tlNm=k=>{ const t=TL.find(x=>x[0]===k); return t?t[1]():({staff:'매장 사원',prod:'품목 · 상품'})[k]; };
 const md=s=>(+s.slice(5,7))+'.'+(+s.slice(8,10)), cnt=v=>Math.round(v).toLocaleString(), wonN=v=>v==null?'–':(v<0?'−':'')+won(Math.abs(v));
 function tNote(k,t,r){ const c=t.c; if(!c||c.v==null)return '';
@@ -2979,6 +2981,10 @@ function tNote(k,t,r){ const c=t.c; if(!c||c.v==null)return '';
   if(k==='pl')return c.am>0?'이익률 '+(c.v/c.am*100).toFixed(1)+'%':'';
   if(k==='buy')return c.to&&c.to<DAYS[r.hi]?md(c.to)+'까지 받음':'VAT 포함';
   if(k==='rb')return (c.g>0?'매입의 '+(c.v/c.g*100).toFixed(1)+'%':'')+(c.part?' · '+md(c.to)+'까지':''); return ''; }
+/* 전체 카드 구성 — 큰 채널 묶음별 합 (온라인 · 매장 · VMS · 렌탈 · 직판) · 매출 기준이면 매장만 DPS 매출 (2026-12-23) */
+function totBrk(r){ const G={}, dps=metric==='n'&&EX&&STORE_CH>=0&&inScope(STORE_CH); for(const c of CELLS){ if(c[0]<r.lo||c[0]>r.hi||!inScope(c[1])||(dps&&c[1]===STORE_CH))continue; const t=topOf(c[1]); G[t]=(G[t]||0)+val(c); }
+  if(dps)G['매장']=(G['매장']||0)+stTot(r,SFB,'store').a;
+  const NM={'통신판매(VMS)':'VMS','직배':'직판·기타'}; return TOP_ORDER.filter(t=>G[t]).map(t=>(NM[t]||t)+' '+sgnW(G[t])).join(' + '); }
 function drawSum(){ dayArr(); RG=selTri(); const r=RG.r, el=$('#tiles'); if(!el)return;
   $('#sum-t').textContent=RG.nm||perLabel();   /* 공식 문서 — 꾸밈말 없이 기간만 · 분기·반기 비교면 그 누계 */
   const rt=x=>DAYS[x.lo].slice(2).replace(/-/g,'.')+'~'+md(DAYS[x.hi]);
@@ -2986,15 +2992,15 @@ function drawSum(){ dayArr(); RG=selTri(); const r=RG.r, el=$('#tiles'); if(!el)
   const stIn=STORE_CH>=0&&inScope(STORE_CH), inS={on:CH.some((c,i)=>ONCH[i]&&inScope(i)),st:stIn,sub:stIn,stt:stIn,pf:stIn};
   el.innerHTML=TL.map(([k,nm])=>{ const ex=k==='pf'||k==='pl'||k==='buy'||k==='rb'||k==='st'||k==='sub'||k==='stt', out=inS[k]===false, wait=ex&&!EX, t=wait?{}:tri(k,RG), c=t.c, v=c&&c.v!=null?c.v:null, gray=x=>'<span style="font-size:15px;color:var(--muted)">'+x+'</span>';
     const body=wait?'<div class="tv">'+gray(EXS==='wait'?'불러오는 중…':'불러오지 못함')+'</div>'
-      :'<div class="tv'+(v<0?' neg':'')+'">'+(v===null?gray('자료 없음'):wonN(v))+'</div><div class="cxs">'+cx(RG.pn,c,t.p)+cx('작년비',c,t.y)+'</div>'+barsHtml(barItems(k),44);
+      :'<div class="tv'+(v<0?' neg':'')+'">'+(v===null?gray('자료 없음'):wonN(v))+'</div>'+(k==='tot'&&v!==null?'<div class="tbk">= '+esc(totBrk(r))+'</div>':k==='stt'&&c&&v!==null?'<div class="tbk">= 일반 '+esc(sgnW(c.g))+' + 구독 '+esc(wonS(c.s))+'</div>':'')+'<div class="cxs">'+cx(RG.pn,c,t.p)+cx('작년비',c,t.y)+'</div>'+barsHtml(barItems(k),44);
     return '<button type="button" class="tile'+(out?' dim':'')+'" data-k="'+k+'"><span class="tn"><span>'+esc(nm())+'</span><em>'+esc(out?'고른 범위 밖':wait?'':tNote(k,t,r))+'</em></span>'+body+'</button>'; }).join('');
-  el.querySelectorAll('.tile').forEach(x=>x.onclick=()=>openSheet(x.dataset.k==='stt'?'st':x.dataset.k));
+  el.querySelectorAll('.tile').forEach(x=>x.onclick=()=>openSheet(x.dataset.k));
   drawSf(); drawOvKind(); }
 /* 첫 화면 원 그래프 — 매장 안 일반 : 구독 · 전체 판매 대비 구독 (구독 비중 카드의 [원 그래프] 와 같은 값) */
 function drawOvKind(){ const sec=$('#okd-sec'), bx=$('#okd-b'), nt=$('#okd-note'); if(!sec||!bx)return;
   if(!cur||STORE_CH<0||!inScope(STORE_CH)||(KD<0&&!ST&&!SSUB)){ sec.style.display='none'; return; } sec.style.display='';
   let V;
-  if(SSUB){ const t=stTot(RG.r)||{a:0,s:0}; V={g:Math.max(0,t.a),s:t.s,gl:'일반',sl:'구독'}; }
+  if(SSUB){ const t=stTot(RG.r,SFB,'store')||{a:0,s:0}; V={g:Math.max(0,t.a),s:t.s,gl:'일반',sl:'구독'}; }
   else { const c1=kdNow(cur,STORE_CH)||{a0:0,a1:0}; V={g:c1.a0,s:c1.a1,gl:'일반',sl:'구독'}; }
   if(!(V.g>0||V.s>0)){ bx.innerHTML='<div class="empty">이 기간에 매장 판매가 없습니다</div>'; nt.textContent=''; return; }
   const k2=mkey()==='g'?'g':'n';
@@ -3081,7 +3087,7 @@ function monCard(k){ const L=barMonths().slice().reverse(), one=UNIT==='m'||k===
   return shCard('달마다 비교',CMP_NM[CMP3]+(one?' · 막대 하나 = 1개월':''),barsHtml(barItems(k),150,true)+barLegend(k)+'<div style="margin-top:12px">'
     +qTbl(['달',esc(tlNm(k)),'전월비','작년비'],top+pinFirst(rows))+'</div>'); }
 const WD=['일','월','화','수','목','금','토'], wdOf=i=>new Date(DAYS[i]+'T00:00:00').getDay();
-function dayCard(k){ const r=RG.r; if(r.hi-r.lo>92||r.hi===r.lo)return ''; const V=[]; for(let i=r.lo;i<=r.hi;i++)V.push(ps(k,{lo:i,hi:i})); const mx=Math.max(...V), n=V.length;
+function dayCard(k){ const r=RG.r; if(r.hi-r.lo>92||r.hi===r.lo)return ''; const V=[]; for(let i=r.lo;i<=r.hi;i++){ const x=mv(k,{lo:i,hi:i}); V.push(x&&x.v!=null?x.v:0); } const mx=Math.max(...V), n=V.length;
   const it=V.map((v,j)=>{ const i=r.lo+j, w=wdOf(i); return {l:String(+DAYS[i].slice(8)),t:md(DAYS[i])+'('+WD[w]+')',v:v,c:v===mx&&v>0?'mx':(w===0||w===6)?'wk':''}; });
   let h='<div class="dbars">'+barsHtml(it,130,true)+'</div><div class="mblg"><span><i style="background:#5F76D6"></i>평일</span><span><i style="background:#F0A35E"></i>주말</span>'+(mx>0?'<span><i style="background:var(--red)"></i>가장 많은 날 '+md(DAYS[r.lo+V.indexOf(mx)])+' · '+wonS(mx)+'</span>':'')+'</div>';
   if(k==='tot'){ const row=i=>{ const d={lo:i,hi:i}, w=wdOf(i); return '<tr><td class="l'+(w===0||w===6?' neg':'')+'">'+md(DAYS[i])+' ('+WD[w]+')</td><td>'+(ps('ord',d)?cnt(ps('ord',d)):'–')+'</td>'+nTd(ps('tot',d),'b')+'<td>'+(ps('subn',d)||'–')+'</td><td>'+wonS(ps('sub',d))+'</td></tr>'; }, half=Math.ceil(n/2), ids=V.map((_,j)=>r.lo+j);
@@ -3133,6 +3139,7 @@ function plSheet(){ if(!EX)return WAIT(); const L=barMonths().slice().reverse();
   return monCard('pl')+shCard('달별 손익','판매 − 매입'+(PNL_FEE?' − 수수료':'')+(PNL_INC?' + 장려금':'')+' · VAT 포함 · 원장 기준',qTbl(['달','판매','매입','판매총이익','수수료','장려금','이익','이익률'],pinFirst(L.map(m=>{ const x=EX.pn[m]; if(!x)return {h:''}; const v=pnV(x), pin=pinSel(m); return {pin:pin,h:'<tr class="'+(pin?'on pin':'')+'"><td class="l nm">'+yNm(m)+'</td>'+nTd(x.a)+nTd(x.c)+nTd(x.a-x.c)+nTd(x.f)+nTd(x.i)+nTd(v,'b')+'<td>'+(x.a>0?(v/x.a*100).toFixed(1)+'%':'–')+'</td></tr>'}; })))); }
 const SH={tot:{f:()=>shK([kTop('tot'),['주문',cnt(ps('ord',RG.r))+'<small>건</small>',ps('ord',RG.r)?'한 건 '+wonS(ps('tot',RG.r)/ps('ord',RG.r)):'']])+monCard('tot')+dayCard('tot'),mv:['#kpi-sec','#dn-sec']},
   on:{f:()=>shK([kTop('on')])+monCard('on')+shCard('온라인 채널','누르면 채널 상세','<div class="mx-scroll"><table class="q" id="sh-rk">'+rkHtml(rkRows(i=>ONCH[i]))+'</table></div>')+dayCard('on')},
+  stt:{f:()=>shK([kTop('stt'),kTop('st'),kTop('sub'),kTop('pf')])+monCard('stt')+(EX?shCard('사원별','',sfWrap()):'')+dayCard('stt')},
   st:{f:()=>shK([kTop('st')])+monCard('st')+(EX?shCard('사원별','',sfWrap()):'')+dayCard('st'),mv:['#kd-sec']},
   sub:{f:subSheet}, pf:{f:pfSheet}, pl:{f:plSheet,mv:['#pnl-sec']}, buy:{f:buySheet}, rb:{f:rbSheet},
   staff:{f:()=>EX?shCard(SFM==='store'?'매장 사원별 목표 / 실적':'사원별 목표 / 실적 (전체)','DPS 사원별목표/실적과 같은 칸 · VAT 포함 · 매입원가(장려금반영) · 판매 = 판매일 기준 · 매출 = 배송·설치 등으로 매출이 잡힌 날 기준 · 매입원가 = 실적 − 판매이익 · 판가율 = 실적 ÷ 매입원가 × 100 · 달 단위 = DPS 화면 숫자 그대로 · 날짜 일부만 고르면 실적 줄 합계'+(SFB==='rev'&&!(EX.perfr||[]).length?' (매출 기준 줄은 아직 없어 달 단위만 나옵니다)':'')+' · 위 사원 카드의 [전체/매장]을 따름 · 달성율 = 실적 ÷ DPS 목표(달을 골랐을 때)',sfWrap()):WAIT(),mv:['#st-sec']}, prod:{f:()=>'',mv:['#bm-sec','#tp-sec']}};
@@ -3149,7 +3156,7 @@ function closeSheet(){ if(!SHEET)return; shBack(); SHEET=null; $('#sh-top').inne
 function syncSel(){ $('#f-cmp').value=CMP3; $('#f-unit').value=UNIT; $('#f-metric').value=metric; if($('#f-sfb'))$('#f-sfb').value=SFB; $('#f-basis').value=DATA.mode||'ledger';
   const k=scopeKind(), s=$('#f-scope'), o=s.querySelector('[value=custom]'); o.hidden=k!=='custom'; o.textContent='고른 채널 '+SEL.size+'개'; s.value=k; s.classList.toggle('on',k!=='all'); }
 { const go=$('#sh-go'); go.innerHTML=TL.map(t=>t[0]).concat(['staff','prod']).map(k=>'<option value="'+k+'">'+esc(tlNm(k))+'</option>').join(''); go.onchange=()=>openSheet(go.value);
-  const re=()=>{ syncSel(); drawSum(); if(SHEET)paintSheet(); }, setC=e=>{ CMP3=e.target.value; ssSet('dash_cmp3',CMP3); re(); }; $('#f-cmp').onchange=setC; if($('#sf-bs'))$('#sf-bs').onchange=e=>sfSetB(e.target.value); document.addEventListener('click',e=>{ const b=e.target.closest&&e.target.closest('.sfb-tabs button'); if(b)sfSetB(b.dataset.b); }); if($('#sf-m'))$('#sf-m').onchange=e=>{ SFM=e.target.value==='store'?'store':'all'; ssSet('dash_sfm',SFM); drawSf(); if(SHEET)paintSheet(); }; $('#sh-cmp').onchange=setC;
+  const re=()=>{ syncSel(); drawSum(); if(SHEET)paintSheet(); }, setC=e=>{ CMP3=e.target.value; ssSet('dash_cmp3',CMP3); re(); }; $('#f-cmp').onchange=setC; if($('#sf-bs'))$('#sf-bs').onchange=e=>sfSetB(e.target.value); document.addEventListener('click',e=>{ const b=e.target.closest&&e.target.closest('.sfb-tabs button'); if(b)sfSetB(b.dataset.b); }); if($('#sf-m'))$('#sf-m').onchange=e=>{ SFM=e.target.value==='store'?'store':'all'; ssSet('dash_sfm',SFM); drawSum(); if(SHEET)paintSheet(); }; $('#sh-cmp').onchange=setC;
   $('#f-unit').onchange=e=>{ UNIT=e.target.value; ssSet('dash_unit',UNIT); re(); };
   $('#f-scope').onchange=e=>{ const v=e.target.value; if(v==='pick')syncSel(); if(v!=='custom')setScope(v); };
   $('#f-metric').onchange=e=>setMetric(e.target.value); if($('#f-sfb')){ $('#f-sfb').value=SFB; $('#f-sfb').onchange=e=>sfSetB(e.target.value); } $('#f-basis').onchange=e=>{ const x=$('#m-'+e.target.value); if(x)x.click(); };
