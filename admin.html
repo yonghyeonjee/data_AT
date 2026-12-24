@@ -1144,7 +1144,12 @@ table td input[type=checkbox], table th input[type=checkbox]{width:16px;height:1
 .cdmrest{margin:8px 0 0;font-size:calc(12px * var(--font-scale));color:var(--muted)} .cdmrest b{color:var(--ink-2);font-weight:700}
 /* 가망 고객 유입 경로 (v686) — 외부 채널 → 내부 채널 띠 그림 */
 .cdpsum{margin:0 0 8px;font-size:calc(13px * var(--font-scale));color:var(--ink-2)} .cdpsum b{color:var(--ink);font-weight:800}
-.cdpgrid{display:flex;flex-wrap:wrap;gap:8px 28px;align-items:flex-start} .cdpgrid .cdpw{flex:1 1 640px;max-width:980px;min-width:0} .cdpgrid .cdpt{flex:1 1 420px;min-width:0}
+/* v688 — 표가 먼저 · 흐름 그림과 가망 고객 자세히는 [자세히 보기] 단추로 펼침 */
+.cdpbtns{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 0} .cdpbtn{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 16px;border-radius:10px;border:1.5px solid var(--navy);background:#fff;color:var(--navy);font:inherit;font-size:calc(13.5px * var(--font-scale));font-weight:700;cursor:pointer} .cdpbtn:hover{background:#F2F5FF} .cdpbtn.on{background:var(--navy);color:#fff} .cdpbtn i{font-style:normal;font-size:11px;transition:transform .15s} .cdpbtn.on i{transform:rotate(180deg)}
+.cdpx{margin-top:12px;padding:14px 16px;border:1px solid var(--line);border-radius:12px;background:#FAFBFD} .cdpx h4{margin:0 0 10px;font-size:calc(13.5px * var(--font-scale));display:flex;align-items:center;gap:10px;flex-wrap:wrap} .cdpx .cdpw{max-width:980px}
+.cdpseg{display:inline-flex;border:1px solid var(--line);border-radius:9px;padding:2px;background:#fff} .cdpseg button{border:0;background:transparent;font:inherit;font-size:calc(12.5px * var(--font-scale));font-weight:600;color:var(--ink-2);min-height:32px;padding:0 12px;border-radius:7px;cursor:pointer} .cdpseg button.on{background:var(--navy);color:#fff}
+.cdpwho tr.g td{background:#F1F4FA;font-weight:700} .cdpwho tr.c td:first-child{padding-left:26px} .cdpwho tr.f td{font-weight:800;border-top:2px solid var(--line)} .cdpwho .lnk{margin-left:10px;border:0;background:none;color:var(--navy);font:inherit;font-size:12px;font-weight:600;cursor:pointer;text-decoration:underline;padding:4px 0}
+.mk.act{cursor:pointer} .mk.act:hover{outline:2px solid var(--navy);outline-offset:-2px}
 .cdpw{overflow-x:auto} .cdpath{display:block;width:100%;min-width:680px;height:auto}
 .cdpath text{font-family:inherit;font-size:12.5px;fill:var(--muted)} .cdpath text.nm{fill:var(--ink);font-weight:700} .cdpath text.hd{font-size:11.5px;font-weight:700;letter-spacing:.04em}
 .cdpath path.lk{opacity:.34;transition:opacity .12s} .cdpath path.lk:hover{opacity:.7}
@@ -2281,7 +2286,7 @@ button[role=radio][aria-checked=true]::before,button[role=radio].on::before{bord
           <div class="card"><h3>채널별 <span class="sub">문의 · 구매 · 성공률 · 누르면 그 채널의 문의 목록</span></h3><div id="cdChan"></div></div>
         </div>
         <div class="card"><h3>유입 매체별 <span class="sub">인스타그램 · 페이스북 · 네이버 · 구글 · 유튜브 … 광고 · 검색으로 추적되는 문의만 · 연한 막대 = 문의 · 진한 막대 = 구매</span></h3><div id="cdMedia"></div></div>
-        <div class="card"><h3>가망 고객 유입 경로 <span class="sub">아직 상담 중(진행 중 · 보류)인 문의가 어느 외부 채널에서 와서 → 우리 쪽 어느 자리(내부 채널)로 들어왔나 · 띠 굵기 = 건수</span></h3><div id="cdPath"></div></div>
+        <div class="card"><h3>가망 고객 유입 경로 <span class="sub">아직 상담 중(진행 중 · 보류)인 문의가 어느 채널로 들어왔나 · 희망 금액 — 담당자별 내역과 흐름 그림은 아래 [자세히 보기]</span></h3><div id="cdPath"></div></div>
         <div class="card">
           <h3>표로 보기 <span class="sub">상담센터 상담 현황과 같은 표 — 탭을 눌러 바꿉니다 · 채널 × 기간 칸을 누르면 그 문의 목록</span></h3>
           <div class="cd-tabs" id="cdTabs" role="tablist" aria-label="표 고르기"></div>
@@ -3966,7 +3971,7 @@ function iqGo(f){ f=f||{};
     /* 비활성 담당자(박은지 등)는 목록에 없다 — 대시보드에서 넘어온 이름이면 칸을 만들어 체크한다 */
     if(!c){ const el=$('iqHandler'); if(el){ el.insertAdjacentHTML('beforeend', `<label class="chk"><input type="checkbox" value="${esc(v)}">${esc(v)}</label>`); c=el.lastElementChild.querySelector('input'); } }
     if(c) c.checked=true; }
-  if(f.status){ const c=[...document.querySelectorAll('#iqStatus input')].find(x=>x.value===f.status); if(c) c.checked=true; }
+  if(f.status){ const want=String(f.status).split(','); document.querySelectorAll('#iqStatus input').forEach(x=>{ if(want.indexOf(x.value)>=0) x.checked=true; }); }   /* 쉼표로 여러 상태 (v688) */
   if(f.from&&f.to){ P={from:f.from,to:f.to}; PRESET='custom'; $('pFrom').value=P.from; $('pTo').value=P.to; document.querySelectorAll('.preset button').forEach(b=>b.classList.remove('on')); periodLabel(); }
   IQ_SHOW='real'; $('iqShow').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x.dataset.s==='real'));
   iqDrillRender(); iqCondSync(); subSet('inbox','list'); show('inbox'); }
@@ -8152,12 +8157,12 @@ function cdMediaHtml(R){ const A=cdMediaAgg(R); if(!A.all) return '<div class="n
 /* 가망 고객 유입 경로 (v686 · mvp_443) — fn_consult_stats.paths[] {ch 유입처, r 유입경로, via 폼 주소의 'src/from', st 매장 입력, total, open, hold, bought}
    가망 = 아직 결과 전(진행 중 open + 보류 hold). 외부 채널 = cdMediaOf 를 큰 묶음으로(CD_PEXT) · 내부 채널 = 폼에 오기 바로 앞 우리 쪽 자리(cdPathIn).
    새 광고 매체는 CD_MEDIA + CD_PEXT, 새 몰 안 자리(from= 값)는 cdPathIn 에 한 줄. 색은 매체마다 고정(순위로 안 바뀜) */
-const CD_PEXT={'인스타그램':'meta','페이스북':'meta','메타 (인스타 · 페북)':'meta','유튜브':'google','구글':'google','네이버':'naver','네이버 · 구글 검색':'search','검색광고':'search','카카오':'kakao','문자':'sms','블로그 · 카페':'blog'};
-const CD_PEXT_L={meta:['메타 (인스타그램 · 페이스북)','#257de0'],google:['구글 · 유튜브','#f47230'],naver:['네이버','#00b894'],search:['검색 (네이버 · 구글 · 검색광고)','#f2a600'],kakao:['카카오','#ee7fac'],sms:['문자','#008a17'],blog:['블로그 · 카페','#6a4ce2'],off:['매장 방문 · 지인 소개','#7B8794'],no:['외부 출처 모름','#B8C0CC']};
-const CD_PIN_L={form:'구독폼으로 바로 (광고 · 링크)',gudok:'구독센터',tab:'구독 가격 탭 (상품 상세)',blog:'블로그 글',lucky:'행운권 페이지',b2bp:'B2B 안내 페이지',mall:'시흥몰 안 (자리 모름)',hp:'회사 홈페이지 문의',b2b:'B2B 문의 폼',store:'매장 상담 (직원 입력)',etc:'그 밖'};
+const CD_PEXT={'인스타그램':'meta','페이스북':'meta','메타 (인스타 · 페북)':'meta','구글':'search','네이버':'search','네이버 · 구글 검색':'search','검색광고':'search'};   /* v688 묶음 줄임 — 여기 없는 매체(유튜브 · 카카오 · 문자 · 블로그 …)와 출처 모름은 '기타' */
+const CD_PEXT_L={meta:['메타 (인스타그램 · 페이스북)','#257de0'],search:['외부 검색 (구글 · 네이버 등)','#f2a600'],off:['매장 방문 · 지인 소개','#7B8794'],etc:['기타 · 출처 모름','#B8C0CC']};
+const CD_PIN_L={form:'구독폼으로 바로 (광고 · 링크)',gudok:'구독센터',tab:'시흥몰 상품 상세 (구독 가격 탭)',store:'매장 상담 (직원 입력)',etc:'기타'};   /* v688 — B2B 폼 · 행운권 · 블로그 글 · 홈페이지 문의 · 시흥몰 안(자리 모름)은 '기타' 의 작은 글로 */
 function cdVia(v){ let s='', f=''; if(v){ v=String(v); const i=v.indexOf('/'); s=i<0?v:v.slice(0,i); f=i<0?'':v.slice(i+1); try{ s=decodeURIComponent(s); }catch(e){} try{ f=decodeURIComponent(f); }catch(e){} } return {s,f}; }
-function cdPathExt(x){ const g=cdMediaOf(x.r), v=cdVia(x.via); let k=g[1]==='ad'?(CD_PEXT[g[0]]||'no'):g[1]==='off'?'off':'no', d=g[1]==='ad'?g[0]:'';
-  if(k==='no'){ if(/youtube/i.test(v.s)){ k='google'; d='유튜브'; } else if(/naver/i.test(v.s)){ k='naver'; d='네이버'; } else if(/insta|facebook|meta/i.test(v.s)){ k='meta'; d=''; } else if(/kakao/i.test(v.s)){ k='kakao'; d=''; } }
+function cdPathExt(x){ const g=cdMediaOf(x.r), v=cdVia(x.via); let k=g[1]==='ad'?(CD_PEXT[g[0]]||'etc'):g[1]==='off'?'off':'etc', d=g[1]==='ad'?g[0]:'';
+  if(g[1]!=='ad'&&g[1]!=='off'){ if(/youtube/i.test(v.s)) d='유튜브'; else if(/naver/i.test(v.s)){ k='search'; d='네이버'; } else if(/google/i.test(v.s)){ k='search'; d='구글'; } else if(/insta|facebook|meta/i.test(v.s)){ k='meta'; d=''; } else if(/kakao/i.test(v.s)) d='카카오'; else d='출처 모름'; }
   return [k,d]; }
 function cdPathIn(x){ const r=String(x.r||''), ch=String(x.ch||''), m=r.match(/\(([^()]*)\)\s*$/), k=m?m[1]:'', v=cdVia(x.via), f=v.f, s=v.s;
   if(x.st||/^매장/.test(ch)) return ['store',''];
@@ -8165,27 +8170,48 @@ function cdPathIn(x){ const r=String(x.r||''), ch=String(x.ch||''), m=r.match(/\
   if(/^sub_bundle/.test(k)||f==='bundle') return ['gudok','다품목 계산기'];
   if(/^sub_view[^\/]*\/subtab/.test(k)||f==='view') return ['gudok','상품 페이지'];
   if(/^sub_/.test(k)||f==='subcenter'||f==='guide'){ const p=/^sub_home/.test(k)?'홈':/^sub_cat/.test(k)?'카테고리':/^sub_view/.test(k)?'상품 페이지':/^sub_find/.test(k)?'구독 찾기':f==='guide'?'가이드':'', w=/\/chat/.test(k)?'채팅 단추':/\/bubble/.test(k)?'말풍선':/\/nav/.test(k)?'메뉴':''; return ['gudok',[p,w].filter(Boolean).join(' ')]; }
-  if(/b2b_gate/.test(k)||f==='b2b_gate') return ['b2bp',''];
-  if(s==='blog'||/^(hon-|samsefe-)/.test(f)) return ['blog',''];
-  if(/lucky/.test(k)||/행운권/.test(ch)) return ['lucky',''];
-  if(/홈페이지/.test(ch)) return ['hp',''];
-  if(/^B2B 문의/.test(ch)) return ['b2b',''];
-  if(/구독/.test(ch)) return (/samsungsh|samsungat/.test(k)||f==='portal')?['mall','']:['form',''];
+  if(/b2b_gate/.test(k)||f==='b2b_gate') return ['etc','B2B 안내 페이지'];
+  if(s==='blog'||/^(hon-|samsefe-)/.test(f)) return ['etc','블로그 글'];
+  if(/lucky/.test(k)||/행운권/.test(ch)) return ['etc','행운권 페이지'];
+  if(/홈페이지/.test(ch)) return ['etc','회사 홈페이지 문의'];
+  if(/^B2B 문의/.test(ch)) return ['etc','B2B 문의 폼'];
+  if(/구독/.test(ch)) return (/samsungsh|samsungat/.test(k)||f==='portal')?['etc','시흥몰 안 (자리 모름)']:['form',''];
   return ['etc',ch]; }
-function cdPathAgg(P){ const L={}, E={}, I={}, num=v=>Number(v)||0; let all=0, hold=0, tot=0;
+function cdPathAgg(P){ const L={}, E={}, I={}, Hd={}, num=v=>Number(v)||0; let all=0, hold=0, tot=0, unk=0, amt=0, qn=0;
   (P||[]).forEach(x=>{ const t=num(x.total), w=num(x.open)+num(x.hold); if(!t) return; tot+=t; const e=cdPathExt(x), i=cdPathIn(x), key=e[0]+'|'+i[0];
-    const l=L[key]||(L[key]={e:e[0],i:i[0],w:0,h:0,t:0,b:0,ed:{},id:{}}); l.t+=t; l.b+=num(x.bought); l.w+=w; l.h+=num(x.hold);
-    if(!w) return; all+=w; hold+=num(x.hold); if(e[1]) l.ed[e[1]]=(l.ed[e[1]]||0)+w; if(i[1]) l.id[i[1]]=(l.id[i[1]]||0)+w;
+    const l=L[key]||(L[key]={e:e[0],i:i[0],w:0,h:0,t:0,b:0,a:0,q:0,ed:{},id:{},hs:{}}); l.t+=t; l.b+=num(x.bought); l.w+=w; l.h+=num(x.hold);
+    if(!w) return; all+=w; hold+=num(x.hold); if(e[1]==='출처 모름') unk+=w;
+    { const am=num(x.amt), q=num(x.q), hn=x.h||'미배정'; amt+=am; qn+=q; l.a+=am; l.q+=q; const lh=l.hs[hn]||(l.hs[hn]={w:0,a:0,q:0}); lh.w+=w; lh.a+=am; lh.q+=q;   /* 담당자 · 희망 금액 (mvp_444) */
+      const hh=Hd[hn]||(Hd[hn]={h:hn,w:0,hold:0,a:0,q:0,ch:{}}); hh.w+=w; hh.hold+=num(x.hold); hh.a+=am; hh.q+=q; const hc=hh.ch[key]||(hh.ch[key]={e:e[0],i:i[0],w:0,a:0,q:0}); hc.w+=w; hc.a+=am; hc.q+=q; }
+    if(e[1]) l.ed[e[1]]=(l.ed[e[1]]||0)+w; if(i[1]) l.id[i[1]]=(l.id[i[1]]||0)+w;
     const en=E[e[0]]||(E[e[0]]={k:e[0],w:0,d:{}}); en.w+=w; if(e[1]) en.d[e[1]]=(en.d[e[1]]||0)+w;
     const inn=I[i[0]]||(I[i[0]]={k:i[0],w:0,d:{}}); inn.w+=w; if(i[1]) inn.d[i[1]]=(inn.d[i[1]]||0)+w; });
-  const rank={off:1,no:2}, by=(a,b)=>((rank[a.k]||0)-(rank[b.k]||0))||(b.w-a.w);   /* 추적된 매체 먼저 · 매장/모름은 아래 */
-  const irank={store:1,etc:2}, iby=(a,b)=>((irank[a.k]||0)-(irank[b.k]||0))||(b.w-a.w);
-  return {all,hold,tot,E:Object.values(E).sort(by),I:Object.values(I).sort(iby),L:Object.values(L)}; }
+  const rank={etc:1,off:2}, by=(a,b)=>((rank[a.k]||0)-(rank[b.k]||0))||(b.w-a.w);   /* 추적된 매체 먼저 · 매장/모름은 아래 */
+  const irank={etc:1,store:2}, iby=(a,b)=>((irank[a.k]||0)-(irank[b.k]||0))||(b.w-a.w);
+  return {all,hold,tot,unk,amt,q:qn,H:Object.values(Hd).sort((a,b)=>(b.a-a.a)||(b.w-a.w)),E:Object.values(E).sort(by),I:Object.values(I).sort(iby),L:Object.values(L)}; }
+const cdEN=k=>(CD_PEXT_L[k]||CD_PEXT_L.etc)[0], cdEC=k=>(CD_PEXT_L[k]||CD_PEXT_L.etc)[1], cdIN=k=>CD_PIN_L[k]||k;
+/* v688 — 펼침 상태는 기간을 바꿔 다시 그려도 유지 (새로 열면 접힘) */
+var CD_PX={who:false,flow:false}, CD_PWHO='h', CD_PATHS=null;
+function cdPathPaint(){ if($('cdPath')) $('cdPath').innerHTML=cdPathHtml(CD_PATHS); }
+function cdWhoOpen(){ CD_PX.who=true; cdPathPaint(); const c=$('cdPath')&&$('cdPath').closest('.card'); if(c&&c.scrollIntoView) c.scrollIntoView({behavior:'smooth',block:'start'}); }
+/* 가망 고객 자세히 — 어느 채널 · 누가(담당자) · 얼마(희망 금액) · 몇 건 */
+function cdWhoHtml(A){ const by=(a,b)=>(b.a-a.a)||(b.w-a.w), mny=v=>v?esc(wonK(v)):'-', C=CD_PWHO==='c';
+  const pa=o=>`<u style="background:${cdEC(o.e)}"></u>${esc(cdEN(o.e))}<i>→</i>${esc(cdIN(o.i))}`;
+  const cells=o=>`<td class="num"><b>${n(o.w)}</b></td><td class="num">${n(o.q)}</td><td class="num">${mny(o.a)}</td>`;
+  const body=C ? A.L.filter(l=>l.w>0).sort(by).map(l=>`<tr class="g"><td class="pa">${pa(l)}</td>${cells(l)}</tr>`+Object.keys(l.hs).map(h=>Object.assign({h:h},l.hs[h])).sort(by).map(o=>`<tr class="c"><td>${esc(o.h)}</td>${cells(o)}</tr>`).join('')).join('')
+    : A.H.map(h=>`<tr class="g"><td>${esc(h.h)}<button type="button" class="lnk" data-drill="${esc(JSON.stringify({handler:h.h,status:'접수,진행중,보류'}))}" title="이 담당자의 진행 중 문의 목록 (문의 관리)">문의 목록 →</button></td>${cells(h)}</tr>`+Object.values(h.ch).sort(by).map(o=>`<tr class="c"><td class="pa">${pa(o)}</td>${cells(o)}</tr>`).join('')).join('');
+  return `<h4>가망 고객 자세히 <span class="cdpseg"><button type="button" data-cdw="h" class="${C?'':'on'}">담당자별</button><button type="button" data-cdw="c" class="${C?'on':''}">채널별</button></span></h4>`
+    +`<div class="tw"><table class="cdt cdptb cdpwho"><thead><tr><th>${C?'채널 (외부 → 내부) · 담당자':'담당자 · 채널 (외부 → 내부)'}</th><th class="num">가망</th><th class="num" title="희망 금액을 적어 둔 가망 건수">금액 적은 건</th><th class="num">희망 금액</th></tr></thead><tbody>${body}<tr class="f"><td>합계</td>${cells({w:A.all,q:A.q,a:A.amt})}</tr></tbody></table></div>`
+    +`<p class="note" style="margin:8px 0 0">희망 금액 = 상담에 적어 둔 금액(판매 전) · 금액을 안 적은 가망은 건수만 셉니다 · 금액 많은 순.</p>`; }
+function cdPathMore(A, svg){ const b=(k,t)=>`<button type="button" class="cdpbtn${CD_PX[k]?' on':''}" data-cdp="${k}" aria-expanded="${!!CD_PX[k]}">${t} <i>▾</i></button>`;
+  return `<div class="cdpbtns">${b('who','가망 고객 자세히 보기')}${b('flow','유입 흐름 그림 보기')}</div>`
+    +(CD_PX.who?`<div class="cdpx">${cdWhoHtml(A)}</div>`:'')
+    +(CD_PX.flow?`<div class="cdpx"><h4>유입 흐름 그림 <small class="note" style="font-weight:500">왼쪽 외부 채널 → 오른쪽 내부 채널 · 띠 굵기 = 가망 건수</small></h4>${svg}</div>`:''); }
 function cdPathHtml(P){ if(!P) return '<div class="note" style="padding:14px 0">경로 자료를 받지 못했습니다 — 새로고침해 주세요</div>';
   const A=cdPathAgg(P); if(!A.all) return '<div class="note" style="padding:18px;text-align:center">이 기간엔 상담 중인 가망 고객이 없습니다</div>';
   const pc=v=>(Math.round(1000*v/A.all)/10)+'%', dt=o=>Object.keys(o).sort((a,b)=>o[b]-o[a]).map(k=>`${k} ${n(o[k])}`).join(' · '), dtx=(o,nm)=>{ const k=Object.keys(o); return (k.length===1&&nm.indexOf(k[0])===0)?'':dt(o); };
-  const eN=k=>(CD_PEXT_L[k]||CD_PEXT_L.no)[0], eC=k=>(CD_PEXT_L[k]||CD_PEXT_L.no)[1], iN=k=>CD_PIN_L[k]||k;
-  const trk=A.E.filter(x=>x.k!=='off'&&x.k!=='no').reduce((s,x)=>s+x.w,0), off=(A.E.find(x=>x.k==='off')||{}).w||0, no=(A.E.find(x=>x.k==='no')||{}).w||0;
+  const eN=k=>(CD_PEXT_L[k]||CD_PEXT_L.etc)[0], eC=k=>(CD_PEXT_L[k]||CD_PEXT_L.etc)[1], iN=k=>CD_PIN_L[k]||k;
+  const off=(A.E.find(x=>x.k==='off')||{}).w||0, no=A.unk, trk=A.all-off-no;
   /* 띠 그림 — 왼쪽 외부 채널 · 오른쪽 내부 채널 · 띠 굵기 = 가망 건수 */
   const W=900, NW=14, XL=262, XR=W-262-NW, T=30, GAP=8, MINS=34, u=Math.max(2.5,Math.min(12,300/A.all));
   const lay=arr=>{ let y=T; arr.forEach(o=>{ o.h=Math.max(3,o.w*u); o.s=Math.max(o.h,MINS); o.y=y+(o.s-o.h)/2; o.o=0; y+=o.s+GAP; }); return y-GAP; };
@@ -8200,10 +8226,10 @@ function cdPathHtml(P){ if(!P) return '<div class="note" style="padding:14px 0">
   const svg=`<div class="cdpw"><svg class="cdpath" viewBox="0 0 ${W} ${f1(H)}" role="img" aria-label="가망 고객 유입 경로 — 외부 채널에서 내부 채널로"><text class="hd" x="${XL-9}" y="14" text-anchor="end">외부 채널 (어디서 왔나)</text><text class="hd" x="${XR+NW+9}" y="14">내부 채널 (우리 쪽 어느 자리로)</text>${links}${A.E.map(o=>node(o,true)).join('')}${A.I.map(o=>node(o,false)).join('')}</svg></div>`;
   /* 경로별 표 — 가망 많은 순 */
   const rows=LK.slice().sort((a,b)=>b.w-a.w), lim=12;
-  const tb=`<div class="tw" style="margin-top:10px"><table class="cdt cdptb"><thead><tr><th>외부 채널 → 내부 채널</th><th class="num">가망</th><th class="num" title="가망 중 보류로 둔 건">보류</th><th class="num" title="이 경로로 들어온 문의 전체 (끝난 건 포함)">문의</th><th class="num">구매</th></tr></thead><tbody>${rows.slice(0,lim).map(l=>{ const ed=dtx(l.ed,eN(l.e)), id=dtx(l.id,iN(l.i));
-    return `<tr><td class="pa"><u style="background:${eC(l.e)}"></u><b>${esc(eN(l.e))}</b>${ed?`<small>${esc(ed)}</small>`:''}<i>→</i><b>${esc(iN(l.i))}</b>${id?`<small>${esc(id)}</small>`:''}</td><td class="num"><b>${n(l.w)}</b> <small class="note">${pc(l.w)}</small></td><td class="num">${n(l.h)}</td><td class="num">${n(l.t)}</td><td class="num">${n(l.b)}</td></tr>`; }).join('')}</tbody></table></div>`+(rows.length>lim?`<p class="note" style="margin:6px 0 0">외 ${rows.length-lim}개 경로</p>`:'');
-  return `<p class="cdpsum">가망 고객 <b>${n(A.all)}건</b> (문의 ${n(A.tot)}건 중 · 보류 ${n(A.hold)}) = 외부 채널이 확인된 것 <b>${n(trk)}건</b> (${pc(trk)})${off?` · 매장 방문 · 지인 <b>${n(off)}</b>`:''}${no?` · 출처 모름 <b>${n(no)}</b>`:''}</p><div class="cdpgrid">`+svg+`<div class="cdpt">`+tb+`</div></div>`
-    +`<p class="note" style="margin:8px 0 0">가망 = 아직 결과 전인 문의(진행 중 + 보류) · 문의일 기준 · 이어진 상담은 한 건. 외부 채널은 광고 주소(utm)나 들어온 사이트가 남은 것만 잡힙니다 — 구독센터 · 구독 가격 탭처럼 몰 안에서 옮겨 온 문의는 처음 어디서 왔는지 남지 않아 '외부 출처 모름'입니다.</p>`; }
+  const tb=`<div class="tw" style="margin-top:10px"><table class="cdt cdptb"><thead><tr><th>외부 채널 → 내부 채널</th><th class="num">가망</th><th class="num" title="가망 고객이 적어 둔 희망 금액 합 (판매 전)">희망 금액</th><th class="num" title="가망 중 보류로 둔 건">보류</th><th class="num" title="이 경로로 들어온 문의 전체 (끝난 건 포함)">문의</th><th class="num">구매</th></tr></thead><tbody>${rows.slice(0,lim).map(l=>{ const ed=dtx(l.ed,eN(l.e)), id=dtx(l.id,iN(l.i));
+    return `<tr><td class="pa"><u style="background:${eC(l.e)}"></u><b>${esc(eN(l.e))}</b>${ed?`<small>${esc(ed)}</small>`:''}<i>→</i><b>${esc(iN(l.i))}</b>${id?`<small>${esc(id)}</small>`:''}</td><td class="num"><b>${n(l.w)}</b> <small class="note">${pc(l.w)}</small></td><td class="num">${l.a?esc(wonK(l.a)):'-'}</td><td class="num">${n(l.h)}</td><td class="num">${n(l.t)}</td><td class="num">${n(l.b)}</td></tr>`; }).join('')}</tbody></table></div>`+(rows.length>lim?`<p class="note" style="margin:6px 0 0">외 ${rows.length-lim}개 경로</p>`:'');
+  return `<p class="cdpsum">가망 고객 <b>${n(A.all)}건</b> (문의 ${n(A.tot)}건 중 · 보류 ${n(A.hold)}) · 희망 금액 <b>${esc(wonK(A.amt))}</b> (금액 적은 ${n(A.q)}건) · 외부 채널이 확인된 것 <b>${n(trk)}건</b> (${pc(trk)})${off?` · 매장 방문 · 지인 <b>${n(off)}</b>`:''}${no?` · 출처 모름 <b>${n(no)}</b>`:''}</p>`+tb+cdPathMore(A,svg)
+    +`<p class="note" style="margin:8px 0 0">가망 = 아직 결과 전인 문의(진행 중 + 보류) · 문의일 기준 · 이어진 상담은 한 건. 외부 채널은 광고 주소(utm)나 들어온 사이트가 남은 것만 잡힙니다 — 구독센터 · 시흥몰 상품 상세(구독 가격 탭)처럼 몰 안에서 옮겨 온 문의는 처음 어디서 왔는지 남지 않아 '기타 · 출처 모름'에 들어갑니다. 내부 채널 '기타' = B2B 문의 폼 · 행운권 페이지 · 블로그 글 · 회사 홈페이지 문의 등(표의 작은 글에 나눠 적음).</p>`; }
 function cdHBars(rows, opt){ opt=opt||{}; const lim=opt.limit||10;
   if(!rows.length) return '<div class="note" style="padding:18px;text-align:center">없음</div>';
   const dr=x=>opt.drill?` data-drill="${esc(JSON.stringify(opt.drill(x)))}"`:'';
@@ -8271,12 +8297,12 @@ async function loadCdash(){
     ['문의', n(t.total||0), '건', `기간 안 ${n(Pd.length)}${grain==='day'?'일':grain==='year'?'년':'개월'}`, ''],
     ['구매', n(t.bought||0), '건', `성공률 ${rate}%`, 'cd-ok'],
     ['구매 금액', wonK(t.amount||0), '', t.bought?`건당 ${wonK((t.amount||0)/t.bought)}`:'', 'cd-ok'],
-    ['진행 중', n(inprog), '건', `연락 전·상담중 ${n(t.open||0)} · 보류 ${n(t.hold||0)}`, inprog?'cd-warn':''],
+    ['진행 중', n(inprog), '건', `연락 전·상담중 ${n(t.open||0)} · 보류 ${n(t.hold||0)}`+(inprog?' · 자세히 보기 ↓':''), inprog?'cd-warn':'', inprog?'cdWhoOpen()':''],
     ['완료', n(t.done||0), '건', '상담완료 + 판매완료 (구매 포함)', ''],
     ['거절', n(t.reject||0), '건', t.total?`${Math.round(100*(t.reject||0)/t.total)}%`:'', (t.reject||0)?'cd-bad':''],
     ['금액등록 고객', n(t.quoted||0), '명', '희망 금액을 적어 둔 고객 · 판매 전', ''],
     ['희망 금액 합계', wonK(t.qamount||0), '', '금액등록 고객의 희망 금액 합', ''],
-  ].map(([k,v,u,sub,cls])=>`<div class="mk ${cls}"><div class="t">${k}</div><div class="v">${v}${u?`<small>${u}</small>`:''}</div>${sub?`<div class="s">${esc(sub)}</div>`:''}</div>`).join('');
+  ].map(([k,v,u,sub,cls,act])=>`<div class="mk ${cls}${act?' act':''}"${act?` role="button" tabindex="0" onclick="${act}" title="가망 고객 자세히 보기"`:''}><div class="t">${k}</div><div class="v">${v}${u?`<small>${u}</small>`:''}</div>${sub?`<div class="s">${esc(sub)}</div>`:''}</div>`).join('');
   { const cv=$('cdConv'); if(cv) cv.innerHTML=cvCard(t); }
   { const ln=$('cdLines'); if(ln) ln.innerHTML=cdLinesHtml(d); CD_PANES=cdPanesBuild(d, grain, fmtP); cdTabShow(); }
   $('cdTrendSub').textContent=`${grain==='day'?'일별':grain==='year'?'연별':'월별'} · 문의 ${n(t.total||0)} · 구매 ${n(t.bought||0)}`;
@@ -8289,7 +8315,7 @@ async function loadCdash(){
   $('cdPur').innerHTML=cdHBars(PU.map(x=>({l:x.pn,total:x.n,bought:0,amount:x.amount})),{limit:12,by:'amount',q:x=>`<b>${n(x.total)}건</b>${x.amount?` · <span style="color:#2E7D32">${esc(wonK(x.amount))}</span>`:' · 금액 없음'}`});
   $('cdHd').innerHTML=cdHBars(H.map(x=>({l:x.h,total:x.total,bought:x.bought,amount:x.amount})),{limit:12,drill:x=>({handler:x.l})});
   if($('cdMedia')) $('cdMedia').innerHTML=cdMediaHtml(R);
-  if($('cdPath')) $('cdPath').innerHTML=cdPathHtml(d.paths);
+  CD_PATHS=d.paths; cdPathPaint();
   $('cdRoute').innerHTML=cdHBars(R.map(x=>({l:x.r,sub:x.ch,total:x.total,bought:x.bought})),{limit:12,drill:x=>({route:x.l,channel:x.sub,handler:hd})});
   const ps=Pd.map(x=>x.p), chs=[...new Set(CP.map(x=>x.ch))];
   const cell=(ch,p)=>{ const x=CP.find(y=>y.ch===ch&&y.p===p); return x?`${n(x.total)}${x.bought?` <b style="color:#1428A0">/ ${n(x.bought)}</b>`:''}`:'<span class="note">·</span>'; };
@@ -8297,7 +8323,8 @@ async function loadCdash(){
   $('cdTable').innerHTML=chs.length?`<div class="tw"><table><thead><tr><th>채널</th>${ps.map(x=>`<th class="num">${esc(fmtP(x))}</th>`).join('')}<th class="num">합계</th></tr></thead><tbody>${chs.map(ch=>{ const c=C.find(y=>y.ch===ch)||{}; return `<tr><td${dcell(ch)}>${esc(ch)}</td>${ps.map(p=>`<td class="num"${dcell(ch,p)}>${cell(ch,p)}</td>`).join('')}<td class="num"${dcell(ch)}><b>${n(c.total||0)}</b>${c.bought?` / ${n(c.bought)}`:''}</td></tr>`; }).join('')}</tbody></table></div><p class="note" style="margin:8px 0 0">칸 = 문의 <b style="color:#1428A0">/ 구매</b> · 누르면 그 채널·기간의 문의 목록 (문의 관리는 이어진 상담을 따로 세므로 숫자가 조금 다를 수 있습니다)</p>`
     :'<div class="note">없음</div>';
 }
-document.addEventListener('click', e=>{ const sp=e.target.closest('#cd_span button');
+document.addEventListener('click', e=>{ { const cb=e.target.closest('#cdPath [data-cdp]'); if(cb){ CD_PX[cb.dataset.cdp]=!CD_PX[cb.dataset.cdp]; cdPathPaint(); return; } const cw=e.target.closest('#cdPath [data-cdw]'); if(cw){ CD_PWHO=cw.dataset.cdw; cdPathPaint(); return; } }
+  const sp=e.target.closest('#cd_span button');
   if(sp){ setPreset('m'+sp.dataset.m); return; }   /* 기간 바의 P 를 바꾸고 refreshView → loadCdash */
   const dl=e.target.closest('#v-cdash [data-drill]'); if(dl){ let f={}; try{ f=JSON.parse(dl.dataset.drill||'{}'); }catch(e2){} iqGo(f); return; }
   const b=e.target.closest('#cd_scope button, #cd_grain button'); if(!b) return;
