@@ -405,7 +405,7 @@ function applyMulti(rs){var mp=multiPolicy();if(!mp)return null;var out={mp:mp,o
    전에는 품목마다 한 번씩 빼서 여러 개를 담으면 합계가 상담 견적보다 작게 나왔다. 한 품목일 때(= 매장 가격표 금액)는 그대로 */
 function cardMdOf(cd,t,sum){var md=cd.t[t]||0,base=cd.base?(cd.base[t]||md):md;return cd.minMonthly&&cd.minMonthly[t]&&sum<cd.minMonthly[t]?base:md;}
 function applyCardOnce(rs){var cd=S.card&&window.SUB_CARDS&&window.SUB_CARDS[S.card];if(!cd||rs.length<2)return;
-  var sum=rs.reduce(function(a,r){return a+r.monthly;},0),pool=cardMdOf(cd,S.tier,sum),rest=rs.slice().sort(function(a,b){return a.monthlyPay-b.monthlyPay;});
+  var sum=rs.reduce(function(a,r){return a+Math.round(r.monthlyPre||r.monthly);},0),pool=cardMdOf(cd,S.tier,sum),rest=rs.slice().sort(function(a,b){return a.monthlyPay-b.monthlyPay;});
   rest.forEach(function(r,k){var cap=Math.max(0,r.monthlyPay),use=k===rest.length-1?Math.min(pool,cap):Math.min(Math.floor(pool/(rest.length-k)/10)*10,cap);
     pool-=use;r.cardMonthly=use;r.cardOver=0;r.cardShared=rest.length;r.finalMonthly=Math.max(0,r.monthlyPay-use);});
   if(pool>0)rest.slice().reverse().forEach(function(r){var add=Math.min(Math.max(0,r.monthlyPay-r.cardMonthly),pool);if(add>0){r.cardMonthly+=add;r.finalMonthly=Math.max(0,r.monthlyPay-r.cardMonthly);pool-=add;}});}

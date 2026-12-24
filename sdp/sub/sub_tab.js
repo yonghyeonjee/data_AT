@@ -115,7 +115,7 @@ function main() {
     var cd = window.SUB_CARDS && window.SUB_CARDS[name];
     if (!cd) return { md: 0, base: 0, extra: 0, promoOff: false };
     var md = cd.t[tier] || 0, base = cd.base ? (cd.base[tier] || md) : md, promoOff = false;
-    // 삼성카드 추가 캐시백은 할인 전 월 구독료가 기준금액(7만원) 이상일 때만
+    // 삼성카드 추가 캐시백은 선납 반영 후 월 구독료가 기준금액(7만원) 이상일 때만 (2026-12-24 — 전에는 선납 전 요금표 금액으로 봐서 선납으로 7만원 아래가 되어도 붙었다)
     if (cd.minMonthly && cd.minMonthly[tier] && baseMonthly < cd.minMonthly[tier]) { md = base; promoOff = true; }
     return { md: md, base: base, extra: md - base, promoOff: promoOff, min: cd.minMonthly && cd.minMonthly[tier], pm: +cd.m || 0 };
   }
@@ -220,7 +220,7 @@ function main() {
     // 선납 후 월 납부액 (자동납부 할인 전 / 후)
     r.monthlyPre = (total - r.prepayAmt - r.prepayDisc) / months;
     r.monthlyPay = r.monthlyPre - r.autoDisc / months;
-    r.cardInfo = (o.cardOn && o.card) ? cardMonthly(o.card, o.tier, monthly) : { md: 0 };
+    r.cardInfo = (o.cardOn && o.card) ? cardMonthly(o.card, o.tier, Math.round(r.monthlyPre)) : { md: 0 };
     r.cardMonthly = Math.min(r.cardInfo.md, Math.max(0, r.monthlyPay));
     r.cardCapped = r.cardInfo.md > r.cardMonthly;
     r.cardOver = Math.max(0, Math.round((r.cardInfo.md || 0) - Math.max(0, r.monthlyPay)));   // 카드 할인이 월 납부액을 넘는 만큼 — 지급되지 않는다 (표기용 · 총액 · 절감액에는 넣지 않음)
@@ -760,14 +760,14 @@ function main() {
     // 제휴카드 없이 고른 경우도 화면에 분명히 (2026-11-11) — 카드를 고르면 얼마나 더 내려가는지 같이 보여 준다
     if (!state.card || names.indexOf(state.card) < 0) {
       var best = 0, bestName = '';
-      names.forEach(function (n) { var cd0 = cards[n]; if (!cd0 || !cd0.t) return; Object.keys(cd0.t).forEach(function (t) { var md = cardMonthly(n, t, r.monthlyPay).md || 0; if (md > best) { best = md; bestName = n; } }); });
+      names.forEach(function (n) { var cd0 = cards[n]; if (!cd0 || !cd0.t) return; Object.keys(cd0.t).forEach(function (t) { var md = cardMonthly(n, t, Math.round(r.monthlyPre)).md || 0; if (md > best) { best = md; bestName = n; } }); });
       h += '<p class="subtab-nocard"><b>제휴카드 없이 계산한 금액입니다</b>' + (best > 0 ? '<span>제휴카드를 고르면 월 최대 <em>' + fmt(best) + '원</em> 더 내려가요 (' + esc(bestName) + ' 기준)</span>' : '') + '</p>';
     }
     if (state.card && cards[state.card] && names.indexOf(state.card) >= 0) {
       var cd = cards[state.card];
       h += '<p class="subtab-sub">' + esc(state.card) + ' 결제 시 (전월 실적)</p><select data-tier aria-label="전월 실적 구간">';
       Object.keys(cd.t).forEach(function (t) {
-        var ci = cardMonthly(state.card, t, 1e12), txt = tierLabel(t) + ' · 월 -' + fmt(ci.base) + '원' + (ci.extra ? ' + 프로모션 ' + fmt(ci.extra) + '원' : '');
+        var ci = cardMonthly(state.card, t, Math.round(r.monthlyPre)), txt = tierLabel(t) + ' · 월 -' + fmt(ci.base) + '원' + (ci.extra ? ' + 프로모션 ' + fmt(ci.extra) + '원' : '');
         h += '<option value="' + esc(t) + '"' + (t === state.tier ? ' selected' : '') + '>' + txt + '</option>';
       });
       h += '</select><label class="subtab-check"><input type="checkbox" data-cardon' + (state.cardOn ? ' checked' : '') + '>' +
@@ -777,7 +777,7 @@ function main() {
         h += '<dl class="subtab-cardbreak">' + row('기본 할인 (계약 기간 내내)', '월 -' + fmt(ci2.base) + '원') +
           (ci2.extra ? row('프로모션 (최대 ' + cd.m + '개월)', '월 -' + fmt(ci2.extra) + '원') : '') + '</dl>';
         if (ci2.extra && cd.m && r.months > cd.m) h += '<p class="subtab-sub">※ ' + r.months + '개월 중 ' + cd.m + '개월까지는 월 -' + fmt(r.cardMonthly) + '원, 그 뒤는 기본 할인만 반영했습니다.</p>';
-        if (ci2.promoOff) h += '<p class="subtab-sub">※ 이 구간의 추가 캐시백은 월 구독료 ' + fmt(ci2.min) + '원 이상일 때 적용되어 기본 청구할인만 반영했습니다.</p>';
+        if (ci2.promoOff) h += '<p class="subtab-sub">※ 이 구간의 프로모션(캐시백)은 월 구독료 ' + fmt(ci2.min) + '원 이상일 때 적용됩니다. ' + (r.prepay ? '선납 후 ' : '') + '월 구독료 ' + fmt(r.monthlyPre) + '원 기준으로 기본 할인만 반영했습니다.</p>';
         if (r.cardCapped) h += '<p class="subtab-sub">※ 할인은 월 납부액(' + fmt(r.monthlyPay) + '원)까지만 적용됩니다.' + (r.cardOver > 0 ? ' 카드 할인이 ' + fmt(r.cardOver) + '원 더 커서 화면에는 +' + fmt(r.cardOver) + '원으로 표기하며, 넘는 금액은 지급되지 않습니다 (실제 납부 월 ' + fmt(r.finalMonthly) + '원).' : '') + '</p>';
       }
     }
