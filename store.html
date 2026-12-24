@@ -4176,7 +4176,7 @@ function wizMount(host, cfg){
     const rows=allRows.slice(S.pg2*PG2,(S.pg2+1)*PG2), all=rows.filter(r=>!r.done);
     const allOn=all.length>0 && all.every(r=>S.sel.has(r.order_no));
     const st=r=> (r.done?(r.ec_slip?`<span class="tg n" title="이카운트 전표 ${esc(ecNo(r.ec_slip))}">이카운트 등록</span>`:'<span class="tg n">이미 만듦</span>') : !r.ready?'<span class="tg bad">코드 없음</span>' : r.ambig?'<span class="tg warn">확인 필요</span>':'<span class="tg ok">바로 가능</span>')
-      + (r.shipped?`<span class="tg ${r.late?'warn':'ok'}" style="margin-left:4px" title="${esc(r.tracking_no||'')}">발송 ${esc((r.shipped_on||'').slice(5).replace('-','/'))}${r.late?' (다음 달)':''}</span>`:'<span class="tg warn" style="margin-left:4px">미발송</span>');
+      + (r.shipped?`<span class="tg ${r.late?'warn':'ok'}" style="margin-left:4px" title="${esc(r.tracking_no||'')}">발송 ${esc((r.shipped_on||'').slice(5).replace('-','/'))}${r.late?' (다음 달)':''}</span>`:'<span class="tg warn" style="margin-left:4px">미발송</span>') + (r.in_ec?'<span class="tg n" style="margin-left:4px" title="이카운트에 이미 있는 주문 — 발행에서 뺍니다">이카운트에 있음 · 제외</span>':'');
     $('wzBody').innerHTML=`
       <div class="wiz-flt">${[['all','전체'],['ready','바로 가능'],['ambig','확인 필요'],['miss','코드 없음'],['done','이미 만듦']].map(([k,l])=>`<button class="${S.flt2===k?'on':''}" data-f="${k}">${l}</button>`).join('')}
         <select class="in" id="wzKind" style="height:32px;font-size:calc(12px * var(--font-scale))"><option value="">대물·소모품 전체</option>${(S.data.kinds||[]).map(k=>`<option value="${esc(k.k)}" ${S.fltKind===k.k?'selected':''}>${esc(k.k)} (${n(k.n)})</option>`).join('')}</select>
@@ -4187,7 +4187,7 @@ function wizMount(host, cfg){
       <div class="wiz-tw"><table><thead><tr>
         <th style="width:30px"><input type="checkbox" id="wzAll" ${allOn?'checked':''} title="보이는 것 전체 선택"></th><th>주문</th><th>품목</th><th style="width:110px">구분</th><th class="num">수량</th><th class="num">금액</th><th>상태</th></tr></thead>
       <tbody>${rows.map(r=>`<tr class="${r.done?'off':''}${S.sel.has(r.order_no)?' sel':''}" data-o="${esc(r.order_no)}">
-        <td><input type="checkbox" ${S.sel.has(r.order_no)?'checked':''} ${r.done?'disabled':''} data-c="${esc(r.order_no)}"></td>
+        <td><input type="checkbox" ${S.sel.has(r.order_no)?'checked':''} ${(r.done||r.in_ec)?'disabled':''} data-c="${esc(r.order_no)}"></td>
         <td><div><b>${esc(r.channel||'')}</b> · ${esc(r.buyer||'')}</div><div class="sub mono">${esc(r.order_no)} · ${esc(r.at)}</div></td>
         <td style="max-width:520px">${(r.lines||[]).map(l=>{ const cands=l.cands||[], amb=(l.n_cand||0)>1;
           const code=c=>`<span class="mono" style="color:${amb?'#C88A0E':'#0F7B6C'};font-size:calc(11px * var(--font-scale))">${esc(c.code||'')}</span> ${esc(c.name||'')}${c.spec?` <span class="sub" style="display:inline">${esc(c.spec)}</span>`:''}`;
@@ -4201,8 +4201,8 @@ function wizMount(host, cfg){
       <div class="wiz-pager"><span>${n(allRows.length)}건 중 ${allRows.length?n(S.pg2*PG2+1):0}–${n(S.pg2*PG2+rows.length)} 표시</span>${pages>1?`<button class="btn ghost sm" id="wzPgPrev" ${S.pg2<=0?'disabled':''}>‹ 이전</button><span>${S.pg2+1} / ${pages} 쪽</span><button class="btn ghost sm" id="wzPgNext" ${S.pg2>=pages-1?'disabled':''}>다음 ›</button>`:''}</div>`;
     const pp=$('wzPgPrev'), pn=$('wzPgNext'); if(pp) pp.onclick=()=>{ S.pg2--; r2(); host.scrollIntoView({behavior:'smooth',block:'start'}); }; if(pn) pn.onclick=()=>{ S.pg2++; r2(); host.scrollIntoView({behavior:'smooth',block:'start'}); };
     host.querySelectorAll('.wiz-flt button[data-f]').forEach(b=>b.onclick=()=>{ S.flt2=b.dataset.f; S.pg2=0; r2(); });
-    $('wzAll').onchange=e=>{ all.forEach(r=>e.target.checked?S.sel.add(r.order_no):S.sel.delete(r.order_no)); r2(); render2ft(); };
-    $('wzSelReady').onclick=()=>{ rows2().filter(r=>r.ready&&!r.done&&!r.ambig).forEach(r=>S.sel.add(r.order_no)); r2(); };
+    $('wzAll').onchange=e=>{ all.filter(r=>!r.in_ec).forEach(r=>e.target.checked?S.sel.add(r.order_no):S.sel.delete(r.order_no)); r2(); render2ft(); };
+    $('wzSelReady').onclick=()=>{ rows2().filter(r=>r.ready&&!r.done&&!r.ambig&&!r.in_ec).forEach(r=>S.sel.add(r.order_no)); r2(); };
     $('wzKind').onchange=e=>{ S.fltKind=e.target.value; S.pg2=0; r2(); }; $('wzCat').onchange=e=>{ S.fltCat=e.target.value; S.pg2=0; r2(); }; $('wzShip').onchange=e=>{ S.fltShip=e.target.value; S.pg2=0; r2(); };
     const ws=$('wzSort'), wd=$('wzSortDir');
     if(ws) ws.onchange=e=>{ slSortSet(e.target.value,false); S.pg2=0; r2(); };
@@ -4630,7 +4630,7 @@ let SL_DAY_BACK=null;
 function slDays(){
   const box=$('sl_days'); if(!box) return;
   if(($('sl_basis').value||'collect')!=='collect'){ box.innerHTML=''; slMode(false); return; }
-  const g={}; SL_ROWS.forEach(r=>{ if(r.done) return; const k=String(r.collected||'').slice(0,5); if(!k) return; const o=g[k]||(g[k]={n:0,l:0,a:0}); o.n++; if(!r.ready||slNeed(r)) o.x=(o.x||0)+1; o.l+=(r.lines||[]).length; o.a+=Number(r.amount)||0; });
+  const g={}; SL_ROWS.forEach(r=>{ if(r.done||r.in_ec) return; /* mvp_442 이카운트에 있는 주문은 발행 건수·금액에서 뺀다 (카드의 '이카운트에 있는 주문 N건' 줄에 따로) */ const k=String(r.collected||'').slice(0,5); if(!k) return; const o=g[k]||(g[k]={n:0,l:0,a:0}); o.n++; if(!r.ready||slNeed(r)) o.x=(o.x||0)+1; o.l+=(r.lines||[]).length; o.a+=Number(r.amount)||0; });
   /* 전송 대기 (v572 · mvp_399) — 주문서는 만들었는데 아직 이카운트로 안 보낸 날도 노란 카드로 */
   const wr0=(SL_DAY_BACK?SL_DAY_BACK[0]:$('sl_from').value)||'', wr1=(SL_DAY_BACK?SL_DAY_BACK[1]:$('sl_to').value)||'';
   const wt={}; Object.entries((OX_ECD&&OX_ECD.wait)||{}).forEach(([d,x])=>{ if(Number(x.n)>0&&d>=wr0&&d<=wr1) wt[d.slice(5)]={n:Number(x.n),amt:Number(x.amt||0)}; });
@@ -4647,8 +4647,8 @@ function slDays(){
   /* v657 날짜를 고르면 그날 것만 — 다른 날 안내·이카운트 확인 상자는 숨기고, 고르기 전(여러 날)에는 목록 없이 카드만 */
   slMode(!SL_DAY_BACK && !one); const selK=(SL_DAY_BACK&&one)?String($('sl_from').value||'').slice(5):''; const dupV=selK?dup.filter(k=>k===selK):dup; const ecbOn=!selK||!!iss[selK];
   box.innerHTML=(SL_DAY_BACK?`<button type="button" onclick="slDay('')"><b>← 전체 기간</b><small>${esc(SL_DAY_BACK[0].slice(5).replace('-','/'))} ~ ${esc(SL_DAY_BACK[1].slice(5).replace('-','/'))}</small></button>`:'')
-    + ks.map(k=>{ const e=ecd(k); const w=wt[k]; const is=iss[k]; if(!g[k]&&!w) return oxIssCard(k,is); if(!g[k]){ const dn=ecdn(k); return `<button type="button" class="wait" onclick="oxTab('status')" title="주문서는 만들어져 있고 아직 이카운트로 보내지 않았습니다 — 누르면 발송 현황으로 갑니다"><b>${k.replace('-','/')} 수집</b><small class="wt">전송 대기 ${w.n}건 · ${w.amt.toLocaleString()}원</small>${dn?`<small>이미 올림 ${dn.n}건 ${dn.amt.toLocaleString()}원</small>`:''}</button>`; } return `<button type="button" class="${one?'on':''}${e?' ecdone':''}${w?' haswait':''}${is?' iss '+oxIssCls(is)+(OX_ISS_SEL===is.slip?' sel':''):''}" onclick="${is?`oxIssPick('${esc(is.slip)}',1);`:''}slDay('${k}')" ${e?'title="이카운트 주문서조회에 이 날짜 오픈마켓 전표가 이미 있습니다 — 그 주문도 빼지 않고 이 날 주문서 한 장에 함께 넣습니다"':''}><b>${k.replace('-','/')} 수집</b>${g[k].x?`<small class="wt" title="코드가 없거나 확인이 필요한 주문입니다 — 아래 [코드 맞추기]·[등록용 엑셀]에서 처리하면 함께 보낼 수 있습니다">일부 조치 필요 ${g[k].x}건</small>`:''}${(dn=>dn?`<small>전체 ${g[k].n+dn.n}건 · ${(g[k].a+dn.amt).toLocaleString()}원</small><small>발행 전 ${g[k].n}건 ${g[k].a.toLocaleString()}원 · 이미 올림 ${dn.n}건 ${dn.amt.toLocaleString()}원</small>`:`<small>${g[k].n}건 · ${g[k].l}줄 · ${g[k].a.toLocaleString()}원</small>`)(ecdn(k))}${w?`<small class="wt">전송 대기 ${w.n}건 · ${w.amt.toLocaleString()}원</small>`:''}${e?`<small class="ec">직원이 올린 전표 ${e.man}장 · ${e.amt.toLocaleString()}원</small>`:''}${(f=>f?`<small class="ec">이카운트에 있는 주문 ${f.n}건 · 주문서에 포함</small>`:'')(ecf(k))}${is?oxIssSmall(is):''}</button>`; }).join('')
-    + `<div class="ox-ecd">${dupV.length?`<b>${dupV.map(k=>k.replace('-','/')).join(' · ')}</b> 일자에 직원이 이카운트에 직접 올린 온라인 몰 전표가 있습니다 (데이터센터가 올린 전표는 아님). 이카운트에 있는 주문도 빼지 않고 수집일마다 주문서 한 장에 함께 넣습니다.`:''}</div>`
+    + ks.map(k=>{ const e=ecd(k); const w=wt[k]; const is=iss[k]; if(!g[k]&&!w) return oxIssCard(k,is); if(!g[k]){ const dn=ecdn(k); return `<button type="button" class="wait" onclick="oxTab('status')" title="주문서는 만들어져 있고 아직 이카운트로 보내지 않았습니다 — 누르면 발송 현황으로 갑니다"><b>${k.replace('-','/')} 수집</b><small class="wt">전송 대기 ${w.n}건 · ${w.amt.toLocaleString()}원</small>${dn?`<small>이미 올림 ${dn.n}건 ${dn.amt.toLocaleString()}원</small>`:''}</button>`; } return `<button type="button" class="${one?'on':''}${e?' ecdone':''}${w?' haswait':''}${is?' iss '+oxIssCls(is)+(OX_ISS_SEL===is.slip?' sel':''):''}" onclick="${is?`oxIssPick('${esc(is.slip)}',1);`:''}slDay('${k}')" ${e?'title="이카운트 주문서조회에 이 날짜 오픈마켓 전표가 이미 있습니다 — 그 주문은 빼고 나머지만 올립니다"':''}><b>${k.replace('-','/')} 수집</b>${g[k].x?`<small class="wt" title="코드가 없거나 확인이 필요한 주문입니다 — 아래 [코드 맞추기]·[등록용 엑셀]에서 처리하면 함께 보낼 수 있습니다">일부 조치 필요 ${g[k].x}건</small>`:''}${(dn=>dn?`<small>전체 ${g[k].n+dn.n}건 · ${(g[k].a+dn.amt).toLocaleString()}원</small><small>발행 전 ${g[k].n}건 ${g[k].a.toLocaleString()}원 · 이미 올림 ${dn.n}건 ${dn.amt.toLocaleString()}원</small>`:`<small>${g[k].n}건 · ${g[k].l}줄 · ${g[k].a.toLocaleString()}원</small>`)(ecdn(k))}${w?`<small class="wt">전송 대기 ${w.n}건 · ${w.amt.toLocaleString()}원</small>`:''}${e?`<small class="ec">직원이 올린 전표 ${e.man}장 · ${e.amt.toLocaleString()}원</small>`:''}${(f=>f?`<small class="ec">이카운트에 있는 주문 ${f.n}건 · 발행에서 제외</small>`:'')(ecf(k))}${is?oxIssSmall(is):''}</button>`; }).join('')
+    + `<div class="ox-ecd">${dupV.length?`<b>${dupV.map(k=>k.replace('-','/')).join(' · ')}</b> 일자에 직원이 이카운트에 직접 올린 온라인 몰 전표가 있습니다 (데이터센터가 올린 전표는 아님). 이카운트에 이미 있는 주문은 '있음'으로 보이고 발행할 때는 빠집니다.`:''}</div>`
     + (ecbOn?`<div class="ox-ecbar"><div class="ecb-l"><b>이카운트 확인</b><small>마지막 대조 <b>${OX_ECD&&OX_ECD.seen?esc(OX_ECD.seen):'아직 없음'}</b></small></div><div id="ox_issv" class="ecb-m">${OX_ISSV_H||'<span class="ecv">발행 기록을 읽는 중…</span>'}</div><div class="ecb-r"><button type="button" class="btn sm ecscan" onclick="oxEcdScan()" title="확장 프로그램이 이카운트 주문서 목록을 읽어 날짜별 장수·금액과 발행 전표를 맞춰 봅니다">이카운트와 대조</button><button type="button" class="btn sm ecgo" onclick="oxIssGo()">발행 기록 · 자동 검증 보기 ›</button></div></div>`:''); setTimeout(oxIssLine,0);
 }
 function slMode(pick){ const c=$('slQuickCard'); if(!c) return; c.classList.toggle('dayon',!!SL_DAY_BACK); c.classList.toggle('pick',!!pick);
@@ -4662,8 +4662,15 @@ function slDay(k){
   if(!hit) return;
   SL_DAY_BACK=[$('sl_from').value,$('sl_to').value]; $('sl_from').value=hit; $('sl_to').value=hit; slRngMark('');
   /* v572 하루만 골라 들어오면 바로 가능한 주문을 전부 체크해 둔다 (코드 확인이 필요한 주문은 빼고) */
-  Promise.resolve(loadSlList()).then(()=>{ if($('sl_from').value!==hit||$('sl_to').value!==hit) return; SL_PICK.clear(); let n=0, skip=0; SL_ROWS.forEach(r=>{ if(r.done) return; if(r.ready&&!slNeed(r)){ SL_PICK.add(r.order_no); n++; } else skip++; }); renderSlList(); if(typeof slSum==='function') slSum(); if(n) toast(k.replace('-','/')+' 수집 '+n+'건을 모두 선택했습니다'+(skip?' (코드 확인이 필요한 '+skip+'건은 빼고)':''),'ok'); });
+  Promise.resolve(loadSlList()).then(()=>{ if($('sl_from').value!==hit||$('sl_to').value!==hit) return; SL_PICK.clear(); let n=0, skip=0, uns=0, inec=0; SL_ROWS.forEach(r=>{ if(r.done) return; if(r.in_ec){ inec++; return; } if(!r.shipped){ uns++; return; } if(r.ready&&!slNeed(r)){ SL_PICK.add(r.order_no); n++; } else skip++; }); renderSlList(); if(typeof slSum==='function') slSum(); /* mvp_442 미발송(송장 없음)은 사람이 직접 체크 · 이카운트에 이미 있는 주문은 발행에서 뺀다 */ const ex=[skip?'코드 확인 필요 '+skip+'건':'', uns?'미발송 '+uns+'건(직접 체크)':'', inec?'이카운트에 있음 '+inec+'건':''].filter(Boolean).join(' · '); if(n||ex) toast(k.replace('-','/')+' 수집 '+n+'건을 선택했습니다'+(ex?' — 뺀 것: '+ex:''),'ok'); });
 }
+/* mvp_442 고를 수 있는 줄 · 수집일 대비 발송 · 주문일 칸 */
+function slCan(r){ return !!(r&&r.ready&&!r.in_ec); }
+function slShipDays(r){ const c=r.collected_on, s=r.shipped_on; if(!r.shipped||!c||!s) return null; return Math.round((new Date(s+'T00:00:00')-new Date(c+'T00:00:00'))/864e5); }
+function slShipLbl(r){ if(!r.shipped) return '미발송'; const d=slShipDays(r); return d==null?'발송':d<=0?'당일 발송':d===1?'다음날 발송':d+'일 뒤 발송'; }
+function slShipTag(r){ const sty='margin-top:3px;display:inline-block'; if(!r.shipped) return `<span class="st warn" style="${sty}" title="아직 송장이 없습니다 — 날짜를 눌러도 저절로 체크되지 않으니 올릴 것만 직접 체크하세요">미발송</span>`; const d=slShipDays(r);
+  return `<span class="st ${d!=null&&d>1?'warn':'ok'}" style="${sty}" title="송장 ${esc(r.shipped_tm||'')} · 수집 ${esc(r.collected||'')}${r.tracking_no?' · '+esc(r.tracking_no):''}">${slShipLbl(r)}${r.shipped_on?' '+esc(r.shipped_on.slice(5).replace('-','/')):''}</span>`; }
+function slAtTd(r){ const a=String(r.at||''); if(!a) return '<small>—</small>'; return `<b>${esc(a.slice(0,5).replace('-','/'))}</b><small>${esc(a.slice(6))}</small>`; }
 function slSum(){
   const p=SL_ROWS.filter(r=>SL_PICK.has(r.order_no)); const l=p.reduce((s,r)=>s+(r.lines||[]).length,0), a=p.reduce((s,r)=>s+(Number(r.amount)||0),0), fee=p.reduce((s,r)=>s+(Number(r.ship_fee)||0),0);
   const b=$('sl_sum'), t=$('sl_sum2'); if(!b) return;
@@ -4713,14 +4720,14 @@ async function slXls(){ try{ await loadXLSX(); const all=slVisible(); if(!all.le
     const rows=[]; all.forEach(({r})=>{ const stt=!r.ready?'코드 없음':slNeed(r)?'확인 필요':'바로 가능';
       (r.lines&&r.lines.length?r.lines:[{}]).forEach((l,j)=>{ const parts=(l.split&&l.split.parts)||[];
         const code=parts.length?parts.map(p=>p.code||p.item_code||'').filter(Boolean).join(', '):(l.item_code||''), nm=parts.length?'낱개 '+parts.length+'줄':(l.item_name||'');
-        rows.push([slCollKey(r),r.at||'',r.channel||'',String(r.order_no||''),r.buyer||'',l.product||'',l.option||'',code,nm,Number(l.qty)||0,j?'':Number(r.amount)||0,j?'':(r.fee_known?Number(r.ship_fee)||0:'미수집'),stt,r.shipped?'발송':'미발송']); }); });
+        rows.push([slCollKey(r),r.at||'',r.channel||'',String(r.order_no||''),r.buyer||'',l.product||'',l.option||'',code,nm,Number(l.qty)||0,j?'':Number(r.amount)||0,j?'':(r.fee_known?Number(r.ship_fee)||0:'미수집'),stt,slShipLbl(r)+(r.in_ec?' · 이카운트에 있음':'')]); }); });
     const ws=XLSX.utils.aoa_to_sheet([head,...rows]); ws['!cols']=[18,14,8,20,10,40,16,14,30,7,11,8,9,7].map(w=>({wch:w}));
     const wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,ws,'주문서 목록');
     const a=($('sl_from')||{}).value||'', b=($('sl_to')||{}).value||''; XLSX.writeFile(wb,'주문서목록_'+(a===b?a:a+'_'+b).replace(/-/g,'')+'.xlsx');
     toast(all.length+'건 · '+rows.length+'줄을 엑셀로 내려받았습니다','ok');
   }catch(e){ toast('엑셀을 만들지 못했습니다 · '+(e.message||e),'err'); } }
 function slCollTd(r){ const c=String(r.collected||''); if(!c) return '<small>—</small>'; const od=String(r.io_date||'').slice(5,10), cd=c.slice(0,5);
-  return `<b class="sl-cd">${esc(cd.replace('-','/'))}</b><small>${esc(c.slice(6))}${od&&od!==cd?' · <span class="sl-cx">주문 '+esc(od.replace('-','/'))+'</span>':''}</small>`; }
+  return `<b class="sl-cd">${esc(cd.replace('-','/'))}</b><small>${esc(c.slice(6))}${od&&od!==cd?' · <span class="sl-cx">주문일과 다름</span>':''}</small>`; }
 function slCollKey(r){ const c=String(r.collected||''); if(!c) return ''; const d=String(r.io_date||r.at||''); let y=+(d.match(/^(\d{4})/)||[])[1]||new Date().getFullYear();
   const om=+(d.match(/^\d{4}-(\d{2})/)||[])[1]||0, cm=+c.slice(0,2)||0; if(om&&cm<om) y++; return y+'-'+c; }
 function slSortKey(r,k){ switch(k){
@@ -4742,15 +4749,15 @@ function renderSlList(){
     $('sl_sort').onchange=e=>{ slSortSet(e.target.value,false); renderSlList(); };
     $('sl_sortdir').onclick=()=>{ slSortFlip(); renderSlList(); }; }
   const pages=Math.max(1,Math.ceil(all.length/SL_PAGE())); if(SL_PG>=pages) SL_PG=pages-1; const vis=all.slice(SL_PG*SL_PAGE(),(SL_PG+1)*SL_PAGE());
-  const sel=vis.filter(({r})=>r.ready), allOn=sel.length>0 && sel.every(({r})=>SL_PICK.has(r.order_no));
-  const st=r=> (!r.ready?'<span class="st bad">코드 없음</span>' : slNeed(r)?`<span class="st warn" title="${r.ambig?'같은 모델의 이카운트 품목이 여럿입니다 — 코드 확인에서 하나로 정하세요':'낱개로 나눈 품목 중 이카운트 코드가 빈 것이 있습니다 — 코드 확인에서 낱개 코드를 넣으세요'}">확인 필요</span>`:'<span class="st ok">바로 가능</span>') + (r.shipped?`<span class="st ${r.late?'warn':'ok'}" style="margin-top:3px;display:inline-block" title="${esc(r.tracking_no||'')}">발송 ${esc((r.shipped_on||'').slice(5).replace('-','/'))}${r.late?' 다음달':''}</span>`:'<span class="st warn" style="margin-top:3px;display:inline-block">미발송</span>') + (r.in_ec?'<span class="st warn" style="margin-top:3px;display:inline-block" title="직원이 이카운트에 직접 올린 주문입니다 — 빼지 않고 그날 주문서 한 장에 함께 들어갑니다">이카운트에 있음 · 포함</span>':'');
+  const sel=vis.filter(({r})=>slCan(r)), allOn=sel.length>0 && sel.every(({r})=>SL_PICK.has(r.order_no));
+  const st=r=> (!r.ready?'<span class="st bad">코드 없음</span>' : slNeed(r)?`<span class="st warn" title="${r.ambig?'같은 모델의 이카운트 품목이 여럿입니다 — 코드 확인에서 하나로 정하세요':'낱개로 나눈 품목 중 이카운트 코드가 빈 것이 있습니다 — 코드 확인에서 낱개 코드를 넣으세요'}">확인 필요</span>`:'<span class="st ok">바로 가능</span>') + slShipTag(r) + (r.in_ec?'<span class="st n" style="margin-top:3px;display:inline-block" title="이카운트에 이미 있는 주문입니다 — 발행할 때 빼고 나머지만 올립니다">이카운트에 있음 · 제외</span>':'');
   box.innerHTML = vis.length ? `<div class="tw"><table class="slt slc" data-ownsort="1"><thead><tr>
       <th style="width:30px"><input type="checkbox" id="sl_all" ${allOn?'checked':''} onchange="slAllStore(this.checked)" title="보이는 것 중 바로 가능한 것 전체 선택"></th>
-      ${[['order_no','주문',''],['coll','수집일',''],['item','품목',''],['kind','구분',''],['qty','수량','num'],['amount','금액','num'],['st','상태','']].map(([k,l,c])=>`<th class="${c}${SL_SORT.k===k?' sort-'+SL_SORT.dir:''}" data-sk="${k}" title="누르면 이 열로 정렬 — 다른 작업을 해도 유지됩니다">${l}${SL_SORT.k===k?(SL_SORT.dir==='asc'?' ▲':' ▼'):''}</th>`).join('')}</tr></thead><tbody>${
-    vis.map(({r,i})=>`<tr class="${r.ready?'':'off'}${SL_PICK.has(r.order_no)?' sel':''}" onclick="slRowStore(${i},event)">
-      <td><input type="checkbox" ${SL_PICK.has(r.order_no)?'checked':''} ${r.ready?'':'disabled'} onchange="slPickStore(${i},this.checked)" onclick="event.stopPropagation()"></td>
-      <td><b>${esc(r.channel||'')}</b> · ${esc(r.buyer||'')}<small>${esc(r.order_no)} · 주문 ${esc(r.at)}</small></td>
-      <td>${slCollTd(r)}</td>
+      ${[['order_no','주문',''],['at','주문일',''],['coll','수집일',''],['item','품목',''],['kind','구분',''],['qty','수량','num'],['amount','금액','num'],['st','상태','']].map(([k,l,c])=>`<th class="${c}${SL_SORT.k===k?' sort-'+SL_SORT.dir:''}" data-sk="${k}" title="누르면 이 열로 정렬 — 다른 작업을 해도 유지됩니다">${l}${SL_SORT.k===k?(SL_SORT.dir==='asc'?' ▲':' ▼'):''}</th>`).join('')}</tr></thead><tbody>${
+    vis.map(({r,i})=>`<tr class="${slCan(r)?'':'off'}${SL_PICK.has(r.order_no)?' sel':''}" onclick="slRowStore(${i},event)">
+      <td><input type="checkbox" ${SL_PICK.has(r.order_no)?'checked':''} ${slCan(r)?'':'disabled'} onchange="slPickStore(${i},this.checked)" onclick="event.stopPropagation()"></td>
+      <td><b>${esc(r.channel||'')}</b> · ${esc(r.buyer||'')}<small>${esc(r.order_no)}</small></td>
+      <td>${slAtTd(r)}</td><td>${slCollTd(r)}</td>
       <td>${(r.lines||[]).map(l=>{ const cands=l.cands||[], amb=(l.n_cand||0)>1;
           const cand=c=>`<span class="code" style="color:${amb?'#C88A0E':'#0F7B6C'}">${esc(c.code||'')}</span> ${esc(c.name||'')}${c.spec?` <small style="display:inline;color:var(--faint)">${esc(c.spec)}</small>`:''}`;
           if(l.split) return slSplitCell(l.split,l.qty);
@@ -4765,8 +4772,8 @@ function renderSlList(){
     : '<div class="empty">해당하는 주문이 없습니다</div>';
   slSum();
 }
-function slAllStore(on){ const all=slVisible(); all.slice(SL_PG*SL_PAGE(),(SL_PG+1)*SL_PAGE()).forEach(({r})=>{ if(r.ready){ on?SL_PICK.add(r.order_no):SL_PICK.delete(r.order_no); } }); renderSlList(); }
-function slRowStore(i,e){ if(e.target.tagName==='INPUT') return; const r=SL_ROWS[i]; if(!r||!r.ready) return; SL_PICK.has(r.order_no)?SL_PICK.delete(r.order_no):SL_PICK.add(r.order_no); renderSlList(); }
+function slAllStore(on){ const all=slVisible(); all.slice(SL_PG*SL_PAGE(),(SL_PG+1)*SL_PAGE()).forEach(({r})=>{ if(slCan(r)){ on?SL_PICK.add(r.order_no):SL_PICK.delete(r.order_no); } }); renderSlList(); }
+function slRowStore(i,e){ if(e.target.tagName==='INPUT') return; const r=SL_ROWS[i]; if(!r||!slCan(r)) return; SL_PICK.has(r.order_no)?SL_PICK.delete(r.order_no):SL_PICK.add(r.order_no); renderSlList(); }
 /* ── 새 판 알림 — 열어 둔 화면이 옛 판이면 아래에 띠를 띄운다.
    v620 — 상담센터 전용 판 번호 /store/ver.txt 만 본다 (전엔 사이트 공용 VERSION.txt 라 대시보드·행운권만 고쳐도 띠가 떴다).
    store.html · store/test 를 고치는 배포에서만 DC_BUILD 와 store/ver.txt 를 같은 수(그때의 VERSION.txt 번호)로 올린다 ── */
@@ -4960,11 +4967,11 @@ async function oxNewXls(kind){ try{ await loadXLSX(); const day=new Date().toISO
     const ws=XLSX.utils.aoa_to_sheet([head,...rows]); ws['!cols']=head.map(h=>({wch:Math.max(12,h.length*2)})); const wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,ws,'신규 상품'); XLSX.writeFile(wb,name); toast(rows.length+'개 상품을 엑셀로 내려받았습니다','ok');
   }catch(e){ toast('엑셀을 만들지 못했습니다 · '+(e.message||e),'err'); } }
 function oxCodeClose(){ const w=$('oxCodeWin'); if(!w) return; w.remove(); OX_CODE=null; loadSlList(); }
-function slPickStore(i,on){ const r=SL_ROWS[i]; if(!r||!r.ready) return; on?SL_PICK.add(r.order_no):SL_PICK.delete(r.order_no); const n=$('sl_selN'); if(n) n.textContent=SL_PICK.size; const tr=document.querySelectorAll('.slt tbody tr')[slVisible().slice(SL_PG*SL_PAGE(),(SL_PG+1)*SL_PAGE()).findIndex(x=>x.i===i)]; if(tr) tr.classList.toggle('sel',on); slSum(); }
+function slPickStore(i,on){ const r=SL_ROWS[i]; if(!r||!slCan(r)) return; on?SL_PICK.add(r.order_no):SL_PICK.delete(r.order_no); const n=$('sl_selN'); if(n) n.textContent=SL_PICK.size; const tr=document.querySelectorAll('.slt tbody tr')[slVisible().slice(SL_PG*SL_PAGE(),(SL_PG+1)*SL_PAGE()).findIndex(x=>x.i===i)]; if(tr) tr.classList.toggle('sel',on); slSum(); }
 /* 체크한 주문 → 주문서. send=true 면 만든 뒤 바로 전송 창(확인 칸 있음)을 띄운다. 브라우저 확인창은 쓰지 않는다 */
 async function slMakeStore(send){
   if(!SL_PICK.size) return toast('올릴 주문을 체크하세요','bad');
-  const nos=[...SL_PICK], b=$('sl_btn'), b2=$('sl_btn2'), sk0=$('sl_skip'); if(sk0) sk0.innerHTML='';
+  const nos=[...SL_PICK].filter(o=>!(SL_ROWS.find(r=>r.order_no===o)||{}).in_ec), b=$('sl_btn'), b2=$('sl_btn2'), sk0=$('sl_skip'); if(sk0) sk0.innerHTML='';
   b.disabled=true; if(b2){ b2.disabled=true; b2.textContent='주문서 만드는 중…'; }
   try{ const r=await rpc('fn_store_sl_to_order',{p_code:CODE,p_order_nos:nos,p_wh:(OF_STORE&&OF_STORE.get('wh_code'))||'00001'});
     const sk=r.skipped||[];
