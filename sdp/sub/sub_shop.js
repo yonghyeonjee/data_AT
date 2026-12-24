@@ -1311,7 +1311,16 @@ window.SUB_SHOP_READY = true;
       io.observe(el);
     });
   }
+  /* 운영사 표시 (2026-12-24) — 모든 구독센터 화면 맨 위 이름·하단 첫 줄에 '삼성스토어 시흥점 · (주)삼성앤텍'
+     구글 판매자 센터 권고: 어느 화면에서나 실제 운영사가 보이게. 고도몰에 올린 html(예전 판)도 여기서 바꾼다 — 새로 만드는 html 은 build_gudok.py 에 이미 들어 있다 */
+  function drawOwner() {
+    var h = document.querySelector('.gd-top .home');
+    if (h && h.textContent.indexOf('삼성앤텍') < 0) h.innerHTML = '삼성스토어 시흥점<i class="gd-own-bar"> | </i><span class="gd-own">(주)삼성앤텍</span>';
+    var f = document.querySelector('.gd-foot .in'), t = f && f.firstChild;
+    if (t && t.nodeType === 3 && t.nodeValue.indexOf('삼성앤텍') < 0) t.nodeValue = t.nodeValue.replace(/삼성스토어 시흥(?!점)/, '삼성스토어 시흥점 · (주)삼성앤텍');
+  }
   function start() {
+    drawOwner();
     drawTrustBar();
     drawYearBar();
     // 행운권 선물 단추 (2026-12-21) — 모든 구독센터 화면 오른쪽 플로팅 메뉴 맨 위 작은 🎁 단추 (lucky_gift.js · 2/1 부터 안 뜸)

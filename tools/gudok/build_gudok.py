@@ -100,7 +100,7 @@ class Site:
 </head>
 <body>
 <div class="gd-top"><div class="in">
-    <a class="home" href="%(shop)s/">삼성스토어 시흥</a>
+    <a class="home" href="%(shop)s/">삼성스토어 시흥점<i class="gd-own-bar"> | </i><span class="gd-own">(주)삼성앤텍</span></a>
     <a class="tel" href="tel:%(tel)s">구독 상담 %(tel)s</a>
 </div></div>
 <main class="gd-main">
@@ -132,7 +132,7 @@ class Site:
     def foot(self):
         return '''</main>
 <footer class="gd-foot"><div class="in">
-    삼성스토어 시흥 · 삼성 구독센터 · 구독 상담 <a href="tel:%(tel)s">%(tel)s</a><br>
+    삼성스토어 시흥점 · (주)삼성앤텍 · 삼성 구독센터 · 구독 상담 <a href="tel:%(tel)s">%(tel)s</a><br>
     <a href="%(shop)s/">쇼핑몰 홈</a> · <a href="%(home)s">구독센터</a> · <a href="%(bundle)s">다품목 계산기</a> · <a href="%(consult)s">구독 상담 신청</a> · <a href="%(sitemap)s">전체 페이지</a><br>
     표시된 월 구독료는 약정·케어·카드 조건에 따라 달라지며, 실제 납부액은 상담 때 안내해 드립니다.
 </div></footer>
