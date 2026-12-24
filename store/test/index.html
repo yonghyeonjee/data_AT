@@ -6451,6 +6451,34 @@ async function lkChk(ph){
   if(en){ if(en.privacy) $('lk_pv').checked=true; if(en.marketing_ok) $('lk_mk').checked=true; if(en.member_consent) $('lk_mc').checked=true; }
 }
 /* 목록 배지: DPS 상태 · 등록 필요 → [DPS 등록 완료] · 마케팅 · 고객 직접 */
+/* 등록 완료 자동 문자 상태 (mvp_445) — 대기열 crm.auto_send_queue 의 그 고객 줄 · 상담사가 등록해도 자동으로 나감 */
+function lkSmsInfo(s){
+  if(!s||!s.st) return null;
+  const at=s.at?fmtWhen(s.at).join(' '):'';
+  if(s.st==='sent') return {c:'ok',t:'문자 발송 ✓',d:`등록 완료 문자 자동 발송 완료${at?' · '+at:''}`};
+  if(s.st==='pending'){ const soon=!s.eta||new Date(s.eta)-Date.now()<5*60e3;
+    return {c:'warn',t:soon?'문자 발송 중':`문자 대기 · ${new Date(s.eta).getHours()}시`,d:s.why?`등록 완료 문자 대기 — ${s.why}`:(soon?'등록 완료 문자 자동 발송 중 (1분 안)':`등록 완료 문자 ${fmtWhen(s.eta).join(' ')} 자동 발송 예정`)}; }
+  if(s.st==='none') return {c:'',t:'',d:`등록 완료 자동 문자 없음${s.why?' — '+s.why:''}`};
+  return {c:'bad',t:'문자 실패',d:`등록 완료 문자 ${s.st==='blocked'?'차단':s.st==='skipped'?'건너뜀':'실패'}${s.why?' — '+s.why:''}${at?' · '+at:''}`};
+}
+function lkSmsBadge(s){ const i=lkSmsInfo(s); return i&&i.t?`<span class="lk-badge ${i.c}" title="${esc(i.d)}">${esc(i.t)}</span>`:''; }
+/* 저장 뒤 발송 완료까지 기다렸다가 알림창 — 자동 발송은 매분 (3분까지만 기다림) */
+let LK_SMS_T=null;
+function lkSmsWatch(id,name,s0){
+  clearTimeout(LK_SMS_T); const t0=Date.now(), el=()=>document.getElementById('lkSmsSt');
+  const show=s=>{ const i=lkSmsInfo(s), e=el(); if(e&&i) e.innerHTML=`<span class="lk-badge ${i.c}">${esc(i.t||'자동 문자')}</span> ${esc(i.d)}`; };
+  show(s0);
+  if(!s0||s0.st!=='pending'||(s0.eta&&new Date(s0.eta)-Date.now()>5*60e3)) return;
+  const tick=async()=>{
+    let s; try{ s=await rpc('fn_store_lucky_sms',{p_code:CODE,p_id:id}); }catch(e){ s=null; }
+    if(s&&s.st!=='pending'){ show(s); const i=lkSmsInfo(s);
+      alert(s.st==='sent'?`✓ ${name} 고객님께 행운권 등록 완료 문자가 자동 발송되었습니다.\n(따로 링크 문자를 보내지 않아도 됩니다)`:`${name} 고객님 — ${i?i.d:'등록 완료 문자 확인 필요'}`);
+      loadLucky(LK_OFF); return; }
+    if(Date.now()-t0<180e3) LK_SMS_T=setTimeout(tick,10e3);
+    else { const e=el(); if(e) e.insertAdjacentHTML('beforeend',' · 참여 고객 목록의 문자 표시로 확인'); }
+  };
+  LK_SMS_T=setTimeout(tick,8e3);
+}
 function lkBadges(r){
   const d=r.dps||{}, need=(r.member_consent||r.member_answer==='join')&&!d.reg&&!r.dps_done_at;
   const ans={member:'회원이라고 답함',join:'오늘 가입',no:'가입 안 함',unknown:'회원 여부 모름'}[r.member_answer];
@@ -6460,6 +6488,7 @@ function lkBadges(r){
   if(ans) h+=`<span class="lk-badge">${ans}</span>`;
   h+=`<span class="lk-badge${r.marketing_ok?' ok':''}">마케팅 ${r.marketing_ok?'동의':'미동의'}</span>`;
   if(!r.privacy) h+='<span class="lk-badge warn">개인정보 동의 없음</span>';
+  h+=lkSmsBadge(r.sms);   /* 등록 완료 자동 문자 상태 (mvp_445) */
   /* 고객 직접 등록 표시는 머리 줄 lkOwnHtml 로 옮김 (mvp_405) */
   const nd=r.need||{};
   h=`<span class="lk-badge ${nd.ok?'ok':'warn'}" title="세부 내용 ${nd.detail?'✓':'✗'}${lkNeedMem()?` · 삼성멤버십 ${nd.member?'✓':'✗'}`:''} · 마케팅 ${nd.marketing?'✓':'✗'}">${nd.ok?'추첨 대상 ✓':'추첨 대상 아님 · '+[nd.detail?'':'세부 내용',nd.member||!lkNeedMem()?'':'멤버십',nd.marketing?'':'마케팅'].filter(Boolean).join(' · ')}</span>`+h;
@@ -6503,10 +6532,11 @@ async function lkIssue(){
     const rmsg=rec?(rec.ok?' · 상담 입력 기록(상담완료) 저장':` · <b style="color:var(--bad)">상담 기록 실패 — ${esc(rec.err)} (상담 입력에서 따로 저장)</b>`):'';
     const cmsg=rmsg+(r.consult?(r.consult.already?` · 진행 중인 구독 문의 #${r.consult.id} 있음`:` · 구독 문의 #${r.consult.id} 접수 (담당 ${esc(r.consult.handler||'미배정')})`):'');
     window.LK_LAST={name,ph};
-    $('lkDone').innerHTML=`<div class="lk-done">${esc(name)} 고객님 · ${msg}${cmsg}.<br><span style="font-weight:500">추첨 대상 ${nd.ok?'✓':'아님 — '+[nd.detail?'':'세부 내용',nd.member||!lkNeedMem()?'':'삼성멤버십',nd.marketing?'':'마케팅 동의'].filter(Boolean).join(' · ')+' 필요'} · 고객 휴대폰에서 <b>${esc(LK_URL.replace(/^https?:\/\//,''))}</b> 열고 이름·번호로 확인</span>${Number(r.have)>0?'<br><button type="button" class="btn" onclick="lkSms(LK_LAST.name,LK_LAST.ph)">행운권 확인 링크 문자 보내기</button>':''}</div>`;
+    $('lkDone').innerHTML=`<div class="lk-done">${esc(name)} 고객님 · ${msg}${cmsg}.<br><span style="font-weight:500">추첨 대상 ${nd.ok?'✓':'아님 — '+[nd.detail?'':'세부 내용',nd.member||!lkNeedMem()?'':'삼성멤버십',nd.marketing?'':'마케팅 동의'].filter(Boolean).join(' · ')+' 필요'} · 고객 휴대폰에서 <b>${esc(LK_URL.replace(/^https?:\/\//,''))}</b> 열고 이름·번호로 확인</span>${r.sms?'<br><span id="lkSmsSt" style="font-weight:500"></span>':''}${Number(r.have)>0?'<br><button type="button" class="btn" onclick="lkSms(LK_LAST.name,LK_LAST.ph)">행운권 확인 링크 문자 보내기</button>':''}</div>`;
     $('lk_name').value=''; $('lk_phone').value=''; $('lk_ref').value=''; $('lk_adr').value=''; $('lk_cs').checked=false; $('lk_rec').checked=true;
     document.querySelectorAll('#lk_int button.on').forEach(b=>b.classList.remove('on')); LK_GOT=[]; lkSt(); lkConsReset(); lkChSync();
     lkWz(1); toast('저장했습니다','ok'); await loadLucky(0); $('lkDone').scrollIntoView({behavior:'smooth',block:'center'});
+    if(r.sms&&r.row&&r.row.id) lkSmsWatch(r.row.id,name,r.sms);
   }catch(e){ toast(e.message,'err'); }
   finally{ $('lkGo').disabled=false; }
 }
