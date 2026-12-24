@@ -820,6 +820,7 @@ function main() {
       var disc = (r.prepayDisc || 0) + (r.autoDisc || 0), cmpRow = function (k, a, b, cls) { return '<tr' + (cls ? ' class="' + cls + '"' : '') + '><th scope="row">' + k + '</th><td>' + a + '</td><td>' + b + '</td></tr>'; };
       h += '<section class="subtab-field subtab-vs"><div class="subtab-legend">일시불 vs 구독 한눈에</div><table class="subtab-vs-t"><thead><tr><th></th><th>일시불 구매</th><th>AI 구독 ' + r.years + '년</th></tr></thead><tbody>' +
         cmpRow('결제 방식', '한 번에 결제', '월 ' + fmt(r.finalMonthly) + '원 × ' + r.months + '개월') +
+        (r.prepayAmt ? cmpRow('선납금 (신청 시 1회)', '-', fmt(r.prepayAmt) + '원') : '') +   // 2026-12-24 선납을 고르면 처음에 얼마를 내는지도 표에
         cmpRow('제품 금액', fmt(lump) + '원', fmt(r.total) + '원') +
         (disc ? cmpRow('구독 할인', '-', '-' + fmt(disc) + '원', 'is-blue') : '') +
         (r.cardTotal ? cmpRow('제휴카드 혜택', '-', '-' + fmt(r.cardTotal) + '원', 'is-blue') : '') +

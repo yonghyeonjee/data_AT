@@ -395,13 +395,27 @@ window.SUB_VIEW_READY = true;   // sub_view.html 이 데이터센터에서 이 �
     var s = document.createElement('script'); s.src = b + 'sub_shop.js' + q; document.head.appendChild(s);
   }
 
+  /* 진행 중 행사 안내 (2026-12-24) — OPEN 2주년 + 삼세페 · 사전예약 · 행운권. 2027-02-01 0시(KST)부터 안 보임 · 사전예약 단추는 12/31 까지만 */
+  function eventHtml() {
+    var d = new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
+    if (d >= '2027-02-01' || CFG.eventBox === false) return '';
+    var u = '&utm_source=gudok&utm_medium=view&utm_campaign=2701_samsefe_sh', b = 'display:inline-block;padding:9px 14px;border-radius:20px;font-size:13px;font-weight:700;text-decoration:none;';
+    return '<section class="sv-evt" style="max-width:860px;margin:0 auto 28px;line-height:1.5">' +
+      '<a data-cta="evt_banner" href="https://www.samsungsh.co.kr/board/view.php?bdId=blog&sno=232' + u + '&utm_content=banner" target="_blank" rel="noopener" style="display:block">' +
+      '<img src="https://db.samsungat.co.kr/deploy/banner/samsefe_gudok.jpg" alt="삼성스토어 시흥 OPEN 2주년 + 삼세페 · 사전예약 혜택 최대 3배 · 행운권 추첨 1월 31일" loading="lazy" width="1983" height="793" style="display:block;width:100%;height:auto;border-radius:14px"></a>' +
+      '<p style="margin:10px 0 0;display:flex;flex-wrap:wrap;gap:8px;justify-content:center">' +
+      '<a data-cta="evt_samsefe" href="https://www.samsungsh.co.kr/board/view.php?bdId=blog&sno=232' + u + '&utm_content=samsefe" target="_blank" rel="noopener" style="' + b + 'background:#0b1f4d;color:#fff">OPEN 2주년 + 삼세페 안내</a>' +
+      (d <= '2026-12-31' ? '<a data-cta="evt_pre" href="https://www.samsungsh.co.kr/board/view.php?bdId=blog&sno=213' + u + '&utm_content=pre" target="_blank" rel="noopener" style="' + b + 'background:#eef3ff;color:#1d4fa8">사전예약 혜택 최대 3배 · 12. 31 마감</a>' : '') +
+      '<a data-cta="evt_lucky" href="https://www.samsungsh.co.kr/data/r.html?gdgift" target="_blank" rel="noopener" style="' + b + 'background:#fff4d6;color:#7a4b00">🎁 행운권 받기 · 1. 31 추첨</a>' +
+      '</p></section>';
+  }
   /* ---------- 골격 ---------- */
   // 정적 페이지(m/<모델>.html)에 미리 적힌 "약정 기간별 월 구독료" 표는 계산기 아래에 그대로 둔다 (2026-11-04)
   var preTable = root.querySelector('.sv-static-t');
   preTable = preTable && preTable.closest ? preTable.closest('section') : null;
   preTable = preTable ? preTable.outerHTML : '';
   root.innerHTML =
-    '<div data-slot="head"></div>' +
+    '<div data-slot="head"></div>' + eventHtml() +
     '<section class="sv-calc"><h2 class="sv-h2">구독 요금 계산</h2><div id="subTabRoot" hidden></div>' +
     '<p class="sv-loading" data-slot="loading">요금 정보를 불러오는 중…</p></section>' + preTable +
     '<section data-slot="variants"></section>' +
