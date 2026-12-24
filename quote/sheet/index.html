@@ -898,6 +898,16 @@ var NAMECARDS = [];
      G9  체감 구독료 = C9 − C10
      E24~E32 합계    = 각 상품 SUM
      ═══════════════════════════════════════════════════════════ */
+  /* 카드·구간을 고를 때 넣는 월 청구할인 (2026-12-24) — 프로모션(캐시백)에 월 구독료 기준(삼성카드 70만↑ 이상 구간 7만원)이 있으면
+     선납 반영 후 월 구독료가 그 아래일 때 기본 할인만 넣는다. 넣은 뒤 직접 고칠 수 있다 */
+  function cardAutoMd(it){
+    var cd = CARD[it.cardName]; if(!cd) return 0;
+    var md = cd.t[it.cardTier] || 0, min = cd.minMonthly && cd.minMonthly[it.cardTier], base = cd.base && cd.base[it.cardTier];
+    if(!min || !base) return md;
+    var m = Math.max(0, Math.round(num(it.months))), mon = num(it.monthly);
+    if(it.preIncl && m > 0) mon = Math.round((mon * m - num(it.prepayAmt) - num(it.disc && it.disc.prepay)) / m);   // /quote/ 판은 총 구독료에 선납금이 들어 있다
+    return mon > 0 && mon < min ? Math.min(base, md) : md;
+  }
   function calcItem(it, pm){
     if(!it.auto) it.auto = { total: true, card: true };
     if(!it.disc) it.disc = {};
@@ -1900,7 +1910,7 @@ var NAMECARDS = [];
         if(cit.cardName && CARD[cit.cardName]){
           var ts = Object.keys(CARD[cit.cardName].t);
           if(ts.indexOf(cit.cardTier) < 0) cit.cardTier = ts[0];
-          cit.cardMonthly = CARD[cit.cardName].t[cit.cardTier] || 0;
+          cit.cardMonthly = cardAutoMd(cit) || 0;
         } else if(!cit.cardName){ cit.cardTier = ''; cit.cardMonthly = 0; }
         cit.auto.card = true;
         syncOptCard(); renderAll();
@@ -1912,7 +1922,7 @@ var NAMECARDS = [];
       var ti = parseInt(el.getAttribute('data-qct'), 10), tit = QUOTE.items[ti];
       if(tit){
         tit.cardTier = el.value;
-        if(tit.cardName && CARD[tit.cardName]) tit.cardMonthly = CARD[tit.cardName].t[tit.cardTier] || tit.cardMonthly;
+        if(tit.cardName && CARD[tit.cardName]) tit.cardMonthly = cardAutoMd(tit) || tit.cardMonthly;
         syncOptCard(); renderAll();
       }
       return;

@@ -219,6 +219,11 @@ rep("  function lumpRow(l, path, v, cls){ if(!EDIT && !(num(v) > 0)) return '';\
 rep("      } else if(L.ptD != null){", "      } else if(L.manual && !EDIT){\n      } else if(L.ptD != null){")
 rep("' + (L.manual ? '직접 입력' : '자동 · 직접 수정 가능') + '", "' + (L.manual ? '직접 입력 · 견적서에는 위 혜택 줄 없이 합계만' : '자동 · 직접 수정 가능') + '")
 
+# 17. (2026-12-24) 카드·구간 선택 때 넣는 월 청구할인 — 삼성카드 70만↑ 이상 구간 프로모션은 선납 반영 후 월 구독료 7만원 이상일 때만
+rep('          cit.cardMonthly = CARD[cit.cardName].t[cit.cardTier] || 0;', '          cit.cardMonthly = cardAutoMd(cit) || 0;')
+rep('if(tit.cardName && CARD[tit.cardName]) tit.cardMonthly = CARD[tit.cardName].t[tit.cardTier] || tit.cardMonthly;', 'if(tit.cardName && CARD[tit.cardName]) tit.cardMonthly = cardAutoMd(tit) || tit.cardMonthly;')
+rep('  function calcItem(it, pm){\n', '  /* 카드·구간을 고를 때 넣는 월 청구할인 (2026-12-24) — 프로모션(캐시백)에 월 구독료 기준(삼성카드 70만↑ 이상 구간 7만원)이 있으면\n     선납 반영 후 월 구독료가 그 아래일 때 기본 할인만 넣는다. 넣은 뒤 직접 고칠 수 있다 */\n  function cardAutoMd(it){\n    var cd = CARD[it.cardName]; if(!cd) return 0;\n    var md = cd.t[it.cardTier] || 0, min = cd.minMonthly && cd.minMonthly[it.cardTier], base = cd.base && cd.base[it.cardTier];\n    if(!min || !base) return md;\n    var m = Math.max(0, Math.round(num(it.months))), mon = num(it.monthly);\n    if(it.preIncl && m > 0) mon = Math.round((mon * m - num(it.prepayAmt) - num(it.disc && it.disc.prepay)) / m);   // /quote/ 판은 총 구독료에 선납금이 들어 있다\n    return mon > 0 && mon < min ? Math.min(base, md) : md;\n  }\n  function calcItem(it, pm){\n')
+
 def save(p, t):
     if CR: t = t.replace('\n', '\r\n')
     io.open(p, 'w', encoding='utf-8', newline='').write(t)
