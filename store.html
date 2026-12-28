@@ -1938,6 +1938,7 @@ try{ if(localStorage.getItem('staff_code') && (sessionStorage.getItem('st_open')
       <button class="tab" data-tab="order" data-perm="order">주문서</button>
       <button class="tab" data-tab="supply" data-perm="supply">출고가 입력</button>
       <button class="tab" data-tab="fee" data-perm="fee">수수료 입력</button>
+      <button class="tab" data-tab="pres" data-perm="pres">웹 발표</button>
       <button class="tab" data-tab="daily" data-perm="daily">일 마감</button>
       <button class="tab" data-tab="stats" data-perm="consult">상담 현황</button>
       <button class="tab" data-tab="leave" data-mgr="1">일정(휴가)</button>
@@ -3190,6 +3191,27 @@ try{ if(localStorage.getItem('staff_code') && (sessionStorage.getItem('st_open')
     </div>
   </section>
 
+  <!-- ── 웹 발표 올리기 (mvp_449 · 2026-12-28) — core.web_pres · 공개 화면 /p/?경로 · 권한 'pres' 있는 사람만 ── -->
+  <section class="panel hidden" id="tab-pres">
+    <div class="intro">발표용 <b>HTML 파일</b>을 올리고 <b>주소 경로</b>와 <b>비밀번호</b>를 정하는 화면입니다. 주소를 받은 사람은 비밀번호를 넣어야 볼 수 있습니다.</div>
+    <div class="card">
+      <h2 id="wp_h">새 발표 올리기</h2>
+      <div style="display:grid;gap:12px;max-width:640px">
+        <label>HTML 파일 <small id="wp_fh" style="color:var(--muted)">8MB 까지</small><input class="in" id="wp_file" type="file" accept=".html,.htm,text/html" onchange="wpFile()" style="width:100%;box-sizing:border-box;padding-top:9px"></label>
+        <label>제목 <small style="color:var(--muted)">이 목록에만 보입니다</small><input class="in" id="wp_title" maxlength="80" placeholder="예: 본사 방문 발표" style="width:100%;box-sizing:border-box"></label>
+        <label>주소 경로 <small style="color:var(--muted)">영문 · 숫자 · 한글 · - · _ (2~40자)</small><input class="in" id="wp_path" maxlength="40" placeholder="예: hq1229" autocapitalize="off" autocomplete="off" spellcheck="false" oninput="wpAddr()" style="width:100%;box-sizing:border-box"></label>
+        <p class="note-in hidden" id="wp_addr" style="margin:-6px 0 0;word-break:break-all"></p>
+        <label>비밀번호 <small id="wp_ph" style="color:var(--muted)">6자 이상</small><input class="in" id="wp_pass" type="text" maxlength="60" autocapitalize="off" autocomplete="off" spellcheck="false" style="width:100%;box-sizing:border-box"></label>
+        <div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn" id="wp_go" onclick="wpSave()" style="width:auto;min-width:140px">올리기</button><button type="button" class="btn ghost hidden" id="wp_cancel" onclick="wpReset()" style="width:auto;min-width:100px">취소</button></div>
+      </div>
+      <div id="wp_done" class="hidden" role="status" style="margin-top:14px;padding:14px;border-radius:12px;background:#EAF6EF"></div>
+    </div>
+    <div class="card">
+      <h2>올린 발표 <span id="wp_n"></span></h2>
+      <div id="wp_rows"><p class="empty">-</p></div>
+    </div>
+  </section>
+
   <section class="panel hidden" id="tab-report">
     <div class="intro">맨 위 <b>판매 완료 상담</b>은 상담에서 [판매 완료]를 누른 건과 이어진 <b>DPS 판매</b>입니다. 그 아래 표는 예전 판매 입력으로 넣은 판매를 <b>일별·주별·월별, 담당 프로님별</b>로 봅니다. 아래 <b>보고용 텍스트 복사</b>로 일일보고를 바로 붙여 넣을 수 있습니다.
       <details><summary>사용 방법</summary><ol><li><i>1</i><span>기간 버튼 <b>월 · 주 · 일</b>을 고르면 이번 달 · 이번 주 · 오늘이 잡힙니다(처음은 월). <b>‹ ›</b> 로 지난달 · 지난주 · 어제로 옮기고, 날짜를 직접 바꾼 뒤 [조회]를 눌러도 됩니다. 판매 완료 상담 맨 위에 그 기간의 <b>판매액 합계</b>가 나옵니다.</span></li><li><i>2</i><span>담당을 "나"로 두면 내 건만, "전체"로 두면 프로별로 나뉘어 나옵니다.</span></li><li><i>3</i><span>"보고용 복사"는 카톡·메일에 붙여 넣기 좋은 텍스트입니다. 일별 모드에서는 건별 목록까지 들어갑니다.</span></li><li><i>4</i><span>여기 숫자는 건별 입력 기준입니다. DPS 일마감 합계와 다르면 빠진 건이 있는 것입니다.</span></li></ol></details>
@@ -3378,7 +3400,7 @@ let toastT; function toast(msg, cls=''){ const t=$('toast'); t.textContent=msg; 
 /* RPC — 서버가 잠깐 느리거나(statement timeout) 게이트웨이가 5xx 를 주면 짧게 쉬고 두 번 더 보낸다.
    타임아웃으로 끊긴 문장은 롤백되므로 쓰기도 다시 보내도 안전하다. 연결 자체가 끊긴 경우(응답 없음)는 쓰기가 들어갔을 수 있어 읽기만 다시 보낸다. */
 const RPC_WRITE=/submit|update|assign|delete|restore|save|method|leave_(save|delete)|close|confirm|mark|toggle|set_|add|create|insert|log|purchase|share|sale|_edit/i;
-const RPC_NO_RETRY=/order_send|sms_send/i;   /* 바깥(이카운트·센드온)으로 나가는 호출 — 끊겨도 절대 자동 재시도하지 않는다 */
+const RPC_NO_RETRY=/order_send|sms_send|pres_save/i;   /* 바깥(이카운트·센드온)으로 나가는 호출 — 끊겨도 절대 자동 재시도하지 않는다 */
 async function rpc(fn, args, tries=2){
   let reauthed=false;
   for(let i=0;;i++){
@@ -4788,7 +4810,7 @@ function slRowStore(i,e){ if(e.target.tagName==='INPUT') return; const r=SL_ROWS
 /* ── 새 판 알림 — 열어 둔 화면이 옛 판이면 아래에 띠를 띄운다.
    v620 — 상담센터 전용 판 번호 /store/ver.txt 만 본다 (전엔 사이트 공용 VERSION.txt 라 대시보드·행운권만 고쳐도 띠가 떴다).
    store.html · store/test 를 고치는 배포에서만 DC_BUILD 와 store/ver.txt 를 같은 수(그때의 VERSION.txt 번호)로 올린다 ── */
-const DC_BUILD=702;
+const DC_BUILD=706;
 /* v612 — ① 아직 아무것도 열지 않은 창(로그인·다시 확인 화면)과 비밀번호로 새로 로그인한 순간에는 묻지 않고 새 판으로 연다(적던 것이 없다)
    ② 쓰던 화면이 잠긴 동안에는 띠를 띄우지 않고, 잠금을 푼 뒤에 띄운다 (잠금 화면에서 저절로 새로 고치면 적던 것이 날아가고 잠금도 풀린다) */
 async function dcVerLatest(ms){ try{ const ac=new AbortController(), tm=setTimeout(()=>ac.abort(), ms||8000);
@@ -5372,12 +5394,13 @@ NAV_ICON.alerts  ='<svg viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 
 /* 2026-11-18: 상담 입력은 [상담] 화면 위 전환 버튼으로 (메뉴 하나로) · 견적서는 머리 [견적서 발행]·홈 마감 임박 카드에서 */
 NAV_ICON.fee     ='<svg viewBox="0 0 24 24"><circle cx="7" cy="7" r="2.5"/><circle cx="17" cy="17" r="2.5"/><path d="M19 5 5 19"/></svg>';   /* 수수료 입력 (mvp_340) */
 NAV_ICON.supply  ='<svg viewBox="0 0 24 24"><path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><path d="M7 7h.01M10 14h4M12 12v4"/></svg>';   /* 공급가 입력 (mvp_337) */
+NAV_ICON.pres    ='<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M12 16v4M8 20h8M10 7.5v5l4-2.5z"/></svg>';   /* 웹 발표 (mvp_449) */
 const NAV_HIDE=new Set(['sale','daily','consult','quote']);
 /* 매장 묶음 [가격표 관리] — 매장 POP·가격표 메이커(/store/tag/)를 새 창으로. 탭이 아니라 따로 있는 화면이고 로그인은 이 화면 것을 같이 쓴다 */
 const TAG_LINK='<a class="it" href="/store/tag/" target="_blank" rel="noopener" onclick="sideClose()" title="매장 POP · 가격표 만들기 (새 창)"><svg viewBox="0 0 24 24"><path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg><span>가격표 관리</span><span class="ext">새 창 ↗</span></a>';
 /* 판매 및 재고 관리 묶음 [코드 확인] — 샵링커 모델 → 이카운트 품목코드 맞추기 · 이카운트/샵링커로 보낼 목록 · 중복 코드(/store/code/)를 새 창으로 (주문서 · 재고 권한) */
 const CODE_LINK='<a class="it" href="/store/code/" target="_blank" rel="noopener" onclick="sideClose()" title="샵링커 모델 → 이카운트 품목코드 맞추기 (새 창)"><svg viewBox="0 0 24 24"><path d="M4 7h10M4 12h7M4 17h10"/><path d="m15 14 3 3 4-5"/></svg><span>코드 확인</span><span class="ext">새 창 ↗</span></a>';
-const NAV_GROUPS=[['상담',['home','inbox','consult','quote','sub','customer','alerts']],['매장',['display','lucky','daily','sale']],['판매 및 재고 관리',['stock','order','supply','fee']],['현황',['stats','leave','report','online','assign','salechk']]];   /* v440: 재고 · 주문서 · 출고가 · 수수료를 한 묶음으로 */
+const NAV_GROUPS=[['상담',['home','inbox','consult','quote','sub','customer','alerts']],['매장',['display','lucky','pres','daily','sale']],['판매 및 재고 관리',['stock','order','supply','fee']],['현황',['stats','leave','report','online','assign','salechk']]];   /* v440: 재고 · 주문서 · 출고가 · 수수료를 한 묶음으로 */
 const NAV_LABEL={home:'홈', inbox:'상담', salechk:'전표 미확인', consult:'상담 입력', quote:'견적서', sub:'구독 관리', customer:'내 고객', alerts:'CRM', assign:'배정', stats:'상담 현황', leave:'일정(휴가)', lucky:'행운 이벤트'};
 /* 사이드바 바로가기 — 홈페이지 견적서·계산기를 새 창으로 */
 /* 견적서·구독료 계산기 = 시흥몰 기존 페이지 (2026-11-09 되돌림) */
@@ -5426,7 +5449,7 @@ function syncNav(){
     return `<div class="grp">${g}</div>`+items.map(x=>`<button class="it${x.active?' active':''}" onclick="goTab('${x.t}');sideClose()">${NAV_ICON[x.t]||''}<span>${esc(x.label)}</span>${x.badge?`<span class="n${x.alarm?'':' soft'}">${esc(x.badge)}</span>`:''}</button>`).join('')+(tag?TAG_LINK:'')+(cl?CODE_LINK:''); }).join('');
   /* 하단 탭바 : 앞 4개 + 더보기(서랍) */
   /* 하단 4칸은 매장에서 손이 가장 많이 가는 순서 — 판매 입력이 [더보기] 안에 숨지 않게 */
-  const vis=['home','inbox','customer','alerts','consult','sale','assign','stock','order','daily','report','online','supply','fee','quote','sub','customer','alerts','stats','salechk'].filter(t=>!NAV_HIDE.has(t)).map(tabInfo).filter(x=>x&&!x.hidden);
+  const vis=['home','inbox','customer','alerts','consult','sale','assign','stock','order','daily','report','online','supply','fee','quote','sub','customer','alerts','stats','salechk','pres'].filter(t=>!NAV_HIDE.has(t)).map(tabInfo).filter(x=>x&&!x.hidden);
   const first=vis.slice(0,4), rest=vis.slice(4);
   const restBadge=rest.reduce((a,x)=>a+(Number(x.badge)||0),0), restActive=rest.some(x=>x.active);
   bn.innerHTML=first.map(x=>`<button class="${x.active?'active':''}" onclick="goTab('${x.t}')">${NAV_ICON[x.t]||''}${esc(x.label)}${x.badge?`<span class="n${x.alarm?'':' soft'}">${esc(x.badge)}</span>`:''}</button>`).join('')
@@ -5447,7 +5470,7 @@ function goTab(name, fromHistory){
   const b=document.querySelector(`.tab[data-tab="${name}"]`); if(!b || b.classList.contains('hidden')) return;
   if($('cdDlg') && !$('cdDlg').classList.contains('hidden')) cdClose();   /* 상세 팝업이 떠 있으면 탭을 옮길 때 닫는다 */
   document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active')); b.classList.add('active');
-  ['home','inbox','salechk','assign','quote','sub','customer','alerts','stats','leave','display','lucky','sale','consult','stock','order','daily','report','online','supply','fee'].forEach(t=>$('tab-'+t).classList.toggle('hidden', t!==name));
+  ['home','inbox','salechk','assign','quote','sub','customer','alerts','stats','leave','display','lucky','sale','consult','stock','order','daily','report','online','supply','fee','pres'].forEach(t=>$('tab-'+t).classList.toggle('hidden', t!==name));
   if(name==='lucky') loadLucky();   /* 행운 이벤트 (mvp_290) */
   if(name==='sub' && !SP_LOADED){ SP_LOADED=true; loadSubPolicy(); }
   if(name==='sub' && !GN_LOADED){ GN_LOADED=true; loadGoodsNote(); }   /* 상품 안내 문구 (mvp_266) */   /* 구독 혜택 안내 (mvp_246) */
@@ -5464,6 +5487,7 @@ function goTab(name, fromHistory){
   if(name==='online' && !OC_LOADED) loadOnlineDay();
   if(name==='supply' && !SU_LOADED) loadSupply();
   if(name==='fee' && !FE_LOADED) loadFee();
+  if(name==='pres') loadPres();   /* 웹 발표 (mvp_449) */
   if(name==='stock' && !STK_LOADED) loadStk();
   if(name==='order') initOrderTab();
   if(name==='customer') loadMyCustomers();
@@ -8683,6 +8707,40 @@ let FE_LOADED=false, FE=null, FE_OPEN=new Set(), FE_ED={}, FE_SEL=new Set();
 const fePct=v=>String(Math.round((Number(v)||0)*1000)/1000);
 const feKey=f=>f.channel+'\u0001'+(f.cat||'');
 const FE_SMART=/^(B2B|E스토어|가전시장)$|스마트/i;
+/* ═══ 웹 발표 올리기 (mvp_449) — 지용현만 (권한 'pres') ═══ */
+let WP=[], WP_ID=null;
+const wpUrl=p=>'https://db.samsungat.co.kr/p/?'+encodeURI(p);
+const wpNorm=v=>String(v||'').trim().toLowerCase().normalize('NFC');
+async function loadPres(){ if(!WP.length) $('wp_rows').innerHTML='<p class="empty">불러오는 중…</p>';
+  try{ WP=((await rpc('fn_store_pres_list',{p_code:CODE}))||{}).rows||[]; }catch(e){ $('wp_rows').innerHTML=`<p class="empty">${esc(e.message)}</p>`; return; }
+  $('wp_n').textContent=`${WP.length}개`;
+  $('wp_rows').innerHTML=WP.length?WP.map((w,i)=>{ const u=w.ext||wpUrl(w.path);
+    return `<div style="padding:14px 0;border-top:${i?'1px solid var(--line,#E3E7EE)':'0'}"><b>${esc(w.title)}</b>${w.ext?'':` <small style="font-weight:700;color:${w.on?'#0A7D57':'#B3261E'}">${w.on?'열림':'닫힘'}</small>`}
+      <div style="word-break:break-all;margin:4px 0"><small>${esc(decodeURI(u).replace('https://',''))}</small></div>
+      <small style="color:var(--muted)">${w.ext?'따로 만든 주소 · 받은 열쇠로 엽니다':`${esc(w.file||'')} · ${(w.bytes/1048576).toFixed(1)}MB · ${esc(w.at)} 저장 · ${w.views}번 열림${w.last?` (마지막 ${esc(w.last)})`:''}`}</small>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px"><a class="btn sm" style="text-decoration:none" href="${esc(u)}" target="_blank" rel="noopener">열기</a><button type="button" class="btn ghost sm" onclick="wpCopy(${i})">주소 복사</button>${w.ext?'':`<button type="button" class="btn ghost sm" onclick="wpEdit(${i})">고치기</button><button type="button" class="btn ghost sm" onclick="wpAct(${i},'${w.on?'off':'on'}')">${w.on?'닫기':'다시 열기'}</button><button type="button" class="btn ghost sm" style="color:#B3261E;margin-left:24px" onclick="wpAct(${i},'gone')">지우기</button>`}</div></div>`; }).join(''):'<p class="empty">올린 발표가 없습니다</p>'; }
+async function wpClip(t,msg){ try{ await navigator.clipboard.writeText(t); toast(msg,'ok'); }catch(e){ prompt('아래 주소를 복사하세요',t); } }
+function wpCopy(i){ const w=WP[i]; wpClip(w.ext||wpUrl(w.path),'주소를 복사했습니다'); }
+function wpAddr(){ const p=wpNorm($('wp_path').value); $('wp_addr').textContent=p?`주소: db.samsungat.co.kr/p/?${p}`:''; $('wp_addr').classList.toggle('hidden',!p); }
+function wpFile(){ const f=$('wp_file').files[0]; if(f && !$('wp_title').value.trim()) $('wp_title').value=f.name.replace(/\.html?$/i,'').slice(0,80); }
+function wpReset(){ WP_ID=null; ['wp_file','wp_title','wp_path','wp_pass'].forEach(k=>$(k).value=''); wpAddr(); $('wp_h').textContent='새 발표 올리기'; $('wp_go').textContent='올리기'; $('wp_fh').textContent='8MB 까지'; $('wp_ph').textContent='6자 이상'; $('wp_cancel').classList.add('hidden'); }
+function wpEdit(i){ const w=WP[i]; wpReset(); WP_ID=w.id; $('wp_title').value=w.title; $('wp_path').value=w.path; wpAddr(); $('wp_h').textContent='발표 고치기'; $('wp_go').textContent='저장'; $('wp_fh').textContent='안 고르면 지금 파일 그대로'; $('wp_ph').textContent='비워 두면 지금 비밀번호 그대로'; $('wp_cancel').classList.remove('hidden'); $('wp_done').classList.add('hidden'); $('tab-pres').scrollIntoView({block:'start'}); }
+async function wpSave(){ const f=$('wp_file').files[0], title=$('wp_title').value.trim(), path=wpNorm($('wp_path').value), pass=$('wp_pass').value.trim(), b=$('wp_go');
+  if(!WP_ID && !f) return toast('HTML 파일을 골라 주세요','bad');
+  if(f && f.size>8*1048576) return toast('HTML 파일은 8MB 까지 올릴 수 있습니다','bad');
+  if(!title) return toast('제목을 적어 주세요','bad');
+  if(!/^[a-z0-9가-힣][a-z0-9가-힣_-]{1,39}$/.test(path)) return toast('주소 경로는 영문 · 숫자 · 한글 · - · _ 로 2~40자입니다','bad');
+  if((!WP_ID || pass) && pass.length<6) return toast('비밀번호는 6자 이상으로 적어 주세요','bad');
+  const old=b.textContent; b.disabled=true; b.textContent='올리는 중…';
+  try{ const r=await rpc('fn_store_pres_save',{p_code:CODE,p_id:WP_ID,p_title:title,p_path:path,p_pass:pass||null,p_file:f?f.name:null,p_html:f?await f.text():null});
+    const u=wpUrl(r.path), d=$('wp_done'); d.innerHTML=`<b>저장했습니다</b><div style="word-break:break-all;margin:6px 0 10px">${esc(decodeURI(u))}</div><div style="display:flex;flex-wrap:wrap;gap:8px"><button type="button" class="btn sm" data-c="0">주소 복사</button>${pass?'<button type="button" class="btn sm" data-c="1">비밀번호 없이 바로 열리는 주소 복사</button>':''}</div>`;
+    d.querySelectorAll('button').forEach(x=>x.onclick=()=>x.dataset.c==='1'?wpClip(u+'#k='+encodeURIComponent(pass),'복사했습니다 — 이 주소를 받은 사람은 바로 볼 수 있습니다'):wpClip(u,'주소를 복사했습니다'));
+    d.classList.remove('hidden'); wpReset(); loadPres(); }
+  catch(e){ toast(e.message,'bad'); b.textContent=old; }
+  b.disabled=false; }
+async function wpAct(i,act){ const w=WP[i]; if(act==='gone' && !confirm(`'${w.title}' 발표를 지울까요?\n주소가 바로 열리지 않게 됩니다.`)) return;
+  try{ await rpc('fn_store_pres_state',{p_code:CODE,p_id:w.id,p_act:act}); if(WP_ID===w.id) wpReset(); toast(act==='gone'?'지웠습니다':act==='off'?'닫았습니다':'다시 열었습니다','ok'); loadPres(); }catch(e){ toast(e.message,'bad'); } }
+
 async function loadFee(quiet){ FE_LOADED=true; if(!quiet) $('fe_rows').innerHTML='<tr><td colspan="8" class="empty">불러오는 중…</td></tr>';
   try{ FE=await rpc('fn_store_fee_get',{p_code:CODE}); }catch(e){ if(quiet) toast(e.message,'bad'); else $('fe_rows').innerHTML=`<tr><td colspan="8" class="empty">${esc(e.message)}</td></tr>`; return; }
   $('fe_me').textContent=FE.me?`입력자 ${FE.me}`:'';
