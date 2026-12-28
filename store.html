@@ -325,6 +325,16 @@ details.salebox>summary .hint{margin-left:0;flex-basis:100%;padding-left:18px}
 .sttabs button:hover{background:#fff}
 .sttabs button.on{background:var(--navy);color:#fff}
 .sttabs button i{font-style:normal;font-weight:600;opacity:.8;margin-left:4px}
+/* 구독 혜택 안내 (v700) — 탭(진행 중·예정·끝남·꺼짐·제휴카드) + 쪽 나눔 + 자세한 줄은 한 줄 말줄임(누르면 펼침) */
+.sp-top{display:flex;align-items:flex-start;gap:8px;flex-wrap:wrap;margin:0 0 10px} .sp-top .sttabs{margin:0;flex:0 1 auto} .sp-top .btn{margin-left:auto;min-height:40px;white-space:nowrap}
+.item.sp-it{grid-template-columns:minmax(0,1fr) auto} .sp-it>div:first-child{min-width:0}
+.sp-it .sp-t{font-weight:700;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+.sp-it .sp-d{margin:2px 0 0;font-size:calc(12px * var(--font-scale));color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+.sp-it .sp-d .sp-md{display:none} .sp-it .sp-d.open{white-space:normal;overflow:visible} .sp-it .sp-d.open .sp-md{display:inline}
+.sp-it .sp-n{margin:2px 0 0;font-size:calc(12px * var(--font-scale));color:var(--muted);overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:1;cursor:pointer} .sp-it .sp-n.open{display:block}
+.sp-it .sp-act{display:flex;align-items:center;gap:6px;flex-wrap:nowrap} .sp-it .sp-act .pill{white-space:nowrap}
+.sp-rng{text-align:center;margin:6px 0 0;font-size:calc(12px * var(--font-scale));color:var(--muted)}
+@media (max-width:640px){ .item.sp-it{grid-template-columns:minmax(0,1fr)} .sp-it .sp-act{justify-content:flex-start;flex-wrap:wrap} .sp-top .btn{margin-left:0} }
 
 .list{display:flex;flex-direction:column;gap:8px}
 /* 내 고객 아코디언 */
@@ -4778,7 +4788,7 @@ function slRowStore(i,e){ if(e.target.tagName==='INPUT') return; const r=SL_ROWS
 /* ── 새 판 알림 — 열어 둔 화면이 옛 판이면 아래에 띠를 띄운다.
    v620 — 상담센터 전용 판 번호 /store/ver.txt 만 본다 (전엔 사이트 공용 VERSION.txt 라 대시보드·행운권만 고쳐도 띠가 떴다).
    store.html · store/test 를 고치는 배포에서만 DC_BUILD 와 store/ver.txt 를 같은 수(그때의 VERSION.txt 번호)로 올린다 ── */
-const DC_BUILD=699;
+const DC_BUILD=700;
 /* v612 — ① 아직 아무것도 열지 않은 창(로그인·다시 확인 화면)과 비밀번호로 새로 로그인한 순간에는 묻지 않고 새 판으로 연다(적던 것이 없다)
    ② 쓰던 화면이 잠긴 동안에는 띠를 띄우지 않고, 잠금을 푼 뒤에 띄운다 (잠금 화면에서 저절로 새로 고치면 적던 것이 날아가고 잠금도 풀린다) */
 async function dcVerLatest(ms){ try{ const ac=new AbortController(), tm=setTimeout(()=>ac.abort(), ms||8000);
@@ -9328,13 +9338,15 @@ async function gnStatus(id,status){
   try{ await rpc('fn_store_goods_note_save',{p_code:CODE,p_data:{id,status}}); toast(status==='on'?'공개했습니다':status==='test'?'test로 바꿨습니다':status==='gone'?'삭제했습니다':'껐습니다'); loadGoodsNote(); }
   catch(e){ toast(e.message); }
 }
-let SP_LOADED=false, SP=null, SP_DLG=null;
+let SP_LOADED=false, SP=null, SP_DLG=null, SP_TAB='on', SP_PG=0;
 const spPct=v=>v==null?'-':String(Math.round(Number(v)*1000)/10)+'%';
 async function loadSubPolicy(){
   if(!CODE) return;
   try{ SP=await rpc('fn_store_sub_policy',{p_code:CODE}); }catch(e){ $('spBody').innerHTML=`<div class="empty">${esc(e.message)}</div>`; return; }
   renderSubPolicy();
 }
+function spTab(t){ SP_TAB=t; SP_PG=0; renderSubPolicy(); }
+function spGo(p){ SP_PG=Math.max(0,Number(p)||0); renderSubPolicy(); const c=$('spCard'); if(c && c.getBoundingClientRect().top<0) c.scrollIntoView({block:'start'}); }
 function renderSubPolicy(){
   const d=SP, P=d.policy||{}, A=P.autopay||{}, R=P.prepay||{}, can=!!d.can_edit;
   const ST={on:['진행 중','ok'],soon:['예정','warn'],ended:['끝남',''],off:['꺼짐','']};
@@ -9343,18 +9355,31 @@ function renderSubPolicy(){
   const steps=(R.steps||[]).map(s=>`선납 ${spPct(s)} → 할인 ${spPct((R.rates||{})[String(s)])}`).join(' · ');
   const DF=P.defaults||{};   // 공통 기준 (mvp_253) — 보기만, 바꾸는 건 관리자 화면
   let h=`<div class="chips" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px">${DF.card?`<span class="pill" title="구독탭·구독센터가 처음 보여 주는 카드 혜택 기준">기본 카드 <b>${esc(DF.card)}${DF.tier?' '+esc(DF.tier):''}</b></span>`:''}${DF.tel?`<span class="pill">상담 전화 <b>${esc(DF.tel)}</b></span>`:''}<span class="pill">자동납부 할인 <b>${spPct(A.rate)}</b></span><span class="pill" title="${esc(steps)}">선납 ${(R.steps||[]).map(spPct).join(' · ')}</span></div>`;
-  h+=`<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin:0 0 8px"><b style="font-size:calc(14px * var(--font-scale))">행사 문구</b>${can?'<button type="button" class="btn sm" onclick="spDlgOpen(\'promo\',null)">＋ 행사 추가</button>':''}</div>`;
-  h+=promos.length?`<div class="list">${promos.map(p=>`<div class="item" style="grid-template-columns:1fr auto">
-      <div><div style="font-weight:700">${esc(p.text)}</div><div class="note-in" style="margin:2px 0 0">${p.from||p.to?esc(p.from||'')+' ~ '+esc(p.to||''):'상시'} · ${(p.cats||[]).length?esc(p.cats.join(', ')):'전체 품목'}${(p.models||[]).length?' · '+esc(p.models.join(', ')):''}${(p.malls||[]).length?' · '+esc(p.malls.map(c=>((d.malls||[]).find(m=>m.code===c)||{name:c}).name).join(', ')):' · 모든 몰'}</div></div>
-      <div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px"><span class="pill ${ST[p.state][1]}">${ST[p.state][0]}</span>${can?`<span style="display:flex;gap:6px"><button type="button" class="btn sm ghost" onclick="spDlgOpen('promo',${p.id})">고치기</button><button type="button" class="btn sm ghost" onclick="spPromoToggle(${p.id},${p.active?'false':'true'})">${p.active?'끄기':'켜기'}</button></span>`:''}</div></div>`).join('')}</div>`
-    :`<div class="empty">진행 중인 행사 문구가 없습니다</div>`;
   const cards=d.cards||[], names=[...new Set([...(d.card_names||[]),...cards.map(c=>c.card)])], by={}; cards.forEach(c=>by[c.card]=c);
-  h+=`<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin:16px 0 8px"><b style="font-size:calc(14px * var(--font-scale))">제휴카드 유의사항</b></div><div class="list">`;
-  h+=names.map(nm=>{ const c=by[nm]||{}; const off=c.hidden || (c.to && c.to < todayStr()) || (c.from && c.from > todayStr());
-    return `<div class="item" style="grid-template-columns:1fr auto;opacity:${off?.55:1}"><div><div style="font-weight:700">${esc(nm)}${off?' <span class="pill">숨김</span>':''}${c.from||c.to?` <span class="note-in" style="margin:0">${esc(c.from||'')} ~ ${esc(c.to||'')}</span>`:''}</div>
-      <div class="note-in" style="margin:2px 0 0;white-space:normal">${(c.notes||[]).length?c.notes.map(esc).join('<br>'):'<span style="color:var(--faint)">유의사항 없음</span>'}</div></div>
-      ${can?`<button type="button" class="btn sm ghost" onclick="spDlgOpen('card',${JSON.stringify(nm).replace(/"/g,'&quot;')})">고치기</button>`:''}</div>`; }).join('')+'</div>';
-  if((P.card_notes||[]).length) h+=`<p class="note-in" style="margin-top:8px">공통: ${P.card_notes.map(esc).join(' · ')}</p>`;
+  /* 탭 (v700): 행사 문구는 상태별로 나누고 제휴카드 유의사항은 따로 — 끝난 행사가 쌓여도 진행 중인 것만 먼저 보인다. 탭·쪽은 저장 뒤에도 그대로 */
+  const G={on:promos.filter(p=>p.state==='on'), soon:promos.filter(p=>p.state==='soon'), past:promos.filter(p=>p.state!=='on'&&p.state!=='soon')};
+  const TABS=[['on','진행 중',G.on.length],['soon','예정',G.soon.length],['past','끝남·꺼짐',G.past.length],['card','제휴카드 유의사항',names.length]].filter(t=>t[0]==='on'||t[0]==='card'||t[2]>0);
+  if(!TABS.some(t=>t[0]===SP_TAB)) SP_TAB='on';
+  h+=`<div class="sp-top"><div class="sttabs" role="tablist" aria-label="구독 혜택 안내">${TABS.map(t=>`<button type="button" role="tab" aria-selected="${t[0]===SP_TAB}" class="${t[0]===SP_TAB?'on':''}" onclick="spTab('${t[0]}')">${t[1]}<i>${t[2]}</i></button>`).join('')}</div>${can&&SP_TAB!=='card'?'<button type="button" class="btn sm" onclick="spDlgOpen(\'promo\',null)">＋ 행사 추가</button>':''}</div>`;
+  const tail=c=>c.bar+(c.range?`<p class="sp-rng">${c.range}</p>`:'');
+  if(SP_TAB!=='card'){
+    const c=pgCut('spp',SP_PG,G[SP_TAB],'spGo'); SP_PG=c.page;
+    /* 자세한 줄은 한 줄 말줄임 — 대상 모델은 개수만 적고(누르면 펼쳐 보임), 고칠 땐 [고치기] 창에서 본다 */
+    h+=c.total?`<div class="list">${c.rows.map(p=>{ const md=p.models||[];
+      const base=`${p.from||p.to?esc(p.from||'')+' ~ '+esc(p.to||''):'상시'} · ${(p.cats||[]).length?esc(p.cats.join(', ')):'전체 품목'}${(p.malls||[]).length?' · '+esc(p.malls.map(c=>((d.malls||[]).find(m=>m.code===c)||{name:c}).name).join(', ')):' · 모든 몰'}`;
+      return `<div class="item sp-it">
+      <div><div class="sp-t" title="${esc(p.text)}">${esc(p.text)}</div><div class="sp-d" title="누르면 펼칩니다" onclick="this.classList.toggle('open')">${base}${md.length?` · 모델 ${md.length}개<span class="sp-md">: ${esc(md.join(', '))}</span>`:''}</div></div>
+      <div class="sp-act"><span class="pill ${ST[p.state][1]}">${ST[p.state][0]}</span>${can?`<button type="button" class="btn sm ghost" onclick="spDlgOpen('promo',${p.id})">고치기</button><button type="button" class="btn sm ghost" onclick="spPromoToggle(${p.id},${p.active?'false':'true'})">${p.active?'끄기':'켜기'}</button>`:''}</div></div>`; }).join('')}</div>${tail(c)}`
+      :`<div class="empty">${SP_TAB==='on'?'진행 중인 행사 문구가 없습니다':SP_TAB==='soon'?'예정된 행사 문구가 없습니다':'끝났거나 꺼 둔 행사 문구가 없습니다'}</div>`;
+  } else {
+    const c=pgCut('spc',SP_PG,names,'spGo'); SP_PG=c.page;
+    h+=c.total?`<div class="list">${c.rows.map(nm=>{ const k=by[nm]||{}; const off=k.hidden || (k.to && k.to < todayStr()) || (k.from && k.from > todayStr());
+      return `<div class="item sp-it" style="opacity:${off?.55:1}"><div><div class="sp-t">${esc(nm)}${off?' <span class="pill">숨김</span>':''}${k.from||k.to?` <span class="note-in" style="margin:0;font-weight:400">${esc(k.from||'')} ~ ${esc(k.to||'')}</span>`:''}</div>
+      <div class="sp-n" title="누르면 펼칩니다" onclick="this.classList.toggle('open')">${(k.notes||[]).length?k.notes.map(esc).join('<br>'):'<span style="color:var(--faint)">유의사항 없음</span>'}</div></div>
+      ${can?`<div class="sp-act"><button type="button" class="btn sm ghost" onclick="spDlgOpen('card',${JSON.stringify(nm).replace(/"/g,'&quot;')})">고치기</button></div>`:''}</div>`; }).join('')}</div>${tail(c)}`
+      :`<div class="empty">제휴카드가 없습니다</div>`;
+    if((P.card_notes||[]).length) h+=`<p class="note-in" style="margin-top:8px">공통: ${P.card_notes.map(esc).join(' · ')}</p>`;
+  }
   h+=`<p class="note-in">할인율·선납 한도 같은 수치와 요금표는 관리자 화면에서 바꿉니다. 문의: 온라인사업부</p>`;
   $('spBody').innerHTML=h;
 }
