@@ -1,4 +1,4 @@
-<!-- 2026-12-28 삼세페 사전예약 혜택 마감(= 1월 1일 0시 삼세페 시작)까지 D-day · 남은 시간 — PC(1025px 이상)는 맨 위 한 줄 맨 앞, 그보다 좁으면 아래 줄 [펴기] 앞 · 1월 1일 0시에 저절로 사라짐 · 누르면 삼세페 사전예약 폼 -->
+<!-- 2026-12-28 삼세페(삼성전자 세일 페스타 7주년 · 2027.01.01 ~ 02.15 — 본사 1월 전사판촉 가이드 기준) D-day · 남은 시간 — 12/31 까지는 사전예약 혜택 마감(= 1월 1일 0시 삼세페 시작)까지, 1/1 부터는 행사 마감(2/15)까지 · 2/16 0시에 저절로 사라짐 · PC(1025px 이상)는 맨 위 한 줄 맨 앞, 그보다 좁으면 아래 줄 [펴기] 앞 · 누르면 삼세페 사전예약(1/1 부터 삼세페 상담) 폼 -->
 <style>
   .sam-ddayband-cd { display: none; align-items: center; gap: 6px; flex-shrink: 0; white-space: nowrap; text-decoration: none; color: #fff; line-height: 1; }
   .sam-ddayband-cd-label { font-size: 14px; font-weight: 900; }
@@ -37,41 +37,48 @@
 (function () {
   var band = document.getElementById('sam-ddayband');
   if (!band || band.style.display === 'none') return;
-  var T = Date.parse('2027-01-01T00:00:00+09:00');   /* 사전예약 혜택 마감 = 삼세페 시작 */
-  if (Date.now() >= T) return;
+  /* 단계 두 개 — 본사 가이드의 행사 기간 2027.01.01 ~ 02.15 */
+  var PH = [
+    { t: Date.parse('2027-01-01T00:00:00+09:00'), l: '🍀 삼세페 7주년 1.1~2.15 · 사전예약 혜택 마감까지', s: '삼세페 사전예약 마감', al: '삼세페 사전예약 혜택 마감까지', go: '사전예약 하기' },
+    { t: Date.parse('2027-02-16T00:00:00+09:00'), l: '🍀 삼세페 7주년 진행 중 · 2.15 행사 마감까지', s: '삼세페 2.15 마감', al: '삼세페 행사 마감까지', go: '삼세페 상담 신청' }
+  ];
+  function phase(now) { for (var i = 0; i < PH.length; i++) if (now < PH[i].t) return i; return -1; }
+  if (phase(Date.now()) < 0) return;
   var LINK = 'https://www.samsungsh.co.kr/main/html.php?htmid=service/SamSungSubscription.html&evt=samsefe&src=band&from=samsefe-dday';
   var bar = band.querySelector('.sam-ddayband-bar'), foot = band.querySelector('.sam-ddayband-foot');
   if (!bar || !foot) return;
   function make(parent) {
     var a = document.createElement('a');
     a.className = 'sam-ddayband-cd'; a.href = LINK;
-    a.innerHTML = '<span class="sam-ddayband-cd-label"><span class="l">🎉 삼세페 시작 · 사전예약 혜택 마감까지</span><span class="s">삼세페 사전예약 마감</span></span>' +
+    a.innerHTML = '<span class="sam-ddayband-cd-label"><span class="l"></span><span class="s"></span></span>' +
       '<span class="sam-ddayband-cd-d"></span>' +
       '<span class="sam-ddayband-cd-t" aria-hidden="true"><b></b><i>일</i><b></b><i>:</i><b></b><i>:</i><b></b></span>';
     var dv = document.createElement('span');
     dv.className = 'sam-ddayband-cd-div'; dv.setAttribute('aria-hidden', 'true'); dv.textContent = '|';
     parent.insertBefore(dv, parent.firstChild);
     parent.insertBefore(a, dv);
-    return { a: a, dv: dv, d: a.querySelector('.sam-ddayband-cd-d'), b: a.querySelectorAll('.sam-ddayband-cd-t b') };
+    return { a: a, dv: dv, l: a.querySelector('.l'), s: a.querySelector('.s'), d: a.querySelector('.sam-ddayband-cd-d'), b: a.querySelectorAll('.sam-ddayband-cd-t b') };
   }
   var items = [make(bar), make(foot)];
   var DAY = 86400000, KST = 9 * 3600000;
   function p2(n) { return (n < 10 ? '0' : '') + n; }
-  var timer = null;
+  var timer = null, cur = -2;
   function tick() {
-    var now = Date.now(), rem = T - now;
-    if (rem <= 0) {
-      for (var k = 0; k < items.length; k++) { items[k].a.parentNode && items[k].a.parentNode.removeChild(items[k].a); items[k].dv.parentNode && items[k].dv.parentNode.removeChild(items[k].dv); }
+    var now = Date.now(), pi = phase(now), k, i;
+    if (pi < 0) {
+      for (k = 0; k < items.length; k++) { items[k].a.parentNode && items[k].a.parentNode.removeChild(items[k].a); items[k].dv.parentNode && items[k].dv.parentNode.removeChild(items[k].dv); }
       if (timer) clearInterval(timer);
       return;
     }
-    /* D-day 는 마감일(12/31) 기준 날짜 차이 — 보는 사람 시간대와 상관없이 한국 날짜로 */
+    var P = PH[pi], T = P.t, rem = T - now;
+    if (pi !== cur) { cur = pi; for (k = 0; k < items.length; k++) { items[k].l.textContent = P.l; items[k].s.textContent = P.s; items[k].d.textContent = ''; } }
+    /* D-day 는 마감일(12/31 · 2/15) 기준 날짜 차이 — 보는 사람 시간대와 상관없이 한국 날짜로 */
     var dd = Math.floor((T - 1 + KST) / DAY) - Math.floor((now + KST) / DAY);
     var dtxt = dd > 0 ? 'D-' + dd : 'D-DAY';
     var s = Math.floor(rem / 1000), dy = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60), sc = s % 60;
-    for (var i = 0; i < items.length; i++) {
+    for (i = 0; i < items.length; i++) {
       var it = items[i];
-      if (it.d.textContent !== dtxt) { it.d.textContent = dtxt; it.a.setAttribute('aria-label', '삼세페 사전예약 혜택 마감까지 ' + dtxt + ' · 사전예약 하기'); }
+      if (it.d.textContent !== dtxt) { it.d.textContent = dtxt; it.a.setAttribute('aria-label', P.al + ' ' + dtxt + ' · ' + P.go); }
       it.b[0].textContent = dy; it.b[1].textContent = p2(h); it.b[2].textContent = p2(m); it.b[3].textContent = p2(sc);
     }
   }
