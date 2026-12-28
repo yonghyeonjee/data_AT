@@ -1,7 +1,11 @@
 /* ===== 행운권 선물 단추 (2026-12-21) — 모든 페이지 오른쪽 플로팅 메뉴 맨 위 작은 🎁 단추 =====
    흔들리는 선물 단추 → 누르면 작은 안내 카드(행운권 받기 · 내 행운권 확인).
    쓰는 곳: 시흥몰 상품 상세(goods_note.js 가 부름) · 구독센터(sub_shop.js 가 부름) · 시흥몰 나머지 페이지(스킨 side_floating.js 가 부름)
-   - 2027-02-01 부터 표시 안 함 · 12/31 까지는 사전예약 혜택 링크 한 줄 같이
+   - 2027-02-01 부터 표시 안 함
+   - 문구(2026-12-28): 삼세페(7주년 · 2027.1.1~2.15) + 사전예약(12/31 마감) + 행운권을 한 카드에 — 단추 [행운권 받기] [삼세페 사전예약](1/1 부터 [삼세페 상담] · 같은 폼이 저절로 바뀜)
+     아래 작은 글 [내 행운권 확인] · [삼세페 자세히](안내 글 232)
+   - 카드 자리(2026-12-28): 단추가 화면 위쪽 절반에 있으면 아래로, 아래쪽 절반이면 위로 펼친다 · 맨 위 고정 띠(#sam-ddayband 등) 아래 · 화면 아래 끝 안으로 맞춘다
+     (전엔 늘 위로만 펼쳐 PC 에서 카드 윗부분이 화면 밖·상단 띠 위로 올라갔다)
    - D-day(2026-12-22): 12/31 까지는 12월 추가 행운권 마감(12월 31일) · 1/1 부터 추첨일(1월 31일) — 행운권 화면 /lucky/ 와 같은 기준
      (카드의 '상담 완료 2장 + 구매 예약 2장' 은 행사 부여 규칙 ev.event.rules 와 같은 숫자 — 규칙을 바꾸면 여기도)
    - 주문·결제 화면(/order/)과 행운권 화면에서는 안 뜬다 · 주소에 lkgift=off 면 안 뜬다
@@ -23,7 +27,9 @@
   var gudok = /\/gudok\//.test(L.pathname);
   var slug = C.slug || (gudok ? 'gdgift' : /goods_view/.test(L.pathname) ? 'shpdp' : 'shgift');
   var LUCKY = 'https://www.samsungsh.co.kr/data/r.html?' + slug;
-  var PRE = 'https://www.samsungsh.co.kr/board/view.php?bdId=blog&sno=213&utm_source=samsungsh&utm_medium=banner&utm_campaign=2612_yearend&utm_content=lucky_gift';
+  var UTM = 'utm_source=' + (gudok ? 'gudok' : 'samsungsh') + '&utm_medium=banner&utm_campaign=2701_samsefe_sh&utm_content=lucky_gift';
+  var SSF = 'https://www.samsungsh.co.kr/main/html.php?htmid=service/SamSungSubscription.html&evt=samsefe&from=lucky-gift&' + UTM;   // 삼세페 사전예약 폼 (1/1 부터 '삼세페 상담' 문구)
+  var SSFINFO = 'https://www.samsungsh.co.kr/board/view.php?bdId=blog&sno=232&' + UTM;   // 삼세페 안내 글
 
   /* 들어온 경로 이어 주기 (mvp_432 · 2026-12-22) — 카카오채널·P/S/AT몰·외부 사이트 고객은 시흥몰 안내 글(블로그)을 거쳐 행운권 등록 화면으로 간다.
      시흥몰에 들어올 때의 출처(utm_source · 없으면 앞 사이트)를 이 탭에만 기억했다가, 등록 화면으로 가는 링크를 누를 때 붙인다.
@@ -79,23 +85,50 @@
       '#lkGift .b{display:flex;gap:6px;margin-top:10px}' +
       '#lkGift .b a{flex:1;text-align:center;font-size:12px;font-weight:700;padding:7px 0;border-radius:8px;text-decoration:none!important;line-height:1.4}' +
       '#lkGift .b1{background:#f3cf7a;color:#0b1b3a!important}#lkGift .b2{background:rgba(255,255,255,.12);color:#fff!important}' +
-      '#lkGift .p{display:block;margin-top:9px;font-size:11px;color:#c9d4ea!important;text-decoration:none!important}' +
+      '#lkGift .p{display:flex;justify-content:space-between;gap:8px;margin-top:9px;font-size:11px}' +
+      '#lkGift .p a{color:#c9d4ea!important;text-decoration:none!important;padding:3px 0}' +
       '@media (max-width:767px){#lkGift .c{width:236px;right:60px}}';
     document.head.appendChild(st);
     var el = document.createElement('div'); el.id = 'lkGift';
     el.innerHTML =
       '<div class="c" role="dialog" aria-label="행운권 이벤트 안내"><button type="button" class="x" aria-label="닫기">×</button>' +
-      '<div class="k">' + (pre ? '12월 추가 행운권 마감' : '삼성스토어 시흥 새해 이벤트') + ' · ' + dd + '</div>' +
-      '<div class="t">삼성스토어 시흥이 제공하는 무료 행운권을 받고 최고급 청소기를 받아보세요</div>' +
-      (pre ? '<div class="d"><b>12. 31까지</b> 상담 완료 2장 + 구매 예약 2장</div>' : '') +
-      '<div class="d">1등 삼성 무선청소기 · 1. 31 추첨</div>' +
-      '<div class="b"><a class="b1" href="' + LUCKY + '" target="_blank" rel="noopener">행운권 받기</a><a class="b2" href="' + LUCKY + '" target="_blank" rel="noopener">내 행운권 확인</a></div>' +
-      (pre ? '<a class="p" href="' + PRE + '">혼수·입주·이사 사전예약 혜택 최대 3배 ›</a>' : '') +
+      '<div class="k">' + (pre ? '삼세페 사전예약 · 추가 행운권 마감' : '삼세페 진행 중 · 행운권 추첨') + ' ' + dd + '</div>' +
+      '<div class="t">' + (pre ? '삼세페 사전예약하고' : '삼세페 상담 받고') + ' 무료 행운권으로 최고급 청소기까지 받아보세요</div>' +
+      (pre ? '<div class="d"><b>12. 31까지</b> 사전예약 혜택 · 행운권 상담 완료 2장 + 구매 예약 2장</div>' : '') +
+      '<div class="d">삼세페 ' + (pre ? '2027. 1. 1 ~ 2. 15' : '~ 2. 15') + ' · 1등 삼성 무선청소기 1. 31 추첨</div>' +
+      '<div class="b"><a class="b1" href="' + LUCKY + '" target="_blank" rel="noopener">행운권 받기</a><a class="b2" href="' + SSF + '" target="_blank" rel="noopener">' + (pre ? '삼세페 사전예약' : '삼세페 상담') + '</a></div>' +
+      '<div class="p"><a href="' + LUCKY + '" target="_blank" rel="noopener">내 행운권 확인 ›</a><a href="' + SSFINFO + '" target="_blank" rel="noopener">삼세페 자세히 ›</a></div>' +
       '</div>' +
       '<button type="button" class="g" aria-label="행운권 이벤트 안내 열기" aria-expanded="false"><span>🎁</span><i>' + dd + '</i></button>';
     document.body.appendChild(el);
     var g = el.querySelector('.g');
-    function set(o) { el.className = o ? 'open' : ''; g.setAttribute('aria-expanded', o ? 'true' : 'false'); }
+    var cd = el.querySelector('.c');
+    // 카드 자리 — 단추가 화면 위쪽 절반이면 단추 윗변에 맞춰 아래로, 아니면 아랫변에 맞춰 위로. 그다음 맨 위 고정 띠 아래 · 화면 아래 끝 안으로 민다
+    function topSafe(x) {
+      var s = 10;
+      try {
+        var n = document.elementFromPoint(Math.max(1, x), 6), vh = window.innerHeight;
+        while (n && n.nodeType === 1 && n !== document.body && n !== document.documentElement) {
+          if (!el.contains(n)) {
+            var p = window.getComputedStyle(n).position, r = n.getBoundingClientRect();
+            if ((p === 'fixed' || p === 'sticky') && r.top <= 8 && r.bottom > 0 && r.height < vh * 0.4) s = Math.max(s, r.bottom + 8);
+          }
+          n = n.parentNode;
+        }
+      } catch (e) {}
+      return s;
+    }
+    function place() {
+      if (el.className !== 'open') return;
+      var vh = window.innerHeight, gr = g.getBoundingClientRect(), h = cd.offsetHeight;
+      var top = (gr.top + gr.height / 2 < vh / 2) ? gr.top : gr.bottom - h;
+      cd.style.visibility = 'hidden';   // 카드 자신이 가리지 않게 잠깐 감추고 맨 위 고정 띠를 잰다
+      var lo = topSafe(gr.left - 62 - cd.offsetWidth / 2);
+      cd.style.visibility = '';
+      top = Math.min(top, vh - 10 - h); top = Math.max(top, lo);
+      cd.style.bottom = Math.round(gr.bottom - top - h) + 'px';
+    }
+    function set(o) { el.className = o ? 'open' : ''; g.setAttribute('aria-expanded', o ? 'true' : 'false'); if (o) place(); }
     g.addEventListener('click', function () { set(el.className !== 'open'); });
     el.querySelector('.x').addEventListener('click', function () { set(false); });
     document.addEventListener('click', function (e) { if (el.className === 'open' && !el.contains(e.target)) set(false); });
@@ -113,9 +146,10 @@
         if (r.width < 1 || r.height < 1 || cs.visibility === 'hidden' || +cs.opacity === 0 || r.top >= vh || r.bottom <= 0) continue;
         if (top === null || r.top < top) { top = r.top; right = r.width <= 80 ? vw - (r.left + r.width / 2) - 26 : vw - r.right; }   // 둥근 단추면 가운데를 맞춘다
       }
-      if (top === null || top < 140) { el.style.right = ''; el.style.bottom = ''; return; }   // 메뉴가 없거나 위에 자리가 없으면 오른쪽 아래 기본 자리
+      if (top === null || top < 140) { el.style.right = ''; el.style.bottom = ''; place(); return; }   // 메뉴가 없거나 위에 자리가 없으면 오른쪽 아래 기본 자리
       el.style.right = Math.max(8, Math.round(right)) + 'px';
       el.style.bottom = Math.round(vh - top + 12) + 'px';
+      place();
     }
     fit(); window.addEventListener('resize', fit); window.addEventListener('scroll', fit, { passive: true });
     document.addEventListener('click', function () { setTimeout(fit, 350); }); setInterval(fit, 1200);
