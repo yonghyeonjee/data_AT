@@ -1,0 +1,81 @@
+<!-- 2026-12-28 삼세페 사전예약 혜택 마감(= 1월 1일 0시 삼세페 시작)까지 D-day · 남은 시간 — PC(1025px 이상)는 맨 위 한 줄 맨 앞, 그보다 좁으면 아래 줄 [펴기] 앞 · 1월 1일 0시에 저절로 사라짐 · 누르면 삼세페 사전예약 폼 -->
+<style>
+  .sam-ddayband-cd { display: none; align-items: center; gap: 6px; flex-shrink: 0; white-space: nowrap; text-decoration: none; color: #fff; line-height: 1; }
+  .sam-ddayband-cd-label { font-size: 14px; font-weight: 900; }
+  .sam-ddayband-cd-label .s { display: none; }
+  .sam-ddayband-cd-d { background: #fff200; color: #1a2db8; font-weight: 900; font-size: 12px; padding: 5px 9px; border-radius: 999px; }
+  .sam-ddayband-cd-t { display: inline-flex; align-items: center; gap: 3px; font-size: 13px; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .sam-ddayband-cd-t b { background: rgba(0,0,0,0.38); border: 1px solid rgba(255,255,255,0.24); border-radius: 5px; padding: 4px 5px; min-width: 27px; text-align: center; font-weight: 800; }
+  .sam-ddayband-cd-t i { font-style: normal; font-size: 11px; opacity: 0.85; }
+  .sam-ddayband-cd-div { display: none; color: rgba(255,255,255,0.35); font-size: 11px; }
+  .sam-ddayband-evt-btns { flex-wrap: wrap; }   /* 삼세페 카드 버튼 3개(상세보기 · 사전예약 · 행운권 받기)가 좁으면 두 줄로 */
+  @media (min-width: 1025px) {
+    .sam-ddayband-bar > .sam-ddayband-cd { display: inline-flex; }
+    .sam-ddayband-bar > .sam-ddayband-cd-div { display: inline; }
+  }
+  @media (max-width: 1024px) {
+    .sam-ddayband-foot > .sam-ddayband-cd { display: inline-flex; }
+    .sam-ddayband-foot > .sam-ddayband-cd-div { display: inline; margin: 0 2px 0 6px; }
+    .sam-ddayband-cd-label { font-size: 13px; }
+  }
+  @media (max-width: 480px) {
+    .sam-ddayband-cd { gap: 5px; }
+    .sam-ddayband-cd-label { font-size: 12px; }
+    .sam-ddayband-cd-label .l { display: none; }
+    .sam-ddayband-cd-label .s { display: inline; }
+    .sam-ddayband-cd-d { font-size: 11px; padding: 4px 7px; }
+    .sam-ddayband-cd-t { font-size: 12px; gap: 2px; }
+    .sam-ddayband-cd-t b { padding: 3px 3px; min-width: 22px; }
+    .sam-ddayband-foot > .sam-ddayband-cd-div { margin: 0 0 0 3px; }
+  }
+  @media (max-width: 345px) {
+    .sam-ddayband-cd-label { font-size: 11px; letter-spacing: -0.3px; }
+    .sam-ddayband-cd-t b { min-width: 20px; padding: 3px 2px; }
+  }
+</style>
+<script>
+(function () {
+  var band = document.getElementById('sam-ddayband');
+  if (!band || band.style.display === 'none') return;
+  var T = Date.parse('2027-01-01T00:00:00+09:00');   /* 사전예약 혜택 마감 = 삼세페 시작 */
+  if (Date.now() >= T) return;
+  var LINK = 'https://www.samsungsh.co.kr/main/html.php?htmid=service/SamSungSubscription.html&evt=samsefe&src=band&from=samsefe-dday';
+  var bar = band.querySelector('.sam-ddayband-bar'), foot = band.querySelector('.sam-ddayband-foot');
+  if (!bar || !foot) return;
+  function make(parent) {
+    var a = document.createElement('a');
+    a.className = 'sam-ddayband-cd'; a.href = LINK;
+    a.innerHTML = '<span class="sam-ddayband-cd-label"><span class="l">🎉 삼세페 시작 · 사전예약 혜택 마감까지</span><span class="s">삼세페 사전예약 마감</span></span>' +
+      '<span class="sam-ddayband-cd-d"></span>' +
+      '<span class="sam-ddayband-cd-t" aria-hidden="true"><b></b><i>일</i><b></b><i>:</i><b></b><i>:</i><b></b></span>';
+    var dv = document.createElement('span');
+    dv.className = 'sam-ddayband-cd-div'; dv.setAttribute('aria-hidden', 'true'); dv.textContent = '|';
+    parent.insertBefore(dv, parent.firstChild);
+    parent.insertBefore(a, dv);
+    return { a: a, dv: dv, d: a.querySelector('.sam-ddayband-cd-d'), b: a.querySelectorAll('.sam-ddayband-cd-t b') };
+  }
+  var items = [make(bar), make(foot)];
+  var DAY = 86400000, KST = 9 * 3600000;
+  function p2(n) { return (n < 10 ? '0' : '') + n; }
+  var timer = null;
+  function tick() {
+    var now = Date.now(), rem = T - now;
+    if (rem <= 0) {
+      for (var k = 0; k < items.length; k++) { items[k].a.parentNode && items[k].a.parentNode.removeChild(items[k].a); items[k].dv.parentNode && items[k].dv.parentNode.removeChild(items[k].dv); }
+      if (timer) clearInterval(timer);
+      return;
+    }
+    /* D-day 는 마감일(12/31) 기준 날짜 차이 — 보는 사람 시간대와 상관없이 한국 날짜로 */
+    var dd = Math.floor((T - 1 + KST) / DAY) - Math.floor((now + KST) / DAY);
+    var dtxt = dd > 0 ? 'D-' + dd : 'D-DAY';
+    var s = Math.floor(rem / 1000), dy = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60), sc = s % 60;
+    for (var i = 0; i < items.length; i++) {
+      var it = items[i];
+      if (it.d.textContent !== dtxt) { it.d.textContent = dtxt; it.a.setAttribute('aria-label', '삼세페 사전예약 혜택 마감까지 ' + dtxt + ' · 사전예약 하기'); }
+      it.b[0].textContent = dy; it.b[1].textContent = p2(h); it.b[2].textContent = p2(m); it.b[3].textContent = p2(sc);
+    }
+  }
+  tick();
+  timer = setInterval(tick, 1000);
+})();
+</script>
