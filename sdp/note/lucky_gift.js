@@ -94,8 +94,8 @@
       '<div class="c" role="dialog" aria-label="행운권 이벤트 안내"><button type="button" class="x" aria-label="닫기">×</button>' +
       '<div class="k">' + (pre ? '삼세페 사전예약 · 추가 행운권 마감' : '삼세페 진행 중 · 행운권 추첨') + ' ' + dd + '</div>' +
       '<div class="t">' + (pre ? '삼세페 사전예약하고' : '삼세페 상담 받고') + ' 무료 행운권으로 최고급 청소기까지 받아보세요</div>' +
-      (pre ? '<div class="d"><b>12. 31까지</b> 사전예약 혜택 · 행운권 상담 완료 2장 + 구매 예약 2장</div>' : '') +
-      '<div class="d">삼세페 ' + (pre ? '2027. 1. 1 ~ 2. 15' : '~ 2. 15') + ' · 1등 삼성 무선청소기 1. 31 추첨</div>' +
+      (pre ? '<div class="d"><b>12. 31까지</b> 삼세페 사전예약 혜택<br>행운권 상담 완료 2장 + 구매 예약 2장</div>' : '') +
+      '<div class="d">삼세페 ' + (pre ? '2027. 1. 1 ~ 2. 15' : '~ 2. 15 진행 중') + '<br>1등 삼성 무선청소기 · 1. 31 추첨</div>' +
       '<div class="b"><a class="b1" href="' + LUCKY + '" target="_blank" rel="noopener">행운권 받기</a><a class="b2" href="' + SSF + '" target="_blank" rel="noopener">' + (pre ? '삼세페 사전예약' : '삼세페 상담') + '</a></div>' +
       '<div class="p"><a href="' + LUCKY + '" target="_blank" rel="noopener">내 행운권 확인 ›</a><a href="' + SSFINFO + '" target="_blank" rel="noopener">삼세페 자세히 ›</a></div>' +
       '</div>' +
