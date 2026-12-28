@@ -23,6 +23,7 @@
 | 상담 흐름도 | `/flow/` | 사내 (대표님·점장님 설명용) |
 | 단축 링크 착지 | `/r/?슬러그` | 문자 받은 고객 (클릭 기록 → 원래 주소로) |
 | 본사 방문 발표 | `/hq/#k=열쇠` | 2026-12-29 본사 방문용 · 암호문만 저장소에 있고 열쇠는 `_secrets.local.md` 의 `HQ_DECK_KEY` · 어디에도 링크하지 않음 |
+| 웹 발표 열기 | `/p/?경로` | 비밀번호 받은 사람 — 상담센터 [웹 발표](권한 `pres` · 지용현만)에서 HTML · 경로 · 비밀번호를 정한다 · `core.web_pres` (mvp_449) |
 | 행운 이벤트 | `/lucky/` (발표 화면 `?show=draw` · 미리 보기 `?demo=1`) | 고객 (이름+휴대폰 번호 조회 · 즉석뽑기 룰렛 · 행운권 복권/럭키드로우) — 담당자 [행운 이벤트] 탭 · 관리자 CRM › 행운 이벤트 · DB 스키마 `ev` (mvp_290) |
 
 `/admin/test/`, `/store/test/`, `/visit/test/` 는 같은 파일의 테스트본 (경로에 `/test/` 가 있으면 `DC_ENV='test'`).
@@ -37,7 +38,7 @@
 ```
 CNAME  README.md  VERSION.txt  robots.txt  favicon.ico  CLAUDE.md  .gitignore
 index.html  admin.html  store.html  stock.html
-.github/workflows/   admin/  customer/  dash/  deploy/  docs/  flow/  gudok/  hq/  q/  quote/  r/  sdp/  sql/  store/  tools/  visit/
+.github/workflows/   admin/  customer/  dash/  deploy/  docs/  flow/  gudok/  hq/  p/  q/  quote/  r/  sdp/  sql/  store/  tools/  visit/
 ```
 
 **루트에 이것 말고 다른 파일이 있으면 잘못 올라간 것이다.**
