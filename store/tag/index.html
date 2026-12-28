@@ -374,19 +374,27 @@ body.mg .mgbox{display:flex}
 .fr .cell>.addw{padding:3mm}
 .F2 .cell:first-child,.F4 .cell:nth-child(odd){border-right:.25mm dashed #b8c0cc}
 .F4 .cell:nth-child(-n+2){border-bottom:.25mm dashed #b8c0cc}
-.fimg{position:absolute;inset:0;width:100%;height:100%;display:block}
-.fin{--q:15cqmin;position:absolute;left:7.6%;right:7.65%;top:33.85%;bottom:6.2%;container-type:size}
+.F1{--w:210mm}.F2{--w:148.5mm}.F4{--w:105mm}
+/* 로고(비율 그대로 62%) · 테두리(본사 그림을 9칸으로 나눠 위로만 늘림) · 아래 안내문(원래 크기·자리) */
+.f-logo,.f-box,.f-note{position:absolute;display:block}
+.f-logo{left:27.5%;width:45%;height:auto;top:3%}
+.f-box{left:5.28%;right:5.28%;top:16%;bottom:4.47%;border:calc(var(--w)*.0216) solid #1375b0;border-image:var(--box) 29 stretch;background:linear-gradient(#fff,#fff) padding-box,linear-gradient(90deg,#c6d252,#9cc75e 19%,#4aaa7c 52%,#2986a5 85%,#1875ae) border-box}
+.f-note{left:2.9%;width:94.27%;height:auto;bottom:1.47%}
+.fin{--q:15cqmin;position:absolute;left:7.6%;right:7.65%;top:17.7%;bottom:6.2%;container-type:size}
 .F4 .fin{--q:18cqmin}
 .fr .cbar{top:2mm;right:2mm}
 .fr+.addbar,.fr~.addbar{width:210mm}
-.fin .card{border:0;border-radius:0;background:none;grid-template-columns:minmax(0,1fr) 50%;grid-template-rows:auto minmax(0,1fr) auto auto auto auto}
+.fin .card{border:0;border-radius:0;background:none;grid-template-columns:minmax(0,1fr) 54%;grid-template-rows:auto minmax(0,1fr) auto auto auto auto}
 .fin .c-top{grid-column:1;grid-row:1;justify-self:start;margin:2.4cqmin 0 0 4cqmin;padding:.8cqmin 2.4cqmin;border-radius:99px;max-width:50cqmin;background:var(--main2)}
 .fin .c-top .tg{font-size:2.8cqmin}
-.fin .c-id{grid-column:1;grid-row:2;padding:1.4cqmin 0 0 4cqmin;min-height:0;overflow:hidden}
+.fin .c-id{grid-column:1;grid-row:2;padding:1.4cqmin 0 calc(var(--q)*1.2) 4cqmin;min-height:0;overflow:hidden;z-index:1;align-self:start;max-height:100%}
 .fin .c-name{font-size:5cqmin;word-break:keep-all;overflow-wrap:anywhere}
-.fin .c-pic{grid-column:2;grid-row:1/3;margin:2.6cqmin 4cqmin 0 1cqmin}
-.fin .c-pic:not(.noimg) img{right:auto;width:calc(100% - var(--q) - .6cqmin)}
-.fin .c-qr{width:var(--q);padding:.7cqmin .7cqmin .5cqmin}
+/* 사진 자리 = 위쪽 전체(글 뒤) — 사진은 오른쪽 56% 를 끝까지 쓰고 QR 은 왼쪽 아래 */
+.fin .c-top{z-index:1}
+.fin .c-pic{grid-column:1/-1;grid-row:1/3;margin:2cqmin 3cqmin 0 4cqmin}
+.fin .c-pic:not(.noimg) img{left:auto;right:0;width:56%}
+.fin .c-pic.noimg{padding-left:44%}
+.fin .c-qr{right:auto;left:0;width:var(--q);padding:.7cqmin .7cqmin .5cqmin}
 .fin .c-qr span{font-size:calc(var(--q)*.118);letter-spacing:-.03em}
 .fin .c-desc{grid-column:1/-1;grid-row:3;padding:1.2cqmin 4cqmin 0;font-size:2.7cqmin}
 .fin .c-ben{grid-column:1/-1;grid-row:4;margin:1.4cqmin 4cqmin 0}
@@ -749,7 +757,8 @@ function applyPromo(c){
 
 /* ── 그리기 ── */
 /* 삼세페 전용 틀 — 본사 공양식 원본 그대로 (내려받은 HTML 로 열면 서버 그림을 쓴다) */
-const FRIMG=(location.protocol==='file:'?'https://db.samsungat.co.kr/store/tag/':'')+'samsefe_2027.jpg';
+const FRDIR=location.protocol==='file:'?'https://db.samsungat.co.kr/store/tag/':'';
+const FRHTML=`<img class="f-logo" src="${FRDIR}samsefe_logo.png" alt="삼성전자 세일 페스타 7주년 · 2027.01.01 - 02.15"><div class="f-box" style="--box:url(${FRDIR}samsefe_box.png)"></div><img class="f-note" src="${FRDIR}samsefe_note.png" alt="">`;
 const frOn=()=>S.fr==='ssf';
 function themeVars(){ if(frOn()) return '--main:#0f5f93;--main2:#1375b0;--acc:#c6d255;--accInk:#17324a'; const t=S.custom||THEMES[S.theme]||THEMES[0]; return `--main:${t.m};--main2:${t.m2};--acc:${t.a};--accInk:${t.ai}`; }
 function rich(t){ let h=esc(t); h=h.replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>'); h=h.replace(/(^|\s)\+(\s|$)/g,'$1<span class="pl">+</span>$2'); return h; }
@@ -865,13 +874,25 @@ function render(){
   let h='';
   for(let p=0;p<pages;p++){ h+=`<div class="sheet ${fr?'fr F':'L'}${per}${p*per>=n?' blankpg':''}">`;
     for(let j=0;j<per;j++){ const i=p*per+j;
-      if(i<n) h+=`<div class="cell" data-i="${i}">${fr?`<img class="fimg" src="${FRIMG}" alt=""><div class="fin">${card(i)}</div>`:per===1?board(i):card(i)}<div class="cbar"><button data-a="pick" data-i="${i}">제품 바꾸기</button><button data-a="dup" data-i="${i}">복사</button><button data-a="rm" data-i="${i}">✕</button></div>${S.ev&&PROMO&&S.cards[i]._np&&S.cards[i].model?'<div class="warnc">본사 행사 자료에 없는 모델</div>':''}</div>`;
+      if(i<n) h+=`<div class="cell" data-i="${i}">${fr?`${FRHTML}<div class="fin">${card(i)}</div>`:per===1?board(i):card(i)}<div class="cbar"><button data-a="pick" data-i="${i}">제품 바꾸기</button><button data-a="dup" data-i="${i}">복사</button><button data-a="rm" data-i="${i}">✕</button></div>${S.ev&&PROMO&&S.cards[i]._np&&S.cards[i].model?'<div class="warnc">본사 행사 자료에 없는 모델</div>':''}</div>`;
       else if(i===n) h+=`<div class="cell"><div class="addw"><button class="add main" data-a="addask"><span class="plus">＋</span>제품 추가<small>누르면 넣는 방법을 고릅니다</small></button><div class="addc"><button class="add c1" data-a="cat">📦 카테고리에서 찾기<small>진열 제품을 골라 한 번에</small></button><button class="add" data-a="manual">✍️ 수기로 입력하기<small>빈 카드에 직접 쓰기</small></button><button class="x" data-a="addx">취소</button></div></div></div>`;
       else h+=`<div class="cell"></div>`;
     } h+='</div>'; }
   if(per===1) h+=`<div class="addbar"><div class="addw"><button class="add main" data-a="addask"><span class="plus">＋</span>제품 추가<small>누르면 넣는 방법을 고릅니다</small></button><div class="addc"><button class="add c1" data-a="cat">📦 카테고리에서 찾기<small>진열 제품을 골라 한 번에</small></button><button class="add" data-a="manual">✍️ 수기로 입력하기<small>빈 카드에 직접 쓰기</small></button><button class="x" data-a="addx">취소</button></div></div></div>`;
   $('out').innerHTML=h; fit(); scale(); save(); syncTools(); subAuto();
 }
+/* 삼세페 전용 — 제품 사진의 빈 여백(투명·흰 바탕)을 재서 제품만 칸에 꽉 차게 보여 준다. 사진 파일은 그대로(object-view-box 로 보이는 범위만) · 못 재면 원래대로 */
+const TRIM=new Map();
+function trimBox(src){ if(!TRIM.has(src)) TRIM.set(src,(async()=>{ try{
+    const j=new Image(); if(!/^(data|blob):/.test(src)) j.crossOrigin='anonymous'; j.src=/^https?:/.test(src)?src+(src.includes('?')?'&':'?')+'trim=1':src; await j.decode();
+    const k=Math.min(1,400/Math.max(j.naturalWidth,j.naturalHeight)), w=Math.max(1,Math.round(j.naturalWidth*k)), h=Math.max(1,Math.round(j.naturalHeight*k)), c=document.createElement('canvas'); c.width=w; c.height=h;
+    const x=c.getContext('2d',{willReadFrequently:true}); x.drawImage(j,0,0,w,h); const d=x.getImageData(0,0,w,h).data;
+    const A=(X,Y)=>d[(Y*w+X)*4+3], clear=[[0,0],[w-1,0],[0,h-1],[w-1,h-1]].some(([X,Y])=>A(X,Y)<10);
+    let l=w,t=h,r=-1,b=-1; for(let Y=0;Y<h;Y++) for(let X=0;X<w;X++){ const i=(Y*w+X)*4; if(clear?d[i+3]>24:Math.min(d[i],d[i+1],d[i+2])<246){ if(X<l)l=X; if(X>r)r=X; if(Y<t)t=Y; if(Y>b)b=Y; } }
+    if(r-l<w*.05||b-t<h*.05) return ''; const P=(v,n)=>Math.max(0,(v-1)/n*100).toFixed(2)+'%';
+    return `inset(${P(t,h)} ${P(w-1-r,w)} ${P(h-1-b,h)} ${P(l,w)})`; }catch(e){ return ''; } })()); return TRIM.get(src); }
+async function trimPic(im){ const src=im.src, v=await trimBox(src); if(v&&im.isConnected&&im.src===src) im.style.objectViewBox=v; }
+$('out').addEventListener('load',e=>{ if(e.target.matches&&e.target.matches('.fin .c-pic img')) trimPic(e.target); },true);
 function fit(){
   /* 숫자가 길어지면 왼쪽 이름 글자를 먼저 줄이고(자릿수 기준), 그래도 넘치면 숫자 글자를 줄인다 */
   document.querySelectorAll('.b-final,.b-month,.b-lump,.pr-row').forEach(row=>{ const pr=row.querySelector('.b-price,.v'); if(!pr) return;
