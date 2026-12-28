@@ -1074,16 +1074,36 @@ window.SUB_SHOP_READY = true;
   /* 상단 띠 (2026-12-09 송년 기획전 → 2026-12-21 행운권 이벤트) — 모든 구독센터 화면 인증점 띠 아래 얇은 한 줄 · 따라다니지 않고 × 로 닫으면 이 브라우저 세션 동안 안 뜬다 · 1/31 지나면 안 그린다
      링크는 단축 링크 gdtop(행운권 안내 글 · 클릭이 발송 링크 관리에 쌓인다). 이름(ssYearBar · ss-yearbar · CFG.yearBar)은 그대로 둔다 */
   var YEAREND = { until: '2027-01-31', href: 'https://www.samsungsh.co.kr/data/r.html?gdtop' };
+  /* 삼세페 사전예약 곁단추 (2026-12-28 · 사용자 지시 "다른 행운권 자리에도 사전예약") — 상단 띠·내려오는 알림 안의 role=link 조각만 삼세페 사전예약 폼으로 보낸다.
+     띠·알림 전체 링크(행운권 안내)는 그대로 · 12/31 까지 '사전예약', 1/1 부터 '삼세페 상담'(같은 폼이 저절로 바뀜) · CSS 는 여기서 넣는다(css 파일 캐시와 어긋나지 않게) */
+  var SSF_FORM = 'https://www.samsungsh.co.kr/main/html.php?htmid=service/SamSungSubscription.html&evt=samsefe&from=gudok&utm_source=gudok&utm_medium=banner&utm_campaign=2701_samsefe_sh&utm_content=';
+  function ssfGo(el, content, cta) {
+    if (!el) return;
+    var go = function (e) { e.preventDefault(); e.stopPropagation(); track('ss_click', { ss_cta: cta }); location.href = SSF_FORM + content; };
+    el.addEventListener('click', go);
+    el.addEventListener('keydown', function (e) { if (e.key === 'Enter') go(e); });
+  }
+  function ssfCss() {
+    if (document.getElementById('ssSsf3Css')) return;
+    var st = document.createElement('style'); st.id = 'ssSsf3Css';
+    st.textContent = '.ss-yearbar-pre{flex:0 0 auto;padding:1px 9px;border-radius:10px;background:#ffd405;color:#1c1c28;font-size:12px;font-weight:800;white-space:nowrap;cursor:pointer}' +
+      '.ss-lucky-gos{flex:0 0 auto;display:flex;flex-direction:column;gap:6px;text-align:center}.ss-lucky-gos .ss-lucky-go{padding:8px 16px;font-size:13.5px;cursor:pointer}.ss-lucky-m{display:none}' +
+      '@media (max-width:560px){.ss-lucky-gos{display:none}.ss-lucky-m{display:inline-block;margin-top:5px;padding:3px 11px;border-radius:2em;background:#ffd405;color:#1c1c28;font-size:12px;font-weight:800;cursor:pointer}}';
+    document.head.appendChild(st);
+  }
   function drawYearBar() {
     if (CFG.yearBar === false || document.getElementById('ssYearBar')) return;
     var d = new Date(), today = d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
     if (today > YEAREND.until) return;
     try { if (sessionStorage.getItem('ss_luckybar_off')) return; } catch (e) {}
     var bar = document.createElement('div'); bar.id = 'ssYearBar'; bar.className = 'ss-yearbar';
-    bar.innerHTML = '<a href="' + esc(YEAREND.href) + '" data-cta="lucky_bar"><span class="ss-yearbar-badge">🎁 행운권 이벤트</span>' +
-      '<span class="ss-yearbar-txt"><b>행운권 받으세요</b><em> · 참여만 해도 혜택 · 1등 삼성 무선청소기</em></span><span class="ss-yearbar-more">자세히 ›</span></a>' +
-      '<button type="button" aria-label="행운권 이벤트 안내 닫기">×</button>';
+    var pre = today <= '2026-12-31'; ssfCss();
+    bar.innerHTML = '<a href="' + esc(YEAREND.href) + '" data-cta="lucky_bar"><span class="ss-yearbar-badge">🎁 삼세페</span>' +
+      '<span class="ss-yearbar-txt"><b>' + (pre ? '사전예약하고 행운권 받으세요' : '상담 받고 행운권 받으세요') + '</b><em> · ' + (pre ? '사전예약 12. 31 마감' : '삼세페 2. 15까지') + ' · 1등 삼성 무선청소기</em></span>' +
+      '<span class="ss-yearbar-pre" data-ssf-go="pre" role="link" tabindex="0">' + (pre ? '사전예약' : '삼세페 상담') + ' ›</span><span class="ss-yearbar-more">행운권 ›</span></a>' +
+      '<button type="button" aria-label="삼세페 · 행운권 안내 닫기">×</button>';
     bar.querySelector('a').addEventListener('click', function () { track('ss_luckybar_click'); });
+    ssfGo(bar.querySelector('[data-ssf-go]'), 'top_bar_prereg', 'lucky_bar_pre');
     bar.querySelector('button').addEventListener('click', function () { try { sessionStorage.setItem('ss_luckybar_off', '1'); } catch (e) {} if (bar.parentNode) bar.parentNode.removeChild(bar); });
     var tb = document.getElementById('ssTrustBar'), top = document.querySelector('.gd-top'), at = tb || top;
     if (at && at.parentNode) at.parentNode.insertBefore(bar, at.nextSibling);
@@ -1096,11 +1116,15 @@ window.SUB_SHOP_READY = true;
     var d = new Date(), today = d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
     if (today > LUCKY.until) return;
     try { if (sessionStorage.getItem('ss_lucky_seen') || localStorage.getItem('ss_lucky_off') === today) return; } catch (e) {}
-    var w = document.createElement('div'); w.id = 'ssLuckyDrop'; w.className = 'ss-lucky'; w.setAttribute('role', 'complementary'); w.setAttribute('aria-label', '행운권 이벤트 안내');
+    var pre = today <= '2026-12-31', lab = pre ? '삼세페 사전예약' : '삼세페 상담'; ssfCss();
+    var w = document.createElement('div'); w.id = 'ssLuckyDrop'; w.className = 'ss-lucky'; w.setAttribute('role', 'complementary'); w.setAttribute('aria-label', '삼세페 사전예약 · 행운권 이벤트 안내');
     w.innerHTML = '<a href="' + esc(LUCKY.href) + '" data-cta="lucky_drop"><span class="ss-lucky-pic"><img src="' + esc(LUCKY.img) + '" alt="" width="138" height="240"></span>' +
-      '<span class="ss-lucky-tx"><small>삼성스토어 시흥 ' + (today >= '2027-01-01' ? '새해' : '사전예약') + ' 이벤트</small><b>행운권 받으세요!</b><em>참여만 해도 혜택이! · <i>1등 삼성 무선청소기</i></em></span>' +
-      '<span class="ss-lucky-go">행운권 받기</span></a><button type="button" aria-label="행운권 안내 오늘 하루 닫기">×</button>';
+      '<span class="ss-lucky-tx"><small>' + (pre ? '삼세페 사전예약 · 12. 31 마감' : '삼세페 진행 중 · 2. 15까지') + '</small><b>' + (pre ? '사전예약하고 행운권까지!' : '상담 받고 행운권까지!') + '</b><em>참여만 해도 혜택이! · <i>1등 삼성 무선청소기</i></em>' +
+      '<span class="ss-lucky-m" data-ssf-go="pre" role="link" tabindex="0">' + lab + ' ›</span></span>' +
+      '<span class="ss-lucky-gos"><span class="ss-lucky-go">행운권 받기</span><span class="ss-lucky-go" data-ssf-go="pre" role="link" tabindex="0" style="background:#ffd405;color:#1c1c28">' + lab + '</span></span></a>' +
+      '<button type="button" aria-label="삼세페 · 행운권 안내 오늘 하루 닫기">×</button>';
     document.body.appendChild(w);
+    Array.prototype.slice.call(w.querySelectorAll('[data-ssf-go]')).forEach(function (el) { ssfGo(el, 'lucky_drop_prereg', 'lucky_drop_pre'); });
     var t = 0, hide = function () { w.classList.remove('is-on'); setTimeout(function () { if (w.parentNode) w.parentNode.removeChild(w); }, 900); };
     var arm = function (ms) { clearTimeout(t); t = setTimeout(hide, ms); };
     w.querySelector('a').addEventListener('click', function () { track('ss_lucky_click'); });
