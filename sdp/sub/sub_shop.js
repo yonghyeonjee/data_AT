@@ -1377,6 +1377,8 @@ window.SUB_SHOP_READY = true;
       s.addEventListener('click', go);
       s.addEventListener('keydown', function (e) { if (e.key === 'Enter') go(e); });
     })();
+    /* 행운권 전용 배너(#ssLucky · 옛 그림)는 위 삼세페 QR 배너 한 장으로 합친다 (2026-12-28 · 사용자 지시 "행운권 내용을 삼세페 · 사전예약과 함께") — 삼세페 배너가 있을 때만 뺀다 · 고도몰 html 그대로 · 되돌리려면 이 한 줄 삭제 */
+    (function () { var l = document.getElementById('ssLucky'); if (l && document.getElementById('ssSamsefe') && l.parentNode) l.parentNode.removeChild(l); })();
     $all('.ss-promo[data-until], .ss-month li[data-until]').forEach(function (a) { if (a.getAttribute('data-until') < today || (LIONS_END && a.getAttribute('data-until') <= '2026-11-24' && /라이온즈/.test(a.textContent || ''))) a.parentNode.removeChild(a); });
     // 배너 그림 칸을 모두 같은 비율로 (2026-11-16 · 그림 크기가 제각각이라 높이가 들쭉날쭉하던 것) — 그림은 잘리지 않게 다 보이고, 남는 곳은 같은 그림을 흐리게 깐다
     $all('.ss-promo > img').forEach(function (img) {
