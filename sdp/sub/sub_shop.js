@@ -1359,6 +1359,24 @@ window.SUB_SHOP_READY = true;
       // 홈·이벤트 화면 모두 시흥몰 메인 라이온즈 배너 배경 + 글자 · 누르면 라이온즈 상세 글(블로그 193)로 (2026-11-16 · 블로그 189 글이 지워져 그림도 사라짐)
       else if (lev) lev.insertAdjacentHTML('beforebegin', lions);
     }
+    /* OPEN 2주년 + 삼세페 배너 = QR 2개 판 (2026-12-28) — 그림은 deploy/banner/samsefe_gudok.jpg 를 같은 이름으로 바꿨고(사전예약 QR · 행운권 QR), 글·단추는 여기서 바꾼다.
+       고도몰에 올린 html 을 안 바꿔도 나온다 · 배너를 누르면 삼세페 사전예약 폼, [행운권 받기] 는 행운권 등록 화면 */
+    (function () {
+      var a = document.getElementById('ssSamsefe'); if (!a || a.getAttribute('data-ssf2')) return;
+      a.setAttribute('data-ssf2', '1');
+      var pre = 'https://www.samsungsh.co.kr/main/html.php?htmid=service/SamSungSubscription.html&evt=samsefe&from=gudok&utm_source=gudok&utm_medium=banner&utm_campaign=2701_samsefe_sh&utm_content=home_banner_prereg';
+      var lk = 'https://db.samsungat.co.kr/lucky/?utm_source=gudok&utm_medium=banner&utm_campaign=2701_samsefe_sh&utm_content=home_banner_qr2';
+      a.setAttribute('href', pre); a.setAttribute('data-cta', 'promo_samsefe_pre');
+      var im = a.querySelector('img'); if (im) im.setAttribute('alt', '삼성스토어 시흥 OPEN 2주년 + 삼성전자 세일 페스타 삼세페 - 사전예약 QR · 행운권 등록 QR · 1등 무선청소기 · 행운권 추첨 1월 31일');
+      var cap = a.querySelector('.ss-promo-cap'); if (!cap) return;
+      cap.innerHTML = '<b>OPEN 2주년 + 1월 삼세페 · 사전예약 받는 중</b><p>지금 <em>사전예약</em>하고 <em>행운권</em>까지 한 번에 · 1등 무선청소기 · 행운권 추첨 1월 31일</p>' +
+        '<strong style="background:#ffd405;color:#1c1c28">사전예약 하기</strong><strong data-ssf-go="lucky" role="link" tabindex="0">🎁 행운권 받기</strong>';
+      if (!document.getElementById('ssSsf2Css')) { var st = document.createElement('style'); st.id = 'ssSsf2Css'; st.textContent = '@media (max-width:760px){#ssSamsefe .ss-promo-cap strong{width:auto;flex:1 1 0}}'; document.head.appendChild(st); }
+      var s = cap.querySelector('[data-ssf-go]');
+      var go = function (e) { e.preventDefault(); e.stopPropagation(); track('ss_click', { ss_cta: 'promo_samsefe_lucky' }); location.href = lk; };
+      s.addEventListener('click', go);
+      s.addEventListener('keydown', function (e) { if (e.key === 'Enter') go(e); });
+    })();
     $all('.ss-promo[data-until], .ss-month li[data-until]').forEach(function (a) { if (a.getAttribute('data-until') < today || (LIONS_END && a.getAttribute('data-until') <= '2026-11-24' && /라이온즈/.test(a.textContent || ''))) a.parentNode.removeChild(a); });
     // 배너 그림 칸을 모두 같은 비율로 (2026-11-16 · 그림 크기가 제각각이라 높이가 들쭉날쭉하던 것) — 그림은 잘리지 않게 다 보이고, 남는 곳은 같은 그림을 흐리게 깐다
     $all('.ss-promo > img').forEach(function (img) {
