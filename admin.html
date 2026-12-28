@@ -1149,6 +1149,7 @@ table td input[type=checkbox], table th input[type=checkbox]{width:16px;height:1
 .cdpx{margin-top:12px;padding:14px 16px;border:1px solid var(--line);border-radius:12px;background:#FAFBFD} .cdpx h4{margin:0 0 10px;font-size:calc(13.5px * var(--font-scale));display:flex;align-items:center;gap:10px;flex-wrap:wrap} .cdpx .cdpw{max-width:980px}
 .cdpseg{display:inline-flex;border:1px solid var(--line);border-radius:9px;padding:2px;background:#fff} .cdpseg button{border:0;background:transparent;font:inherit;font-size:calc(12.5px * var(--font-scale));font-weight:600;color:var(--ink-2);min-height:32px;padding:0 12px;border-radius:7px;cursor:pointer} .cdpseg button.on{background:var(--navy);color:#fff}
 .cdpwho tr.g td{background:#F1F4FA;font-weight:700} .cdpwho tr.c td:first-child{padding-left:26px} .cdpwho tr.f td{font-weight:800;border-top:2px solid var(--line)} .cdpwho .lnk{margin-left:10px;border:0;background:none;color:var(--navy);font:inherit;font-size:12px;font-weight:600;cursor:pointer;text-decoration:underline;padding:4px 0}
+.cdcmp{margin:0 0 16px;padding:14px 16px;background:var(--surface);border-radius:12px;box-shadow:var(--shadow)} .cdcmp h4{margin:0 0 10px;font-size:calc(13.5px * var(--font-scale));display:flex;align-items:center;gap:10px;flex-wrap:wrap} .cdcmp th small{display:block;font-weight:500;color:var(--faint)} .cdcmp tr.sub td:first-child{padding-left:24px;color:var(--muted)} .cmpd{margin-left:8px;font-weight:700;color:var(--faint);white-space:nowrap} .cmpd.up{color:#2E7D32} .cmpd.dn{color:#B3261E}   /* 기간 비교 (v696) */
 .mk.act{cursor:pointer} .mk.act:hover{outline:2px solid var(--navy);outline-offset:-2px}
 .cdpw{overflow-x:auto} .cdpath{display:block;width:100%;min-width:680px;height:auto}
 .cdpath text{font-family:inherit;font-size:12.5px;fill:var(--muted)} .cdpath text.nm{fill:var(--ink);font-weight:700} .cdpath text.hd{font-size:11.5px;font-weight:700;letter-spacing:.04em}
@@ -2278,6 +2279,7 @@ button[role=radio][aria-checked=true]::before,button[role=radio].on::before{bord
           </div>
         </div>
         <div class="mkpis" id="cdKpi"></div>
+        <div id="cdCmp"></div>
         <div id="cdConv"></div>
         <div id="cdLines"></div>
         <div class="cdg">
@@ -3084,7 +3086,7 @@ function rpcBar(d){
 /* ── 진행 카드 — 호출마다 [기다림 → 받는 중(받은 바이트) → 끝] 을 적어 두고 250ms 마다 그린다 ── */
 const RPC_ACT=new Map(); let RPC_SEQ=0, LP_TICK=null, LP_DONE_T=null, LP_SR='';
 const FN_LABEL={fn_sub_policy:'구독 혜택 정책',fn_sub_point_list:'모델 포인트',fn_exec_kpi:'경영 지표',fn_auto_rules:'자동 발송 규칙',fn_auto_rule_preview:'자동 발송 대상 수',fn_auto_runs:'자동 발송 실행 기록',fn_customer_list:'고객 목록',fn_customer_stats:'고객 통계',fn_order_list:'주문 목록',fn_order_summary:'매출 요약',fn_order_export:'내보낼 주문',
-  fn_inquiry_list:'문의 목록',fn_consult_stats:'상담 통계',fn_consult_list:'상담 목록',fn_home:'홈 요약',fn_data_status:'데이터 상태',fn_data_stamp:'자료 기준',
+  fn_inquiry_list:'문의 목록',fn_consult_stats:'상담 통계',fn_lead_promo:'프로모션 참여',fn_consult_list:'상담 목록',fn_home:'홈 요약',fn_data_status:'데이터 상태',fn_data_stamp:'자료 기준',
   fn_inv_stock:'재고',fn_inv_items:'품목',fn_inv_summary:'재고 요약',fn_crm_targets_v2:'발송 대상',fn_crm_segments:'저장 조건',fn_utm_campaigns:'캠페인',fn_utm_responses:'캠페인 문의',fn_link_daily:'날짜별 클릭',fn_product_suggest:'제품 찾기',fn_customer_journey:'고객 흐름',fn_inquiry_flow:'문의 → 구매 흐름',
   fn_quote_list:'견적 목록',fn_submission_list:'방문 접수',fn_visit_stats:'방문 통계',fn_activity_log:'활동 기록',fn_upload_history:'적재 기록',
   fn_sl_pending:'샵링커 주문',fn_sl_status:'샵링커 상태',fn_order_queue:'전표 대기열',fn_settlement_list:'정산',fn_sub_plans:'구독 플랜',fn_store_daily_list:'매장 마감',
@@ -8192,6 +8194,41 @@ function cdPathAgg(P){ const L={}, E={}, I={}, Hd={}, num=v=>Number(v)||0; let a
 const cdEN=k=>(CD_PEXT_L[k]||CD_PEXT_L.etc)[0], cdEC=k=>(CD_PEXT_L[k]||CD_PEXT_L.etc)[1], cdIN=k=>CD_PIN_L[k]||k;
 /* v688 — 펼침 상태는 기간을 바꿔 다시 그려도 유지 (새로 열면 접힘) */
 var CD_PX={who:false,flow:false}, CD_PWHO='h', CD_PATHS=null;
+/* 기간 비교 (v696) — 지난달 같은 기간(1~7일이면 지난달 1~7일) · 바로 앞 기간(앞의 7일). 한 달을 통째로 고르면 지난달 하나만 */
+function cmpPeriods(f, t){ const D=s=>{ const a=String(s).slice(0,10).split('-').map(Number); return new Date(a[0],a[1]-1,a[2]); }, I=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+  if(!f||!t) return []; const a=D(f), b=D(t), days=Math.round((b-a)/864e5)+1, me=(y,m)=>new Date(y,m+1,0).getDate(), back=d=>new Date(d.getFullYear(), d.getMonth()-1, Math.min(d.getDate(), me(d.getFullYear(), d.getMonth()-1)));
+  if(!(days>0)) return [];
+  const full=a.getDate()===1 && a.getFullYear()===b.getFullYear() && a.getMonth()===b.getMonth() && b.getDate()===me(b.getFullYear(), b.getMonth()), out=[];
+  if(days<=31) out.push({l: full?'지난달':'지난달 같은 기간', from:I(back(a)), to:I(full?new Date(a.getFullYear(),a.getMonth(),0):back(b))});
+  if(!full){ const o={l:`바로 앞 ${days}일`, from:I(new Date(a.getFullYear(),a.getMonth(),a.getDate()-days)), to:I(new Date(a.getFullYear(),a.getMonth(),a.getDate()-1))}; if(!out.some(x=>x.from===o.from&&x.to===o.to)) out.push(o); }
+  return out; }
+/* 잠재고객 = 문의 + 프로모션(행운권 참여) — fn_lead_promo (mvp_447). 문의에 이미 있는 참여 고객은 한 번만 센다 · 프로모션 자료를 못 받으면 예전처럼 문의만 */
+var CD_PROMO=null, CD_CMP_TK=0;
+function cdLeadKpi(t, Pd, grain){ const L=CD_PROMO, per=`기간 안 ${n(Pd.length)}${grain==='day'?'일':grain==='year'?'년':'개월'}`;
+  if(!L) return ['문의', n(t.total||0), '건', per, ''];
+  const ov=Number(L.overlap)||0;
+  return ['잠재고객', n((Number(t.total)||0)+(Number(L.only)||0)), '명', `문의 ${n(t.total||0)} + 프로모션 ${n(L.promo)}`+(ov?` · 겹침 ${n(ov)} 제외`:''), '', Number(L.promo)?'cdWhoOpen()':'']; }
+/* 프로모션(행운권) 참여 내역 — 가망 고객 자세히 아래 · 담당자별 = 등록한 사람 · 채널별 = 유입(어디서 보고 참여했나) */
+function cdPromoHtml(C){ const L=CD_PROMO; if(!L || !Number(L.promo)) return '';
+  const rows=(C?L.by_src:L.by_who)||[], mny=v=>Number(v)?esc(wonK(v)):'-';
+  const cells=x=>`<td class="num"><b>${n(x.n)}</b></td><td class="num">${n(x.o)}</td><td class="num">${n(x.q)}</td><td class="num">${mny(x.a)}</td>`;
+  const ch=(L.by_channel||[]).map(x=>`${esc(x.k)} ${n(x.n)}`).join(' · ');
+  return `<h4 style="margin-top:20px">프로모션 (행운권) 참여 내역 <small class="note" style="font-weight:500">참여 ${n(L.promo)}명 · 문의에도 있는 고객 ${n(L.overlap)}명 · 상담 연결 ${n(L.linked)}명${ch?' · '+ch:''}</small></h4>`
+    +`<div class="tw"><table class="cdt cdptb cdpwho"><thead><tr><th>${C?'유입 (어디서 보고 참여했나)':'등록한 사람'}</th><th class="num">참여</th><th class="num" title="같은 기간 문의(상담)에도 있는 참여 고객">문의에도 있음</th><th class="num" title="희망 금액을 적어 둔 상담(판매 전)이 있는 참여 고객">금액 적은 고객</th><th class="num">희망 금액</th></tr></thead><tbody>${rows.map(x=>`<tr><td>${esc(x.k)}</td>${cells(x)}</tr>`).join('')}<tr class="f"><td>합계<button type="button" class="lnk" onclick="show('lucky')" title="참여 고객 명단 · 추첨 대상 · 행운권 (프로모션 관리)">프로모션 관리 →</button></td>${cells({n:L.promo,o:L.overlap,q:L.quoted,a:L.qamount})}</tr></tbody></table></div>`
+    +`<p class="note" style="margin:8px 0 0">참여 = 이 기간에 행운권에 참여한 고객 (프로모션 관리 '전체 참여'와 같은 기준) · 잠재고객 = 문의 + 참여 − 문의에도 있는 고객 · '기록 없음' = 유입 경로가 남지 않은 참여 · 희망 금액은 그 고객의 상담에 적힌 금액(판매 전)이라 위 가망 고객 표와 겹칠 수 있습니다.</p>`; }
+/* 기간 비교 표 — 이번 기간 · 지난달 같은 기간 · 바로 앞 기간. ▲▼ = 이번 기간이 그 기간보다 많고 적음 */
+function cdCmpHtml(cur, cs){ const N=v=>Number(v)||0, md=s=>String(s).slice(5).replace('-','/');
+  const R=[['잠재고객',(t,L)=>N(t.total)+N(L&&L.only),'n','명',''],['문의',t=>N(t.total),'n','건','sub'],['프로모션 (행운권) 참여',(t,L)=>N(L&&L.promo),'n','명','sub'],['구매',t=>N(t.bought),'n','건',''],['구매 성공률',t=>N(t.total)?Math.round(1000*N(t.bought)/N(t.total))/10:0,'p','',''],['구매 금액',t=>N(t.amount),'w','',''],['금액등록 고객',t=>N(t.quoted),'n','명',''],['희망 금액 합계',t=>N(t.qamount),'w','','']];
+  const fmt=(v,k,u)=>k==='p'?v+'%':k==='w'?esc(wonK(v)):n(v)+u;
+  const dl=(c,p,k)=>{ const d=c-p; if(!d) return '<small class="cmpd">=</small>'; const ab=k==='p'?(Math.round(Math.abs(d)*10)/10)+'%p':k==='w'?esc(wonK(Math.abs(d))):n(Math.abs(d)), pct=(k!=='p'&&p&&Math.abs(d/p)<10)?` · ${d>0?'+':'−'}${Math.abs(Math.round(100*d/p))}%`:''; return `<small class="cmpd ${d>0?'up':'dn'}">${d>0?'▲':'▼'} ${ab}${pct}</small>`; };
+  return `<div class="cdcmp"><h4>지난 기간과 비교 <small class="note" style="font-weight:500">▲▼ = 이번 기간이 그 기간보다 많고 적음</small></h4><div class="tw"><table class="cdt cdptb"><thead><tr><th>지표</th><th class="num">이번 기간<small>${md(cur.from)} ~ ${md(cur.to)}</small></th>${cs.map(c=>`<th class="num">${esc(c.l)}<small>${md(c.from)} ~ ${md(c.to)}</small></th>`).join('')}</tr></thead><tbody>`
+    +R.map(([l,g,k,u,cls])=>{ const cv=g(cur.t||{},cur.L); return `<tr${cls?` class="${cls}"`:''}><td>${l}</td><td class="num"><b>${fmt(cv,k,u)}</b></td>${cs.map(c=>c.t?`<td class="num">${fmt(g(c.t,c.L),k,u)}${dl(cv,g(c.t,c.L),k)}</td>`:`<td class="num note">${c.fail?'-':'…'}</td>`).join('')}</tr>`; }).join('')
+    +`</tbody></table></div><p class="note" style="margin:8px 0 0">지난달 같은 기간 = 지난달의 같은 날짜 · 바로 앞 기간 = 이번 기간 바로 앞의 같은 일수 · 금액등록 · 희망 금액은 지금도 판매 전으로 남은 것만 세어 지난 기간은 적게 보일 수 있습니다.</p></div>`; }
+function cdCmpLoad(d, t){ const el=$('cdCmp'); if(!el) return; const tk=++CD_CMP_TK, sel=$('cd_hd'), h=(sel&&sel.value)||null, del=$('cd_del').classList.contains('on'), sc=CD_SCOPE||null, cur={from:d.from,to:d.to,t:t,L:CD_PROMO};
+  const ps=cmpPeriods(d.from,d.to); if(!ps.length){ el.innerHTML=''; return; }
+  el.innerHTML=cdCmpHtml(cur, ps);
+  Promise.all(ps.map(async c=>{ const [s,l]=await Promise.all([rpc('fn_consult_stats',{p_grain:'month',p_from:c.from,p_to:c.to,p_handler:h,p_include_deleted:del,p_scope:sc}).catch(()=>null), rpc('fn_lead_promo',{p_from:c.from,p_to:c.to,p_handler:h,p_scope:sc}).catch(()=>null)]); return Object.assign({},c,{t:s&&s.total,L:l,fail:!(s&&s.total)}); }))
+    .then(cs=>{ if(tk===CD_CMP_TK) el.innerHTML=cdCmpHtml(cur, cs); }); }
 function cdPathPaint(){ if($('cdPath')) $('cdPath').innerHTML=cdPathHtml(CD_PATHS); }
 function cdWhoOpen(){ CD_PX.who=true; cdPathPaint(); const c=$('cdPath')&&$('cdPath').closest('.card'); if(c&&c.scrollIntoView) c.scrollIntoView({behavior:'smooth',block:'start'}); }
 /* 가망 고객 자세히 — 어느 채널 · 누가(담당자) · 얼마(희망 금액) · 몇 건 */
@@ -8202,13 +8239,13 @@ function cdWhoHtml(A){ const by=(a,b)=>(b.a-a.a)||(b.w-a.w), mny=v=>v?esc(wonK(v
     : A.H.map(h=>`<tr class="g"><td>${esc(h.h)}<button type="button" class="lnk" data-drill="${esc(JSON.stringify({handler:h.h,status:'접수,진행중,보류'}))}" title="이 담당자의 진행 중 문의 목록 (문의 관리)">문의 목록 →</button></td>${cells(h)}</tr>`+Object.values(h.ch).sort(by).map(o=>`<tr class="c"><td class="pa">${pa(o)}</td>${cells(o)}</tr>`).join('')).join('');
   return `<h4>가망 고객 자세히 <span class="cdpseg"><button type="button" data-cdw="h" class="${C?'':'on'}">담당자별</button><button type="button" data-cdw="c" class="${C?'on':''}">채널별</button></span></h4>`
     +`<div class="tw"><table class="cdt cdptb cdpwho"><thead><tr><th>${C?'채널 (외부 → 내부) · 담당자':'담당자 · 채널 (외부 → 내부)'}</th><th class="num">가망</th><th class="num" title="희망 금액을 적어 둔 가망 건수">금액 적은 건</th><th class="num">희망 금액</th></tr></thead><tbody>${body}<tr class="f"><td>합계</td>${cells({w:A.all,q:A.q,a:A.amt})}</tr></tbody></table></div>`
-    +`<p class="note" style="margin:8px 0 0">희망 금액 = 상담에 적어 둔 금액(판매 전) · 금액을 안 적은 가망은 건수만 셉니다 · 금액 많은 순.</p>`; }
+    +`<p class="note" style="margin:8px 0 0">희망 금액 = 상담에 적어 둔 금액(판매 전) · 금액을 안 적은 가망은 건수만 셉니다 · 금액 많은 순.</p>`+cdPromoHtml(C); }
 function cdPathMore(A, svg){ const b=(k,t)=>`<button type="button" class="cdpbtn${CD_PX[k]?' on':''}" data-cdp="${k}" aria-expanded="${!!CD_PX[k]}">${t} <i>▾</i></button>`;
   return `<div class="cdpbtns">${b('who','가망 고객 자세히 보기')}${b('flow','유입 흐름 그림 보기')}</div>`
     +(CD_PX.who?`<div class="cdpx">${cdWhoHtml(A)}</div>`:'')
     +(CD_PX.flow?`<div class="cdpx"><h4>유입 흐름 그림 <small class="note" style="font-weight:500">왼쪽 외부 채널 → 오른쪽 내부 채널 · 띠 굵기 = 가망 건수</small></h4>${svg}</div>`:''); }
 function cdPathHtml(P){ if(!P) return '<div class="note" style="padding:14px 0">경로 자료를 받지 못했습니다 — 새로고침해 주세요</div>';
-  const A=cdPathAgg(P); if(!A.all) return '<div class="note" style="padding:18px;text-align:center">이 기간엔 상담 중인 가망 고객이 없습니다</div>';
+  const A=cdPathAgg(P); if(!A.all) return '<div class="note" style="padding:18px;text-align:center">이 기간엔 상담 중인 가망 고객이 없습니다</div>'+(cdPromoHtml(false)?`<div class="cdpx">${cdPromoHtml(false)}</div>`:'');
   const pc=v=>(Math.round(1000*v/A.all)/10)+'%', dt=o=>Object.keys(o).sort((a,b)=>o[b]-o[a]).map(k=>`${k} ${n(o[k])}`).join(' · '), dtx=(o,nm)=>{ const k=Object.keys(o); return (k.length===1&&nm.indexOf(k[0])===0)?'':dt(o); };
   const eN=k=>(CD_PEXT_L[k]||CD_PEXT_L.etc)[0], eC=k=>(CD_PEXT_L[k]||CD_PEXT_L.etc)[1], iN=k=>CD_PIN_L[k]||k;
   const off=(A.E.find(x=>x.k==='off')||{}).w||0, no=A.unk, trk=A.all-off-no;
@@ -8285,16 +8322,18 @@ async function loadCdash(){
   $('cd_scope').querySelectorAll('button').forEach(b=>b.classList.toggle('on', b.dataset.v===CD_SCOPE));
   $('cd_span').querySelectorAll('button').forEach(b=>b.classList.toggle('on', PRESET==='m'+b.dataset.m));
   const grain=cdGrain(), fmtP=cdFmtP(grain);
+  const lpA=(f,t)=>({p_from:f,p_to:t,p_handler:sel.value||null,p_scope:CD_SCOPE||null}), lpP=(P.from&&P.to)?rpc('fn_lead_promo',lpA(P.from,P.to),{fresh:true}).catch(()=>null):null;   /* 잠재고객 = 문의 + 프로모션(행운권 참여) — mvp_447 */
   let d; try{ d=await rpc('fn_consult_stats',{p_grain:grain,p_from:P.from,p_to:P.to,p_handler:sel.value||null,p_include_deleted:$('cd_del').classList.contains('on'),p_scope:CD_SCOPE||null},{fresh:true}); }
   catch(e){ toast(e.message,'bad'); return; }
   const t=d.total||{}, Pd=d.periods||[], C=d.channels||[], H=d.handlers||[], R=d.routes||[], I=d.interests||[], PU=d.purchases||[], CP=d.channel_periods||[], PP=d.purposes||[];
+  CD_PROMO=await (lpP||rpc('fn_lead_promo',lpA(d.from,d.to),{fresh:true}).catch(()=>null)); cdCmpLoad(d, t);
   const hd=sel.value||null;   /* 상담사가 걸려 있으면 드릴다운에도 같이 넘긴다 */
   const sn=d.scope_n||{}; $('cd_scope').querySelectorAll('button').forEach(b=>{ const v=b.dataset.v; const cnt=v===''?((sn.store||0)+(sn.out||0)):(sn[v]||0); b.textContent=(v===''?'전체':v==='store'?'매장':'매장 외')+' '+n(cnt); });
   $('cdSub').textContent=`${d.from} ~ ${d.to} · ${grain==='day'?'일별':grain==='year'?'연별':'월별'}${d.handler?' · '+d.handler:''}${d.include_deleted?' · 삭제 포함':''}${d.deleted_n?` · 삭제 ${n(d.deleted_n)}건 제외 중`:''}`;
   const rate=t.total?Math.round(100*(t.bought||0)/t.total*10)/10:0;
   const inprog=(t.open||0)+(t.hold||0);
   $('cdKpi').innerHTML=[
-    ['문의', n(t.total||0), '건', `기간 안 ${n(Pd.length)}${grain==='day'?'일':grain==='year'?'년':'개월'}`, ''],
+    cdLeadKpi(t, Pd, grain),
     ['구매', n(t.bought||0), '건', `성공률 ${rate}%`, 'cd-ok'],
     ['구매 금액', wonK(t.amount||0), '', t.bought?`건당 ${wonK((t.amount||0)/t.bought)}`:'', 'cd-ok'],
     ['진행 중', n(inprog), '건', `연락 전·상담중 ${n(t.open||0)} · 보류 ${n(t.hold||0)}`+(inprog?' · 자세히 보기 ↓':''), inprog?'cd-warn':'', inprog?'cdWhoOpen()':''],
