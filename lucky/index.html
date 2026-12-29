@@ -691,12 +691,12 @@ body.shdemo .sv-how{right:36vh}
     <section class="card" id="howCard">
       <div class="sec-k">HOW TO JOIN</div>
       <h2>참여 방법</h2>
-      <p class="lead" id="howLead">단계마다 받는 장수 · 등록은 <b>행사 중 1번</b> · 상담 완료 · 구매 예약은 <b>12월 · 1월 각 1번</b> (12월 고객도 1월 매장 상담 시 다시) · 마케팅 정보 수신 동의 고객 대상</p>
+      <p class="lead" id="howLead">단계마다 받는 장수 · 등록 · 구매 완료는 <b>행사 중 1번</b> · 상담 완료 · 구매 예약은 <b>12월 · 1월 각 1번</b> (12월 고객도 1월 매장 상담 시 다시) · <b>12월에 구매 완료까지 8장 + 1월 4장 더 = 1인 최대 12장</b> · 마케팅 정보 수신 동의 고객 대상</p>
       <ol class="tl3" id="howList">
         <li><i>01</i><div><span class="st">STEP 1</span><br><b>등록 (이름 · 휴대폰)</b><span class="plus">1장</span><p>이 화면 또는 매장 · 전화 · 카카오 등록</p></div></li>
         <li><i>02</i><div><span class="st">STEP 2</span><br><b>매장 방문 · 상담 완료</b><span class="plus">2장</span><p>구독 상담 네이버페이 1만원 · 혼수·입주·이사 상담 와인 (성인 확인 후)</p><div class="cta"><a class="btn gold sm" href="https://www.samsungsh.co.kr/main/html.php?htmid=service/SamSungSubscription.html&amp;utm_source=lucky&amp;utm_medium=web&amp;utm_campaign=2612_lucky&amp;utm_content=how_sub" target="_blank" rel="noopener">구독 상담 신청하러 가기 →</a></div></div></li>
         <li><i>03</i><div><span class="st">STEP 3</span><br><b>구매 예약</b><span class="plus">2장</span><p>구매 예약 시</p></div></li>
-        <li><i>04</i><div><span class="st">STEP 4</span><br><b>구매 완료</b><span class="plus">3장</span><p>구매 완료 시</p></div></li>
+        <li><i>04</i><div><span class="st">STEP 4</span><br><b>구매 완료</b><span class="plus">3장</span><p>구매 완료 시 (행사 중 1번 · 12월 구매도 포함)</p></div></li>
         <li><i>05</i><div><span class="st">STEP 5</span><br><b>세부 내용</b><span class="plus g">추첨 대상</span><p>관심 상품군 등록 + 마케팅 정보 수신 동의</p></div></li>
         <li><i>06</i><div><span class="st">STEP 6</span><br><b>1월 31일 럭키드로우</b><span class="plus g">자동 참여</span><p>추첨 대상 고객의 행운권 모두 참여 · 결과는 이 화면에서 확인 (1인 1경품)</p></div></li>
       </ol>
@@ -914,7 +914,7 @@ function renderMoDd(){
 
 /* 참여 방법 · 등록 안내 — 회차 부여 규칙(ev.event.rules)에서 (mvp_389) */
 const RULE_NM={join:'등록 (이름 · 휴대폰)',consult:'매장 방문 · 상담 완료',reserve:'구매 예약',buy:'구매 완료'};
-const RULE_DS={join:'이 화면 또는 매장 · 전화 · 카카오 등록',consult:'구독 상담 네이버페이 1만원 · 혼수·입주·이사 상담 와인 (성인 확인 후)',reserve:'구매 예약 시',buy:'구매 완료 시'};
+const RULE_DS={join:'이 화면 또는 매장 · 전화 · 카카오 등록',consult:'구독 상담 네이버페이 1만원 · 혼수·입주·이사 상담 와인 (성인 확인 후)',reserve:'구매 예약 시',buy:'구매 완료 시 (행사 중 1번 · 12월 구매도 포함)'};
 /* 상담 신청 = 구독 문의 페이지 (상담 완료 시 같은 휴대폰 번호로 행운권 자동 지급 · mvp_415) */
 const SUB_Q='https://www.samsungsh.co.kr/main/html.php?htmid=service/SamSungSubscription.html';
 const subUrl=(evt,c)=>SUB_Q+(evt?'?evt='+evt:'')+'&utm_source=lucky&utm_medium=web&utm_campaign=2612_lucky&utm_content='+c;
@@ -1023,22 +1023,25 @@ const ymNext=ym=>{ const [y,m]=String(ym).split('-').map(Number); return m===12?
 const ymM=ym=>Number(String(ym).slice(5,7));
 function moreHtml(){
   if(!ME||!EV||EV.drawn) return '';
-  const rs=(EV.rules||[]).filter(r=>r.code!=='join'&&r.on!==false&&!r.once), got=ME.got||[];
+  /* mvp_450 구매 완료 = 행사 중 1번(once) — 이번 달 목록에는 보이고(받았으면 받음 ✓) 다음 달 '한 번 더'에는 안 나온다 */
+  const all=(EV.rules||[]).filter(r=>r.code!=='join'&&r.on!==false), rs=all.filter(r=>!r.once), got=ME.got||[];
   const ym=EV.ym||String(EV.today||'').slice(0,7)||new Date().toISOString().slice(0,7), nx=ymNext(ym);
-  const DS={consult:'구독 상담 네이버페이 1만원 · 혼수·입주·이사 상담 와인 (성인 확인 후)',reserve:'매장 · 전화 구매 예약',buy:'구매 완료 시'};
+  const DS={consult:'구독 상담 네이버페이 1만원 · 혼수·입주·이사 상담 와인 (성인 확인 후)',reserve:'매장 · 전화 구매 예약',buy:'행사 중 1번 · 12월 구매도 포함'};
   const NM={consult:'상담 완료만 해도',reserve:'구매 예약 시',buy:'구매 완료 시'};
-  const now=rs.filter(r=>r.now!==false||(r.from&&r.from<=ym));
+  const now=all.filter(r=>r.now!==false||(r.from&&r.from<=ym));
   const row=r=>{ const y=got.includes(r.code);
     let act='';
     if(r.code==='consult'&&!y){
       act=ME.consult_at?'<div class="st">📞 구독 상담 신청 완료 · 담당자 연락 예정</div>'
         :(inStore()?'<div class="st">🧑‍💼 매장 직원 상담 완료 시 바로 지급</div>':'<div class="st">📞 상담 완료 시 같은 휴대폰 번호로 자동 지급</div>')+consultCta('more'); }
     return `<li class="${y?'y':''}"><div><b>${esc(NM[r.code]||r.label)}</b><span>${esc(DS[r.code]||'')}</span></div><em>${y?'받음 ✓':r.n+'장'}</em>${act}</li>`; };
-  const e=moEnd(), due=e&&now.some(r=>!got.includes(r.code))?`<small class="due">${e.left>0?`${fmtD(e.end)} 마감 · ${e.dd}`:`${fmtD(e.end)} 오늘 마감`}</small>`:'';
+  const e=moEnd(), due=e&&now.some(r=>!r.once&&!got.includes(r.code))?`<small class="due">${e.left>0?`${fmtD(e.end)} 마감 · ${e.dd}`:`${fmtD(e.end)} 오늘 마감`}</small>`:'';
   let h=now.length?`<div class="mg"><h3>🎟️ 행운권 더 받기 ${due||`<small>${ymM(ym)}월</small>`}</h3><ul>${now.map(row).join('')}</ul>`:'<div class="mg">';
   /* 다음 달도 행사 중이면 — 그 달에 한 번 더 받는 단계 (등록은 제외) */
   const nxt=EV.end_date&&String(EV.end_date).slice(0,7)>=nx?rs.filter(r=>!r.from||r.from<=nx):[];
-  if(nxt.length) h+=`<div class="nx"><h3>${ymM(ym)}월 등록 고객 · ${ymM(nx)}월에 한 번 더</h3><ul>${nxt.map(r=>`<li><div><b>${esc(r.code==='consult'?'매장 상담 완료':r.label)}</b></div><em>${r.n}장 추가</em></li>`).join('')}</ul></div>`;
+  /* mvp_450 다음 달분을 매장에서 미리 받았으면(행운권 ym = 다음 달) '미리 받음 ✓' */
+  const gx=(ME.tickets||[]).filter(t=>!t.void&&t.ym===nx).map(t=>t.stage);
+  if(nxt.length) h+=`<div class="nx"><h3>${ymM(ym)}월 등록 고객 · ${ymM(nx)}월에 한 번 더</h3><ul>${nxt.map(r=>`<li class="${gx.includes(r.code)?'y':''}"><div><b>${esc(r.code==='consult'?'매장 상담 완료':r.label)}</b></div><em>${gx.includes(r.code)?'미리 받음 ✓':r.n+'장 추가'}</em></li>`).join('')}</ul></div>`;
   return now.length||nxt.length?h+'</div>':'';
 }
 async function consultReq(){
