@@ -65,6 +65,7 @@ const RELAY = (() => {
 const RELAY_STRICT = process.env.SL_RELAY_STRICT === "1";
 // 가비아 호스팅 방화벽은 User-Agent 에 collector 같은 봇 낱말이 있으면 errdoc 403 으로 넘겨 버린다 (2026-12-29 확인)
 const RELAY_UA = "Mozilla/5.0 (compatible; samsungat-sync/1.0)";
+let VIA_RELAY = 0, VIA_DIRECT = 0;   // 이번 실행에서 샵링커를 부른 길 (끝에 한 줄로 찍는다)
 let RELAY_FAILS = 0;          // 연속 실패 횟수 — 2번이면 이번 실행은 중계를 건너뛴다
 let RELAY_WARNED = false;
 // OpenSSL 3 의 기본 보안수준은 상대의 약한 DH 를 거부한다. 낮은 쪽으로 한 단계씩 물러난다.
@@ -299,6 +300,7 @@ async function callShoplinker(itemUrl) {
       }
       if (!r.passed) throw new Error(`중계 응답 이상 HTTP ${r.status}: ${r.buf.toString("utf8").slice(0, 100)}`);
       RELAY_FAILS = 0;
+      VIA_RELAY++;
       return { status: r.status, buf: r.buf, text: new TextDecoder("euc-kr").decode(r.buf) };
     } catch (e) {
       if (e.fatal || RELAY_STRICT) throw e;
@@ -309,6 +311,7 @@ async function callShoplinker(itemUrl) {
       }
     }
   }
+  VIA_DIRECT++;
   return getWithTls(`${BASE}?iteminfo_url=${encodeURIComponent(itemUrl)}`);
 }
 
@@ -627,6 +630,7 @@ async function main() {
   }
 
   console.log(`\n합계 — 수신 ${grand.fetched} · 신규 ${grand.ins} · 갱신 ${grand.upd} · ${((Date.now() - started) / 1000).toFixed(0)}초`);
+  console.log(`호출 경로 — ${RELAY ? `고정 IP 중계(${RELAY.host}) ${VIA_RELAY}회` : "중계 설정 없음"} · 직접 ${VIA_DIRECT}회${VIA_DIRECT && RELAY ? "  ⚠ 직접 호출은 2027-01-04 부터 차단됩니다" : ""}`);
 
   // 주문이 들어오면 대시보드 캐시가 비워진다 → 여기서 미리 다시 만들어 두면
   // 사람이 대시보드를 열 때 1초가 아니라 몇 ms 만에 뜬다.
