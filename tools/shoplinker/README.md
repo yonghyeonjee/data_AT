@@ -140,6 +140,14 @@ GitHub Actions (collect.mjs)  →  https://samsungat.gabia.io/sl_relay.php  → 
 3. Actions → 샵링커 정기 수집 → `selftest` — 맨 위 `⓪ 고정 IP 중계` 줄에 나가는 IP 와 샵링커 연결이 찍힌다
 4. 그 IP 를 샵링커에 등록 요청 (2027-01-03 까지 안내 메일에 회신)
 
+**2026-12-29 켠 기록**
+
+- 올리는 자리: SFTP(포트 22 · ID `samsungat` · 주소 `117.52.89.210`) 로그인 폴더 안의 바로가기 `www_root` (웹 루트). 로그인 폴더 자체는 쓰기 불가.
+  가비아 관리콘솔 › 보안 › 호스팅 › FTP/SFTP/SSH 접속 설정에서 SFTP/SSH · 기한 · 접속 허용 IP 를 먼저 저장한다. ssh 명령은 막혀 있어 `sftp` 로만 올린다.
+- 확인: 키 없이 열면 `forbidden`(403) · `mode=ip` = `117.52.89.210` · `mode=ping` = `shoplinker http 200` · Actions `selftest` #607 통과.
+- 이 호스팅 방화벽은 User-Agent 에 `collector` 같은 봇 낱말이 있으면 `errdoc.gabia.io/403.html` 로 넘긴다(302).
+  수집기는 `Mozilla/5.0 (compatible; samsungat-sync/1.0)` 로 보낸다 — 로그에 `unexpected redirect` 가 보이면 이것부터 의심.
+
 **수집기 동작**
 
 - `SL_RELAY_URL` 이 없으면 예전처럼 샵링커를 직접 부른다.
