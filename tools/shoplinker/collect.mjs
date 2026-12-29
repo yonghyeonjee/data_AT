@@ -14,6 +14,13 @@
  *     script.google.com / raw.githubusercontent.com 은 읽는다.
  *     → 조건 XML 은 계속 GAS 웹앱(/exec)이 응답한다. 그 GAS 에는 로직이 없다(에코 전용).
  *
+ * 고정 IP 중계 (2026-12-29)
+ *   · 샵링커가 2027-01-04 부터 등록된 IP 에서 온 API 요청만 받는다.
+ *     GitHub Actions 의 IP 는 돌 때마다 바뀌어 등록할 수 없다.
+ *     → SL_RELAY_URL 이 있으면 샵링커를 직접 부르지 않고 우리 호스팅의 sl_relay.php 를 부른다
+ *       (가비아 워드프레스호스팅 · Outbound IP 고정). 그 파일이 샵링커를 대신 부른다.
+ *     SL_RELAY_URL 이 없으면 예전처럼 직접 부른다.
+ *
  * 실행
  *   node collect.mjs                       최근분 (기본)
  *   node collect.mjs --from 20260902 --to 20260930
@@ -40,6 +47,23 @@ const SB_URL      = env("SUPABASE_URL");
 const SB_KEY      = env("SUPABASE_SERVICE_ROLE_KEY");
 
 const BASE = "https://apiweb.shoplinker.co.kr/ShoplinkerApi/v7/order/detailOrderlist.php";
+
+// 고정 IP 중계 — SL_RELAY_URL = https://<호스팅>/sl_relay.php?k=<키>
+// 키(k)는 주소에서 떼어 헤더·본문으로 보낸다 (서버 접속 기록에 주소만 남고 키는 안 남는다).
+const RELAY = (() => {
+  const raw = (process.env.SL_RELAY_URL || "").trim();
+  if (!raw) return null;
+  let u;
+  try { u = new URL(raw); } catch { throw new Error("SL_RELAY_URL 이 주소 모양이 아닙니다."); }
+  const key = u.searchParams.get("k") || "";
+  if (!key) throw new Error("SL_RELAY_URL 에 k=키 가 없습니다.");
+  u.search = "";
+  return { url: u.toString(), host: u.host, key };
+})();
+// 중계가 죽었을 때 직접 호출로 대신할지. 1 이면 대신하지 않고 실패한다.
+const RELAY_STRICT = process.env.SL_RELAY_STRICT === "1";
+let RELAY_FAILS = 0;          // 연속 실패 횟수 — 2번이면 이번 실행은 중계를 건너뛴다
+let RELAY_WARNED = false;
 // OpenSSL 3 의 기본 보안수준은 상대의 약한 DH 를 거부한다. 낮은 쪽으로 한 단계씩 물러난다.
 // 낮추는 대상은 이 서버 한 곳뿐이고, 통신 자체는 그대로 TLS 로 암호화된다.
 // 성공한 단계는 로그에 찍히므로, 샵링커가 TLS 를 고치면 자연히 위쪽으로 돌아간다.
@@ -238,12 +262,56 @@ async function getWithTls(target) {
   throw new Error(`TLS 연결 실패 — ${lastErr?.message ?? "원인 불명"}`);
 }
 
+/** 중계 파일을 한 번 부른다. mode = fetch | ip | ping */
+async function relayCall(mode, form = {}) {
+  const body = new URLSearchParams({ mode, k: RELAY.key, ...form }).toString();
+  let res;
+  try {
+    res = await fetch(RELAY.url, {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded", "X-SL-Key": RELAY.key, "User-Agent": "samsungat-collector/1.0" },
+      body,
+      redirect: "error",
+      signal: AbortSignal.timeout(90_000),
+    });
+  } catch (e) {
+    throw new Error(`중계 연결 실패 (${RELAY.host}) — ${String(e.cause?.code || e.name || e.message).slice(0, 60)}`);
+  }
+  const buf = Buffer.from(await res.arrayBuffer());
+  return { status: res.status, buf, passed: res.headers.get("x-sl-relay") === "1" };
+}
+
+/** 샵링커 주문 상세조회 한 번. 중계가 있으면 중계로, 없으면 직접. */
+async function callShoplinker(itemUrl) {
+  if (RELAY && RELAY_FAILS < 2) {
+    try {
+      const r = await relayCall("fetch", { u: Buffer.from(itemUrl, "utf8").toString("base64url") });
+      if (r.status === 403 && !r.passed) {
+        const e = new Error("중계 키가 맞지 않습니다 — Secrets 의 SL_RELAY_URL k 값과 올린 sl_relay.php 의 KEY 를 맞추세요.");
+        e.fatal = true;
+        throw e;
+      }
+      if (!r.passed) throw new Error(`중계 응답 이상 HTTP ${r.status}: ${r.buf.toString("utf8").slice(0, 100)}`);
+      RELAY_FAILS = 0;
+      return { status: r.status, buf: r.buf, text: new TextDecoder("euc-kr").decode(r.buf) };
+    } catch (e) {
+      if (e.fatal || RELAY_STRICT) throw e;
+      RELAY_FAILS++;
+      if (!RELAY_WARNED) {
+        RELAY_WARNED = true;
+        console.log(`  ⚠ 중계 실패 — 직접 호출로 대신합니다 (2027-01-04 부터는 직접 호출이 차단됩니다): ${e.message}`);
+      }
+    }
+  }
+  return getWithTls(`${BASE}?iteminfo_url=${encodeURIComponent(itemUrl)}`);
+}
+
 async function fetchPage(params) {
-  const target = `${BASE}?iteminfo_url=${encodeURIComponent(reqUrl(params))}`;
+  const itemUrl = reqUrl(params);
   let lastErr;
   for (let i = 0; i < RETRY; i++) {
     try {
-      const r = await getWithTls(target);
+      const r = await callShoplinker(itemUrl);
       if (r.status !== 200) throw new Error(`HTTP ${r.status}`);
       if (!r.text.includes("<Shoplinker") && !r.text.includes("<ResultMessage"))
         throw new Error(`XML 아님: ${r.text.slice(0, 160)}`);
@@ -252,6 +320,7 @@ async function fetchPage(params) {
       return res;
     } catch (e) {
       lastErr = e;
+      if (e.fatal) throw e;
       if (i < RETRY - 1) {
         console.log(`    ↻ ${e.message.slice(0, 60)} — ${RETRY_WAIT[i] / 1000}초 뒤 다시 (${i + 2}/${RETRY})`);
         await sleep(RETRY_WAIT[i] ?? 12_000);
@@ -435,6 +504,20 @@ function arg(name) {
 
 /** 스케줄 걸기 전에 한 번 돌려보는 점검. 개인정보가 안 나오도록 결과 0건 기간만 쓴다. */
 async function selftest() {
+  console.log("⓪ 고정 IP 중계");
+  if (!RELAY) {
+    console.log("   · SL_RELAY_URL 없음 — 샵링커를 직접 부릅니다 (2027-01-04 부터 차단됩니다)");
+  } else {
+    const ip = await relayCall("ip");
+    const ipTxt = ip.buf.toString("utf8").trim().slice(0, 120);
+    if (ip.status === 403) { console.log("   ✕ 중계 키가 맞지 않습니다 (SL_RELAY_URL 의 k 값 ↔ 올린 파일의 KEY)"); process.exit(1); }
+    if (ip.status !== 200) { console.log(`   ✕ 중계가 응답하지 않습니다 (${RELAY.host}) — HTTP ${ip.status} ${ipTxt}`); process.exit(1); }
+    console.log(`   ✓ 중계 ${RELAY.host} · 샵링커로 나가는 IP ${ipTxt}  ← 샵링커에 등록할 값`);
+    const pg = await relayCall("ping");
+    console.log(`   ${pg.status === 200 ? "✓" : "✕"} 중계 → 샵링커 연결: ${pg.buf.toString("utf8").trim().slice(0, 160)}`);
+    if (pg.status !== 200) process.exit(1);
+  }
+
   console.log("① 조건 XML 주소 확인:", REQ_URL.replace(/\/[^/]{20,}\//, "/…/"));
   const own = await getRaw(reqUrl({ st_date: "19000101", ed_date: "19000102", date_type: "001", order_flag: "002" }));
   console.log(own.text.includes("<customer_id>")
