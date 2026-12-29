@@ -1834,6 +1834,15 @@ try{ if(localStorage.getItem('staff_code') && (sessionStorage.getItem('st_open')
     <div class="btns" style="display:flex;margin-top:12px"><button type="button" class="btn ghost" style="width:auto;min-width:96px;margin-left:auto" onclick="deepClose()">닫기</button></div>
   </div>
 </div>
+<div class="lvmask hidden" id="lkAskDlg" onclick="if(event.target===this)lkAskNo()" onkeydown="if(event.key==='Escape')lkAskNo()">
+  <div class="lvdlg" role="dialog" aria-modal="true" aria-labelledby="lkAskTitle" style="width:min(520px,100%)">
+    <button type="button" class="lvx" onclick="lkAskNo()" aria-label="닫기">✕</button>
+    <h3 id="lkAskTitle">행운권 등록 저장 · <span id="lkAskName"></span></h3>
+    <div class="csv-l" style="font-size:calc(17px * var(--font-scale));margin:0 0 8px">상담을 진행 중이거나 완료하셨습니까?</div>
+    <p class="csv-state" id="lkAskInfo" style="line-height:1.7"></p>
+    <div class="deep-btns"><button type="button" class="btn" id="lkAskY" onclick="lkAskYes()">네 — 상담 입력<small>상담 입력 화면이 열립니다 (상담완료가 골라져 있음)</small></button><button type="button" class="btn ghost" onclick="lkAskNo()">아니요 — 등록만<small>행운권 등록만 하고 끝냅니다</small></button></div>
+  </div>
+</div>
 <div class="lvmask hidden" id="gaDlg" onclick="if(event.target===this)gaClose()" onkeydown="if(event.key==='Escape')gaClose()">
   <div class="lvdlg" role="dialog" aria-modal="true" aria-labelledby="gaTitle">
     <button type="button" class="lvx" onclick="gaClose()" aria-label="닫기">✕</button>
@@ -2494,7 +2503,7 @@ try{ if(localStorage.getItem('staff_code') && (sessionStorage.getItem('st_open')
         <label><input type="checkbox" id="lk_mk"><span><b style="color:var(--bad)">[행운권 · 추첨 필수]</b> 마케팅 정보 수신 동의 <small>문자 · 전화 · CRM 수신 동의로 저장 · 동의 없으면 행운권 0장</small></span></label>
       </div>
       </div>
-      <div class="lk-sec" data-s="2"><div class="lk-sh"><em>STEP 2</em>행운권 부여 <b id="lk_stMon"></b><small>앞 단계 포함 · 이미 받은 단계는 제외 · 등록 · 구매 완료는 행사 중 1번, 상담 완료 · 구매 예약은 달마다 1번</small></div>
+      <div class="lk-sec" data-s="2"><div class="lk-sh"><em>STEP 2</em>행운권 부여 <b id="lk_stMon"></b><small>기본은 [등록만] — 상담까지 한 고객은 저장 뒤 묻는 창에서 [네] · 앞 단계 포함 · 이미 받은 단계는 제외 · 등록 · 구매 완료는 행사 중 1번, 상담 완료 · 구매 예약은 달마다 1번</small></div>
       <div class="seg sm lk-st" id="lk_st" role="radiogroup" aria-label="부여 항목"></div>
       <div class="lk-next" id="lk_stSum" aria-live="polite"></div>
       <div class="lk-next hidden" id="lk_stNext"></div>
@@ -4812,7 +4821,7 @@ function slRowStore(i,e){ if(e.target.tagName==='INPUT') return; const r=SL_ROWS
 /* ── 새 판 알림 — 열어 둔 화면이 옛 판이면 아래에 띠를 띄운다.
    v620 — 상담센터 전용 판 번호 /store/ver.txt 만 본다 (전엔 사이트 공용 VERSION.txt 라 대시보드·행운권만 고쳐도 띠가 떴다).
    store.html · store/test 를 고치는 배포에서만 DC_BUILD 와 store/ver.txt 를 같은 수(그때의 VERSION.txt 번호)로 올린다 ── */
-const DC_BUILD=714;
+const DC_BUILD=716;
 /* v612 — ① 아직 아무것도 열지 않은 창(로그인·다시 확인 화면)과 비밀번호로 새로 로그인한 순간에는 묻지 않고 새 판으로 연다(적던 것이 없다)
    ② 쓰던 화면이 잠긴 동안에는 띠를 띄우지 않고, 잠금을 푼 뒤에 띄운다 (잠금 화면에서 저절로 새로 고치면 적던 것이 날아가고 잠금도 풀린다) */
 async function dcVerLatest(ms){ try{ const ac=new AbortController(), tm=setTimeout(()=>ac.abort(), ms||8000);
@@ -6378,6 +6387,27 @@ const LK_CAT_MAP=c=>{ c=String(c||''); if(/김치/.test(c)) return '김치냉장
   if(/TV|사운드|벽걸이/.test(c)) return 'TV'; if(/에어컨/.test(c)) return '에어컨'; if(/식기/.test(c)) return '식기세척기'; if(/청소/.test(c)) return '청소기'; if(/공기/.test(c)) return '공기청정기';
   if(/정수/.test(c)) return '정수기'; if(/드레서/.test(c)) return '에어드레서'; if(/인덕션|오븐|후드|큐커/.test(c)) return '인덕션·오븐'; if(/폰|PC|갤럭시|노트북|탭/.test(c)) return '휴대폰·PC'; return '기타'; };
 let LK_FROM=null;
+/* 등록만 저장한 뒤 한 번 더 묻는다 (v716) — 행운권 등록의 기본은 [등록만]. 상담을 진행 중이거나 끝냈으면 [네] → 상담 입력을 이 고객 · 상담완료로 열어 준다.
+   상담완료로 저장하면 상담 완료 행운권은 서버가 저절로 지급(zz_lucky_sync). 상담 입력에서 넘어온 고객 · 구독 문의로 넘긴 고객 · 이번 달 상담 완료를 이미 받은 고객에게는 안 묻는다 */
+let LK_VIA_C=null, LK_ASK=null;
+function lkAsk(a){ LK_ASK=a; const cr=lkRules().find(r=>r.code==='consult');
+  $('lkAskName').textContent=a.name||'고객';
+  $('lkAskInfo').innerHTML='행운권 등록은 저장했습니다. 상담까지 하셨다면 <b>[네]</b>를 눌러 상담 입력에 남겨 주세요.'+(cr&&a.mk?` 상담완료로 저장하면 <b>상담 완료 행운권 ${cr.n}장</b>이 저절로 나갑니다.`:'');
+  $('lkAskDlg').classList.remove('hidden'); setTimeout(()=>{ const b=$('lkAskY'); if(b) b.focus(); },50); }
+function lkAskNo(){ $('lkAskDlg').classList.add('hidden'); LK_ASK=null; }
+function lkAskYes(){ const a=LK_ASK; if(!a) return lkAskNo();
+  const dirty=['c_name','c_phone','c_content','c_model','c_detail'].some(id=>{ const el=$(id); return el && (el.value||'').trim(); });
+  if(dirty && !confirm('상담 입력에 적던 내용이 있습니다.\n비우고 이 고객의 상담을 입력할까요?')) return;
+  lkAskNo(); consultClearForm();
+  ocToConsult(null,'',a.name,lkPh(a.ph),'');
+  const want=new Set(a.cats||[]), chips=[...$('c_cat').querySelectorAll('.chip')];
+  want.forEach(L=>{ const c=chips.find(x=>x.dataset.v===L)||chips.find(x=>LK_CAT_MAP(x.dataset.v)===L); if(c) c.classList.add('on'); });
+  const code=LK_CH_CODE[a.ch]; if(code&&code!=='store_visit'&&INQ&&(INQ.channels||[]).some(c=>c.code===code)){ C_CHS=[code]; cChSync(); renderInqChips(); }
+  const rs=$('c_route'); if(rs&&!rs.value){ const o=[...rs.options].find(o=>o.value==='행운권'||o.textContent.trim()==='행운권');
+    if(o) rs.value=o.value; else if([...rs.options].some(o=>o.value==='__etc')){ rs.value='__etc'; cRouteSync(false); $('c_route_etc').value='행운권'; } }
+  $('c_result').value='상담완료'; cResultChanged();
+  if(a.mk) $('c_consent').classList.add('on');
+  toast('상담 입력 — 상담 상태는 [상담완료]로 골라 두었습니다 (아직 진행 중이면 [상담중]으로) · 내용을 적고 저장해 주세요','ok'); }
 function lkCanTab(){ const b=document.querySelector('.tab[data-tab="lucky"]'); return !!(b&&!b.classList.contains('hidden')); }
 function lkDoneBox(p){
   const box=$('cDoneLucky'); if(!box) return; LK_FROM=null;
@@ -6394,7 +6424,7 @@ function lkDoneBox(p){
   box.classList.remove('hidden');
 }
 function lkFromConsult(){
-  const f=LK_FROM; if(!f) return; $('cDoneDlg').classList.add('hidden');
+  const f=LK_FROM; if(!f) return; $('cDoneDlg').classList.add('hidden'); LK_VIA_C={name:f.name,phone:f.phone};
   goTab('lucky');
   setTimeout(()=>{
     $('lk_name').value=f.name; $('lk_phone').value=lkPh(f.phone);
@@ -6650,12 +6680,14 @@ async function lkIssue(){
     const msg=nos.length?`행운권 <span class="no">${nos.join(', ')}</span> 드림 (총 ${r.have}장)`:r.no_marketing?'마케팅 정보 수신 동의가 없어 <b>행운권 0장</b> — 등록·동의만 저장':`이미 받은 항목 · 총 ${r.have}장`;
     const rmsg=rec?(rec.ok?' · 상담 입력 기록(상담완료) 저장':` · <b style="color:var(--bad)">상담 기록 실패 — ${esc(rec.err)} (상담 입력에서 따로 저장)</b>`):'';
     const cmsg=rmsg+(r.consult?(r.consult.already?` · 진행 중인 구독 문의 #${r.consult.id} 있음`:` · 구독 문의 #${r.consult.id} 접수 (담당 ${esc(r.consult.handler||'미배정')})`):'');
+    const ask=st==='join'&&!cs&&!r.consult&&!LK_GOT.includes('consult')&&!(LK_VIA_C&&(LK_VIA_C.phone===ph||LK_VIA_C.name===name)); LK_VIA_C=null;
     window.LK_LAST={name,ph};
     $('lkDone').innerHTML=`<div class="lk-done">${esc(name)} 고객님 · ${msg}${cmsg}.<br><span style="font-weight:500">추첨 대상 ${nd.ok?'✓':'아님 — '+[nd.detail?'':'세부 내용',nd.member||!lkNeedMem()?'':'삼성멤버십',nd.marketing?'':'마케팅 동의'].filter(Boolean).join(' · ')+' 필요'} · 고객 휴대폰에서 <b>${esc(LK_URL.replace(/^https?:\/\//,''))}</b> 열고 이름·번호로 확인</span>${r.sms?'<br><span id="lkSmsSt" style="font-weight:500"></span>':''}${Number(r.have)>0?'<br><button type="button" class="btn" onclick="lkSms(LK_LAST.name,LK_LAST.ph)">행운권 확인 링크 문자 보내기</button>':''}</div>`;
     $('lk_name').value=''; $('lk_phone').value=''; $('lk_ref').value=''; $('lk_adr').value=''; $('lk_cs').checked=false; $('lk_rec').checked=true; $('lk_nx').checked=false;
     document.querySelectorAll('#lk_int button.on').forEach(b=>b.classList.remove('on')); LK_GOT=[]; lkSt(); lkConsReset(); lkChSync();
     lkWz(1); toast('저장했습니다','ok'); await loadLucky(0); $('lkDone').scrollIntoView({behavior:'smooth',block:'center'});
     if(r.sms&&r.row&&r.row.id) lkSmsWatch(r.row.id,name,r.sms);
+    if(ask) lkAsk({name,ph,ch,cats:interest,mk:!!cons.marketing});
   }catch(e){ toast(e.message,'err'); }
   finally{ $('lkGo').disabled=false; }
 }
