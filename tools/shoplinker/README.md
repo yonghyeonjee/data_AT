@@ -159,3 +159,14 @@ GitHub Actions (collect.mjs)  →  https://samsungat.gabia.io/sl_relay.php  → 
 
 **IP 가 바뀌면** (호스팅 이전 · 상품 변경) 샵링커에 다시 등록해야 합니다. `selftest` 의 ⓪ 줄로 지금 IP 를 볼 수 있습니다.
 호스팅 만기 2027-09-17.
+
+### 예전 구글 시트 수집(GAS)도 같은 중계를 쓴다 (2026-12-29)
+
+Apps Script 프로젝트 `shoplinker_api_input` 의 `slSyncAll`(예전 구글 시트 `shoplinker` 탭을 채우는 수집)도 구글에서 샵링커를 직접 불렀습니다.
+`fetchRaw_` 를 고쳐 **스크립트 속성 `SL_RELAY_URL`** 이 있으면 이 중계로 나가게 했습니다 (값은 Secrets 의 `SL_RELAY_URL` 과 같음 · 코드에는 키 없음).
+
+- 고친 부분 사본: `gas_relay_patch.gs` (전체 코드는 고객사 코드가 들어 있어 저장소에 없습니다)
+- 점검: 편집기에서 `slRelayCheck` 실행 → ① 나가는 IP ② 중계 → 샵링커 ③ 주문 조회 한 번 (중계 1회 · 직접 0회)
+- 수집은 매일 00시 한 번 (`SL.TRIGGER_HOURS = [0]` · 바꾸면 `slInstallTriggers` 를 다시 실행)
+- `shoplinker_log` 시트의 DONE 줄 비고에 `중계 N회 · 직접 N회` — 직접이 0 이 아니면 중계가 죽은 것
+- 구글에서 보낸 요청은 호스팅 방화벽을 통과합니다 (확인함)
