@@ -57,6 +57,7 @@ const RELAY = (() => {
   try { u = new URL(raw); } catch { throw new Error("SL_RELAY_URL 이 주소 모양이 아닙니다."); }
   const key = u.searchParams.get("k") || "";
   if (!key) throw new Error("SL_RELAY_URL 에 k=키 가 없습니다.");
+  if (!/^[\x21-\x7e]+$/.test(key)) throw new Error("SL_RELAY_URL 의 k 값에 빈칸·한글 등 쓸 수 없는 글자가 있습니다 — 값을 다시 붙여 넣으세요.");
   u.search = "";
   return { url: u.toString(), host: u.host, key };
 })();
@@ -275,7 +276,9 @@ async function relayCall(mode, form = {}) {
       signal: AbortSignal.timeout(90_000),
     });
   } catch (e) {
-    throw new Error(`중계 연결 실패 (${RELAY.host}) — ${String(e.cause?.code || e.name || e.message).slice(0, 60)}`);
+    // 원인(e.cause)을 같이 찍는다 — 주소·키는 넣지 않는다
+    const why = [e.cause?.code, e.cause?.message || e.message].filter(Boolean).join(" · ").replace(/https?:\/\/\S+/g, "(주소)");
+    throw new Error(`중계 연결 실패 (${RELAY.host}) — ${String(why || e.name).slice(0, 160)}`);
   }
   const buf = Buffer.from(await res.arrayBuffer());
   return { status: res.status, buf, passed: res.headers.get("x-sl-relay") === "1" };
