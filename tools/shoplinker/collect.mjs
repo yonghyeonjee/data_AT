@@ -63,6 +63,8 @@ const RELAY = (() => {
 })();
 // 중계가 죽었을 때 직접 호출로 대신할지. 1 이면 대신하지 않고 실패한다.
 const RELAY_STRICT = process.env.SL_RELAY_STRICT === "1";
+// 가비아 호스팅 방화벽은 User-Agent 에 collector 같은 봇 낱말이 있으면 errdoc 403 으로 넘겨 버린다 (2026-12-29 확인)
+const RELAY_UA = "Mozilla/5.0 (compatible; samsungat-sync/1.0)";
 let RELAY_FAILS = 0;          // 연속 실패 횟수 — 2번이면 이번 실행은 중계를 건너뛴다
 let RELAY_WARNED = false;
 // OpenSSL 3 의 기본 보안수준은 상대의 약한 DH 를 거부한다. 낮은 쪽으로 한 단계씩 물러난다.
@@ -270,7 +272,7 @@ async function relayCall(mode, form = {}) {
   try {
     res = await fetch(RELAY.url, {
       method: "POST",
-      headers: { "Content-Type": "application/x-www-form-urlencoded", "X-SL-Key": RELAY.key, "User-Agent": "samsungat-collector/1.0" },
+      headers: { "Content-Type": "application/x-www-form-urlencoded", "X-SL-Key": RELAY.key, "User-Agent": RELAY_UA },
       body,
       redirect: "error",
       signal: AbortSignal.timeout(90_000),
@@ -278,7 +280,8 @@ async function relayCall(mode, form = {}) {
   } catch (e) {
     // 원인(e.cause)을 같이 찍는다 — 주소·키는 넣지 않는다
     const why = [e.cause?.code, e.cause?.message || e.message].filter(Boolean).join(" · ").replace(/https?:\/\/\S+/g, "(주소)");
-    throw new Error(`중계 연결 실패 (${RELAY.host}) — ${String(why || e.name).slice(0, 160)}`);
+    const hint = /redirect/i.test(why) ? " (호스팅 방화벽이 요청을 막아 다른 주소로 넘긴 것 — User-Agent·본문을 확인)" : "";
+    throw new Error(`중계 연결 실패 (${RELAY.host}) — ${String(why || e.name).slice(0, 160)}${hint}`);
   }
   const buf = Buffer.from(await res.arrayBuffer());
   return { status: res.status, buf, passed: res.headers.get("x-sl-relay") === "1" };
