@@ -95,3 +95,39 @@ function slRelayCheck() {
              + ' · 주문 ' + (text.split('<order>').length - 1) + '건'
              + ' · 중계 ' + SL_VIA.relay + '회 · 직접 ' + SL_VIA.direct + '회');
 }
+
+// 진단용 (2026-12-30): 같은 조건을 직접 · 중계로 한 번씩 불러 건수와 가장 늦은 수집일시만 비교한다. 고객 정보는 기록하지 않는다.
+// 2027-01-04 뒤에는 직접 호출이 막히므로 '직접' 줄은 실패로 나오는 것이 정상이다.
+function slRelayCompare() {
+  const relay = slRelay_();
+  if (!relay) { Logger.log('SL_RELAY_URL 없음'); return; }
+  const st = ymd_(addDays_(new Date(), -3)), ed = ymd_(new Date());
+  const clean = function (s) { return String(s).replace(/https?:\S+/g, '[url]').substring(0, 80); };
+  const digest = function (res) {
+    if (!res) return '응답 없음';
+    const code = res.getResponseCode();
+    const text = res.getContentText('EUC-KR');
+    if (text.indexOf('<Shoplinker') === -1) return 'HTTP ' + code + ' · XML 아님';
+    const root = parseXml_(text);
+    const em = root.getChild('ResultMessage');
+    if (em) return 'HTTP ' + code + ' · 샵링커 메시지: ' + clean(t_(em, 'message'));
+    const regs = root.getChildren('order').map(function (o) { return String(t_(o, 'order_reg_date')); }).sort();
+    const sum = Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, regs.join(','))
+      .map(function (b) { return ((b + 256) % 256).toString(16); }).join('').substring(0, 8);
+    return 'HTTP ' + code + ' · ' + regs.length + '건 · 가장 늦은 수집일시 ' + (regs.length ? regs[regs.length - 1] : '-') + ' · 지문 ' + sum;
+  };
+  SL_JOBS.forEach(function (job) {
+    const params = { customer_id: SL.CUSTOMER_ID, st_date: st, ed_date: ed, date_type: job.dateType, order_flag: job.flag,
+                     page_no: '1', total_standard_count: String(SL.PAGE_SIZE) };
+    const itemUrl = reqXmlUrl_(params);
+    let d, r;
+    try {
+      d = digest(UrlFetchApp.fetch(SL.BASE + '?iteminfo_url=' + encodeURIComponent(itemUrl),
+                                   { method: 'get', muteHttpExceptions: true, followRedirects: true }));
+    } catch (e) { d = '오류 ' + clean(e.message); }
+    Utilities.sleep(1500);
+    try { r = digest(slRelayFetch_(relay, itemUrl)); } catch (e) { r = '오류 ' + clean(e.message); }
+    Logger.log(job.name + ' ' + st + '~' + ed + '\n  직접: ' + d + '\n  중계: ' + r);
+    Utilities.sleep(1500);
+  });
+}
