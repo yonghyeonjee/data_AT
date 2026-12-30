@@ -1,6 +1,7 @@
 <!-- 삼세페(삼성전자 세일 페스타) 사전예약 전용 분기 스크립트 (evt=samsefe) · SUB v1.7.7 / 2026-12-23
      · 성함 · 휴대전화 · 관심 가전(여러 개) · 원하는 상담 · 구매 시기 · 동의 → 구독 GAS 로 접수 (inquiryType: 삼세페 사전예약)
-     · 12/31 까지는 '사전예약', 2027-01-01 0시부터는 '삼세페 문의 예약' 문구 (SUB v1.7.8 · 2026-12-30) -->
+     · 12/31 까지는 '사전예약', 2027-01-01 0시부터는 '삼세페 문의 예약' 문구 (SUB v1.7.8 · 2026-12-30)
+     · 상담 방법에서 '매장 방문 예약' 을 고르면 날짜 · 시간 선택 → visitDate · visitTime 으로 같이 접수 (SUB v1.7.9 · 2026-12-30) -->
 <script>
 (function () {
   function getParam(name) {
@@ -35,6 +36,10 @@
     { v: '4월 이후', e: '🌤️' },
     { v: '아직 미정이에요', e: '💭' }
   ];
+  var WAYS = [
+    { v: '전화 상담', e: '📞' },
+    { v: '매장 방문 예약', e: '🏬' }
+  ];
   window.SAM_FORM_MODE = KIND;
   document.title = '2027 ' + KIND + ' | 삼성스토어 시흥';
 
@@ -42,7 +47,7 @@
   function setHero() {
     if (q('.hero-badge')) q('.hero-badge').textContent = PRE ? '🎉 1월 삼세페 사전예약 접수중' : '🎉 삼세페 문의 예약 접수중';
     if (q('.hero h1')) q('.hero h1').innerHTML = PRE ? '<em>삼세페</em> 사전예약하고<br>1월 혜택 먼저 안내받으세요' : '<em>삼세페</em> 문의 예약하고<br>우리 집 가전 혜택 안내받으세요';
-    if (q('.hero p')) q('.hero p').textContent = '관심 가전만 알려주시면 전화로 안내드립니다 · 모델명은 몰라도 괜찮아요';
+    if (q('.hero p')) q('.hero p').textContent = '전화 상담 · 매장 방문 예약 모두 가능 · 모델명은 몰라도 괜찮아요';
   }
   setHero();
   if (q('.hero-period')) {
@@ -69,6 +74,16 @@
     '#ssf-view .ssf-intro { background: #f1f6ff; border: 1px solid #d6e4ff; border-radius: 12px; padding: 13px 15px; margin: 14px 0 4px;' +
       ' font-size: 14.5px; color: #33405f; line-height: 1.6; word-break: keep-all; }' +
     '#ssf-view .ssf-intro strong { color: #0b3fb8; }' +
+    '#ssf-view .ssf-visit { display: none; background: #f7f9fc; border: 1px solid #dfe6f1; border-radius: 12px; padding: 14px; margin-top: 10px; }' +
+    '#ssf-view .ssf-visit.on { display: block; }' +
+    '#ssf-view .ssf-visit h4 { font-size: 14.5px; font-weight: 700; color: #222; margin: 0 0 8px; }' +
+    '#ssf-view .ssf-visit h4 + .ssf-slots + h4 { margin-top: 14px; }' +
+    '#ssf-view .ssf-slots { display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px; }' +
+    '#ssf-view .ssf-slot { min-height: 46px; padding: 6px 2px; border: 1px solid #cfd8e6; border-radius: 10px; background: #fff; color: #222; font: inherit; font-size: 14px; line-height: 1.3; cursor: pointer; }' +
+    '#ssf-view .ssf-slot.selected { background: #1428a0; border-color: #1428a0; color: #fff; font-weight: 700; }' +
+    '#ssf-view .ssf-slot:disabled { background: #eef0f3; color: #a3a9b3; cursor: default; }' +
+    '#ssf-view .ssf-visit-note { font-size: 13.5px; color: #4a5568; line-height: 1.6; margin: 12px 0 0; word-break: keep-all; }' +
+    'body.senior-mode #ssf-view .ssf-slot, body.senior-mode #ssf-view .ssf-visit h4, body.senior-mode #ssf-view .ssf-visit-note { font-size: 16.5px; }' +
     '#ssf-view .f-consent + .f-consent { margin-top: -8px; }' +
     '@media (max-width: 360px) { #ssf-view .chip { padding: 12px 8px; gap: 6px; } #ssf-view .chip .chip-label { font-size: 13.5px; } }' +
     'body.senior-mode #ssf-view .chip .chip-label { font-size: 17px; }' +
@@ -91,12 +106,12 @@
   view.innerHTML =
     '<div class="form-card-title">🎉 2027 ' + KIND + '<br><small>삼성스토어 시흥 · 삼성전자 세일 페스타</small></div>' +
     '<div class="ssf-intro">1월 삼성전자 세일 페스타, <strong>우리 집 가전은 어떤 혜택</strong>을 받을 수 있을까요?<br>' +
-      '관심 가전을 알려주시면 ' + (PRE ? '행사 혜택 확정 후 ' : '') + '삼성스토어 시흥에서 전화로 안내드립니다. 모델명은 몰라도 괜찮아요.' +
+      '관심 가전을 알려주시면 ' + (PRE ? '행사 혜택 확정 후 ' : '') + '삼성스토어 시흥에서 안내드립니다. <strong>전화 상담</strong>과 <strong>매장 방문 예약</strong> 중 편하신 방법을 골라 주세요.' +
       (PRE ? '<br><strong>신청 마감 12월 31일(목)</strong> · 문의 1588-4861' : '<br>문의 1588-4861') + '</div>' +
     '<form id="ssf-form" novalidate>' +
       '<div class="f-field"><label class="f-label" for="ssf-name">1. 성함을 알려주세요 <span class="f-req">*</span></label>' +
         '<input type="text" id="ssf-name" class="f-input" placeholder="이름을 입력해주세요" autocomplete="name"></div>' +
-      '<div class="f-field"><label class="f-label" for="ssf-phone">2. 상담받으실 휴대전화 번호 <span class="f-req">*</span></label>' +
+      '<div class="f-field"><label class="f-label" for="ssf-phone">2. 연락받으실 휴대전화 번호 <span class="f-req">*</span></label>' +
         '<input type="tel" id="ssf-phone" class="f-input" placeholder="010-0000-0000" inputmode="numeric" maxlength="13" autocomplete="tel"></div>' +
       '<div class="f-field"><label class="f-label">3. 어떤 가전이 궁금하세요? <span class="f-req">*</span> <span class="f-hint">(여러 개 고를 수 있어요)</span></label>' +
         '<div class="chip-grid" id="ssf-items">' + chipsOf(ITEMS) + '</div></div>' +
@@ -104,11 +119,16 @@
         '<div class="chip-grid" id="ssf-ask">' + chipsOf(ASKS) + '</div></div>' +
       '<div class="f-field"><label class="f-label">5. 구매는 언제쯤 생각하세요? <span class="f-req">*</span></label>' +
         '<div class="chip-grid" id="ssf-when">' + chipsOf(WHENS) + '</div></div>' +
-      '<div class="f-field"><label class="f-label" for="ssf-memo">6. 궁금한 모델 · 요청사항 <span class="f-hint">(선택)</span></label>' +
+      '<div class="f-field"><label class="f-label">6. 상담은 어떻게 받으시겠어요? <span class="f-req">*</span></label>' +
+        '<div class="chip-grid" id="ssf-way">' + chipsOf(WAYS) + '</div>' +
+        '<div class="ssf-visit" id="ssf-visit"><h4>방문 날짜</h4><div class="ssf-slots" id="ssf-vdate"></div>' +
+          '<h4>방문 시간</h4><div class="ssf-slots" id="ssf-vtime"></div>' +
+          '<p class="ssf-visit-note">삼성스토어 시흥 · 경기도 시흥시 서해안로1685번길 12 (대야동)<br>매일 10:30 ~ 20:00 · 담당자가 전화로 방문 시간 확정 안내</p></div></div>' +
+      '<div class="f-field"><label class="f-label" for="ssf-memo">7. 궁금한 모델 · 요청사항 <span class="f-hint">(선택)</span></label>' +
         '<textarea id="ssf-memo" class="f-textarea" placeholder="모델명이나 통화하기 편한 시간이 있으면 적어주세요"></textarea></div>' +
       '<div class="f-consent"><label class="f-checkbox"><input type="checkbox" id="ssf-privacy">' +
         '<span>[필수] 개인정보 수집 및 이용에 동의합니다 <span class="f-req">*</span></span></label>' +
-        '<p class="f-consent-desc">수집항목: 이름, 휴대전화 번호, 관심 가전, 상담 유형, 구매 예정 시기 / 목적: 삼성스토어 시흥의 삼세페 ' + (PRE ? '사전예약' : '문의 예약') + ' 접수 및 요청하신 혜택·견적 전화 상담 / 보유기간: 상담 완료 후 6개월 · 동의하지 않으면 신청이 제한될 수 있습니다</p></div>' +
+        '<p class="f-consent-desc">수집항목: 이름, 휴대전화 번호, 관심 가전, 상담 유형, 구매 예정 시기, 상담 방법, 방문 희망 일시(방문 예약 시) / 목적: 삼성스토어 시흥의 삼세페 ' + (PRE ? '사전예약' : '문의 예약') + ' 접수 및 요청하신 혜택·견적 전화 상담, 매장 방문 예약 확인 / 보유기간: 상담 완료 후 6개월 · 동의하지 않으면 신청이 제한될 수 있습니다</p></div>' +
       '<div class="f-consent"><label class="f-checkbox"><input type="checkbox" id="ssf-marketing">' +
         '<span>[선택] 마케팅 정보 수신에 동의합니다</span></label>' +
         '<p class="f-consent-desc">수집항목: 이름, 연락처 / 목적: 신제품·이벤트·혜택 안내(문자·전화·카카오톡) / 보유기간: 동의 철회 시까지 · 미동의해도 신청은 가능합니다</p></div>' +
@@ -137,6 +157,50 @@
   bindChips('ssf-items', true);
   bindChips('ssf-ask', false);
   bindChips('ssf-when', false);
+  bindChips('ssf-way', false);
+
+  /* 매장 방문 예약 — 날짜(오늘부터 12일) · 시간(11시~19시 정각). 한국 시간 기준, 오늘은 한 시간 뒤부터 고를 수 있다 */
+  var visit = { d: '', t: '' };
+  function kst() { return new Date(Date.now() + 9 * 3600000); }
+  function isVisit() { return picked('ssf-way')[0] === '매장 방문 예약'; }
+  function dayText(d) {
+    var x = new Date(d + 'T00:00:00Z');
+    return (x.getUTCMonth() + 1) + '/' + x.getUTCDate() + '(' + '일월화수목금토'.charAt(x.getUTCDay()) + ')';
+  }
+  function timeText(t) { var h = +t.slice(0, 2); return h < 12 ? '오전 ' + h + '시' : h === 12 ? '낮 12시' : '오후 ' + (h - 12) + '시'; }
+  function slotOpen(d, h) {
+    var n = kst(), today = n.toISOString().slice(0, 10);
+    return d > today || (d === today && h * 60 >= n.getUTCHours() * 60 + n.getUTCMinutes() + 60);
+  }
+  function slotBtn(k, v, text, on, open) {
+    return '<button type="button" class="ssf-slot' + (on ? ' selected' : '') + '" data-k="' + k + '" data-v="' + v + '" aria-pressed="' + on + '"' + (open ? '' : ' disabled') + '>' + text + '</button>';
+  }
+  function drawVisit() {
+    document.getElementById('ssf-visit').classList.toggle('on', isVisit());
+    var days = '', times = '';
+    for (var i = 0; i < 12; i++) {
+      var d = new Date(kst().getTime() + i * 86400000).toISOString().slice(0, 10);
+      days += slotBtn('d', d, (i === 0 ? '오늘<br>' : i === 1 ? '내일<br>' : '') + dayText(d), visit.d === d, slotOpen(d, 19));
+    }
+    if (visit.d && visit.t && !slotOpen(visit.d, +visit.t.slice(0, 2))) visit.t = '';
+    for (var h = 11; h <= 19; h++) {
+      var t = h + ':00';
+      times += slotBtn('t', t, timeText(t), visit.t === t, !visit.d || slotOpen(visit.d, h));
+    }
+    document.getElementById('ssf-vdate').innerHTML = days;
+    document.getElementById('ssf-vtime').innerHTML = times;
+  }
+  document.getElementById('ssf-way').addEventListener('click', drawVisit);
+  document.getElementById('ssf-way').addEventListener('keydown', function () { setTimeout(drawVisit, 0); });
+  document.getElementById('ssf-visit').addEventListener('click', function (e) {
+    var b = e.target.closest('.ssf-slot');
+    if (!b || b.disabled) return;
+    var k = b.getAttribute('data-k'), v = b.getAttribute('data-v');
+    visit[k] = v;
+    drawVisit();
+    var again = document.querySelector('#ssf-visit [data-k="' + k + '"][data-v="' + v + '"]');
+    if (again) again.focus({ preventScroll: true });
+  });
 
   var phoneEl = document.getElementById('ssf-phone');
   phoneEl.addEventListener('input', function () {
@@ -175,6 +239,15 @@
     if (!items.length) { alert('궁금한 가전을 하나 이상 골라주세요.'); toField('ssf-items'); return; }
     if (!ask) { alert('원하시는 상담을 골라주세요.'); toField('ssf-ask'); return; }
     if (!when) { alert('구매 예정 시기를 골라주세요.'); toField('ssf-when'); return; }
+    var way = picked('ssf-way')[0] || '';
+    if (!way) { alert('상담 방법을 골라주세요.'); toField('ssf-way'); return; }
+    var visiting = isVisit();
+    if (visiting) {
+      if (!visit.d) { alert('방문하실 날짜를 골라주세요.'); toField('ssf-vdate'); return; }
+      if (visit.t && !slotOpen(visit.d, +visit.t.slice(0, 2))) drawVisit();
+      if (!visit.t) { alert('방문하실 시간을 골라주세요.'); toField('ssf-vtime'); return; }
+    }
+    var visitLabel = visiting ? dayText(visit.d) + ' ' + timeText(visit.t) : '';
     if (!privacy) { alert('개인정보 수집 및 이용에 동의해주세요.'); toField('ssf-privacy'); return; }
 
     var btn = document.getElementById('ssf-submit');
@@ -186,11 +259,11 @@
       inquiryType: KIND,
       customerName: name,
       phone: phone,
-      memo: '[' + KIND + '] 원하는 상담: ' + ask + ' · 구매 시기: ' + when + (memo ? '\n요청: ' + memo : ''),
+      memo: '[' + KIND + '] 원하는 상담: ' + ask + ' · 구매 시기: ' + when + ' · 상담 방법: ' + way + (visiting ? ' ' + visitLabel : '') + (memo ? '\n요청: ' + memo : ''),
       pageUrl: window.location.href,
       purchasePurpose: '',
       region: '',
-      contactMethod: '전화',
+      contactMethod: visiting ? '매장 방문 ' + visitLabel : '전화',
       referralSource: referral(),
       productCount: items.length,
       privacyConsent: '동의',
@@ -198,7 +271,10 @@
       diagSource: KIND,
       ssfItems: items,
       ssfAsk: ask,
-      ssfWhen: when
+      ssfWhen: when,
+      ssfWay: way,
+      visitDate: visiting ? visit.d : '',
+      visitTime: visiting ? visit.t : ''
     };
 
     fetch(GAS_URL, {
@@ -213,6 +289,7 @@
         ssf_items: items.join(', '),
         ssf_ask: ask,
         ssf_when: when,
+        ssf_way: way,
         marketing_consent: marketing,
         lead_is_senior: document.body.classList.contains('senior-mode')
       });
@@ -221,6 +298,10 @@
       if (h3) h3.textContent = PRE ? '사전예약이 접수되었습니다' : '문의 예약이 접수되었습니다';
       var sp = successView.querySelector('p');
       if (sp && PRE) sp.innerHTML = '행사 혜택이 확정되면 삼성스토어 시흥 담당자가 전화로 안내드리겠습니다.<br>전화 상담이 바로 필요하시면 <strong>1588-4861</strong>으로 언제든 전화 주세요.';
+      if (visiting) {
+        if (h3) h3.textContent = '방문 예약 신청이 접수되었습니다';
+        if (sp) sp.innerHTML = '희망 일시 <strong>' + visitLabel + '</strong><br>삼성스토어 시흥 담당자가 전화로 방문 시간을 확정해 드리겠습니다.<br>경기도 시흥시 서해안로1685번길 12 (대야동) · 문의 <strong>1588-4861</strong>';
+      }
       successView.style.display = 'block';
       document.getElementById('apply-form').scrollIntoView({ behavior: 'smooth', block: 'start' });
     }).catch(function () {
