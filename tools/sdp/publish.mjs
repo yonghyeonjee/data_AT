@@ -1,13 +1,13 @@
 /* 데이터센터에서 반영된 SDP 판을 받아 sdp/*.js 로 쓴다 (GitHub Actions sdp-publish.yml · mvp_245)
    + DPS 올인원구독모델(fn_sub_dps_export)·같은 판의 카드표·구독 혜택 정책(fn_sub_policy_export)으로 상품상세 구독탭 파일 sdp/sub/*.js 를 만든다 (mvp_246 · mvp_249)
    안전장치: DPS 최신 수집이 24시간 넘게 없거나, 모델 수가 직전 배포판(version.js 의 SUB_MODELS)보다 10% 넘게 줄거나 500 미만이면
-   구독탭 파일을 건드리지 않고(이전 판 유지) fn_sub_publish_log('sub_skipped') 로 남긴다. DPS 를 아예 못 받으면(mvp_249 전·장애) SDP 판 DATA 로 만든다
+   구독탭 파일을 건드리지 않고(이전 판 유지) fn_sub_publish_log('sub_skipped') 로 남긴다. 단 24시간이 넘었어도 배포판과 같은 수집분이면 바뀐 정책은 내보낸다. DPS 를 아예 못 받으면(mvp_249 전·장애) SDP 판 DATA 로 만든다
    SUPABASE_URL · SUPABASE_SERVICE_ROLE_KEY 가 있어야 한다. 바뀐 게 없으면 아무것도 안 쓰고 끝낸다.
    --deployed <ver> <sub_ver> [커밋] : 커밋·푸시가 끝난 뒤 fn_sdp_deployed · fn_sub_policy_deployed 로 알린다 */
 import fs from 'node:fs';
 import { createHash } from 'node:crypto';
 import { buildFiles } from './release_to_js.mjs';
-import { buildSubFiles } from '../sub/build_sub.mjs';
+import { buildSubFiles, dpsVer } from '../sub/build_sub.mjs';
 const URL_ = process.env.SUPABASE_URL, KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
 if (!URL_ || !KEY) { console.log('SUPABASE_URL · SUPABASE_SERVICE_ROLE_KEY 가 없어 건너뜁니다'); process.exit(0); }
 const rpc = async (fn, body) => {
@@ -46,15 +46,19 @@ catch (e) { console.log('DPS 수집분을 못 받았습니다 → SDP 판 DATA �
 const log = async (kind, ver, note) => { console.log(`[${kind}] ${note}`); try { await rpc('fn_sub_publish_log', { p_kind: kind, p_ver: ver, p_note: note }); } catch (e) { console.log('기록 실패:', e.message); } };
 const subCur = curVer('sdp/sub');
 const prevModels = fs.existsSync('sdp/sub/version.js') ? Number((fs.readFileSync('sdp/sub/version.js', 'utf8').match(/SUB_MODELS = (\d+)/) || [])[1]) || 0 : 0;
-let skip = '';
+let skip = '', polOnly = false;
 if (dps) {
   const ageH = (Date.now() - new Date(dps.fetched_at).getTime()) / 3600e3;
-  if (!(ageH < 24)) skip = `DPS 최신 수집이 ${isNaN(ageH) ? '없음' : Math.round(ageH) + '시간 전'} (${dps.fetched_at || '?'}) — 24시간 넘어 이전 판 유지`;
+  /* 요금표는 배포돼 있는 판과 같은 수집분인데 정책만 바뀐 경우 — 오래된 요금표를 새로 올리는 일이 아니므로 막지 않는다 (2026-12-30 · 1월 1일 0시 정책 전환) */
+  const live = fs.existsSync('sdp/sub/version.js') ? fs.readFileSync('sdp/sub/version.js', 'utf8') : '', liveOf = k => (live.match(new RegExp(k + ' = "([^"]*)"')) || [])[1] || '';
+  polOnly = !(ageH < 24) && !!policy?.ver && policy.ver !== liveOf('SUB_POLICY_VER') && !!liveOf('SUB_DPS_VER') && dpsVer(dps) === liveOf('SUB_DPS_VER');
+  if (polOnly) console.log(`DPS 수집 ${Math.round(ageH)}시간 전 — 요금표는 배포판과 같은 ${dpsVer(dps)} · 정책만 ${liveOf('SUB_POLICY_VER')} → ${policy.ver}`);
+  if (!(ageH < 24) && !polOnly) skip = `DPS 최신 수집이 ${isNaN(ageH) ? '없음' : Math.round(ageH) + '시간 전'} (${dps.fetched_at || '?'}) — 24시간 넘어 이전 판 유지`;
   else if (dps.models < 500) skip = `DPS 모델 ${dps.models}개 — 500 미만이라 이전 판 유지`;
   else if (prevModels && dps.models < prevModels * 0.9) skip = `DPS 모델 ${dps.models}개 — 직전 배포판 ${prevModels}개보다 10% 넘게 줄어 이전 판 유지`;
 }
 let subChanged = 0, subVer = subCur || '';
-if (skip) await log('sub_skipped', subCur || '', skip + ' (수집기 점검 필요 · 정책 변경도 다음 정상 수집 뒤에 반영됨)');
+if (skip) await log('sub_skipped', subCur || '', skip + ' (수집기 점검 필요)');
 else {
   // 화면 파일이 바뀌면 판 번호도 바뀌게 (상세페이지·구독센터는 ?v=판 번호 로 화면 파일을 부른다 — 안 바꾸면 캐시에 예전 화면이 남는다)
   const UI_FILES = ['sub_tab.js', 'sub_tab.css', 'sub_view.js', 'sub_view.css', 'sub_shop.js', 'sub_shop.css', 'sub_find.js', 'sub_find.css', 'sub_bundle.js', 'sub_bundle.css'];
