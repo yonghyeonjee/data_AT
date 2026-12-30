@@ -39,6 +39,8 @@ select coalesce(jsonb_agg(jsonb_build_object('phone', d.tel, 'name', d.name, 'ke
 $f$;
 revoke all on function ev.f_ssf_online_rows() from public, anon, authenticated;
 
+-- ── 2026-12-30 18:07 넣음(사용자 "지금 예약") : crm.sms_schedule id 37~55 · 19줄 · 4,201명 · 12/31 14:00 ~ 15:30 · 한 줄 250명 · created_by 'msg-session mvp_460' ──
+--   아래는 넣을 때 쓴 식의 원형(260 을 250 으로 · 순서 3 → 2 → 1 그룹 → 온라인 회원 · 이미 대기 중인 같은 캠페인 예약이 있으면 넣지 않는 조건을 붙였다).
 -- ── 보낼 때 (사용자 확인 뒤 · 12/31 14:00 예정) ──
 --   문구가 "D-1 · 내일 시작" 이라 12/31 에만 쓴다. 대상은 넣는 순간 고정된다 → 발송 직전에 넣는다.
 --   kind 'auto' + auto_live = 설정이 test 여도 실제로 나간다(mvp_455 와 같은 방식). 한 줄 260명 · 5분 간격 → 온라인 회원 16줄 약 80분.
