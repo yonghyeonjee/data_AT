@@ -1384,17 +1384,20 @@ window.SUB_SHOP_READY = true;
       else if (lev) lev.insertAdjacentHTML('beforebegin', lions);
     }
     /* OPEN 2주년 + 삼세페 배너 = QR 2개 판 (2026-12-28) — 그림은 deploy/banner/samsefe_gudok.jpg 를 같은 이름으로 바꿨고(사전예약 QR · 행운권 QR), 글·단추는 여기서 바꾼다.
-       고도몰에 올린 html 을 안 바꿔도 나온다 · 배너를 누르면 삼세페 사전예약 폼, [행운권 받기] 는 행운권 등록 화면 */
+       고도몰에 올린 html 을 안 바꿔도 나온다 · 배너를 누르면 삼세페 사전예약 폼, [행운권 받기] 는 행운권 등록 화면
+       2026-12-30 : 12/31 까지는 '사전예약', 1/1 부터는 '삼세페 진행 중 · 삼세페 상담'(상단 띠와 같은 기준 today · 같은 폼이 저절로 바뀜 · 그림 alt 는 1/1 부터 html 것 그대로) */
     (function () {
       var a = document.getElementById('ssSamsefe'); if (!a || a.getAttribute('data-ssf2')) return;
       a.setAttribute('data-ssf2', '1');
-      var pre = 'https://www.samsungsh.co.kr/main/html.php?htmid=service/SamSungSubscription.html&evt=samsefe&from=gudok&utm_source=gudok&utm_medium=banner&utm_campaign=2701_samsefe_sh&utm_content=home_banner_prereg';
+      var isPre = today <= '2026-12-31';
+      var pre = 'https://www.samsungsh.co.kr/main/html.php?htmid=service/SamSungSubscription.html&evt=samsefe&from=gudok&utm_source=gudok&utm_medium=banner&utm_campaign=2701_samsefe_sh&utm_content=home_banner_' + (isPre ? 'prereg' : 'consult');
       var lk = 'https://db.samsungat.co.kr/lucky/?utm_source=gudok&utm_medium=banner&utm_campaign=2701_samsefe_sh&utm_content=home_banner_qr2';
-      a.setAttribute('href', pre); a.setAttribute('data-cta', 'promo_samsefe_pre');
-      var im = a.querySelector('img'); if (im) im.setAttribute('alt', '삼성스토어 시흥 OPEN 2주년 + 삼성전자 세일 페스타 삼세페 - 사전예약 QR · 행운권 등록 QR · 1등 무선청소기 · 행운권 추첨 1월 31일');
+      a.setAttribute('href', pre); a.setAttribute('data-cta', isPre ? 'promo_samsefe_pre' : 'promo_samsefe_consult');
+      var im = a.querySelector('img'); if (im && isPre) im.setAttribute('alt', '삼성스토어 시흥 OPEN 2주년 + 삼성전자 세일 페스타 삼세페 - 사전예약 QR · 행운권 등록 QR · 1등 무선청소기 · 행운권 추첨 1월 31일');
       var cap = a.querySelector('.ss-promo-cap'); if (!cap) return;
-      cap.innerHTML = '<b>OPEN 2주년 + 1월 삼세페 · 사전예약 받는 중</b><p>지금 <em>사전예약</em>하고 <em>행운권</em>까지 한 번에 · 1등 무선청소기 · 행운권 추첨 1월 31일</p>' +
-        '<strong style="background:#ffd405;color:#1c1c28">사전예약 하기</strong><strong data-ssf-go="lucky" role="link" tabindex="0">🎁 행운권 받기</strong>';
+      cap.innerHTML = (isPre ? '<b>OPEN 2주년 + 1월 삼세페 · 사전예약 받는 중</b><p>지금 <em>사전예약</em>하고 <em>행운권</em>까지 한 번에 · 1등 무선청소기 · 행운권 추첨 1월 31일</p>'
+        : '<b>OPEN 2주년 + 삼세페 진행 중</b><p>지금 <em>상담</em> 받고 <em>행운권</em>까지 한 번에 · 1등 무선청소기 · 행운권 추첨 1월 31일</p>') +
+        '<strong style="background:#ffd405;color:#1c1c28">' + (isPre ? '사전예약 하기' : '삼세페 상담') + '</strong><strong data-ssf-go="lucky" role="link" tabindex="0">🎁 행운권 받기</strong>';
       if (!document.getElementById('ssSsf2Css')) { var st = document.createElement('style'); st.id = 'ssSsf2Css'; st.textContent = '@media (max-width:760px){#ssSamsefe .ss-promo-cap strong{width:auto;flex:1 1 0}}'; document.head.appendChild(st); }
       var s = cap.querySelector('[data-ssf-go]');
       var go = function (e) { e.preventDefault(); e.stopPropagation(); track('ss_click', { ss_cta: 'promo_samsefe_lucky' }); location.href = lk; };
