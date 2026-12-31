@@ -57,3 +57,31 @@ begin
          note = note || ' · 약도·전기차 추가 12-31'
    where id between 37 and 55 and status = 'pending';
 end $outer$;
+
+-- ── 같은 날 11:35 · 이어진 지시 "전기차 무료 충전 너무 아래에 있다 · 고객 혜택 안에 함께 있어야지" ──
+-- 맨 끝 줄 '전기차 무료 충전' 을 빼고, 위쪽 혜택 목록의 '④ 행운권 : …' 다음 줄에 '⑤ 전기차 : 무료 충전' (문구 5종 + 대기 예약 37~55 · DB 적용됨)
+-- 바꾼 뒤 md5(body): ssf_g1 2026ddc20760236a811accbb5d48e0de · ssf_g2 b0589cc8dbfc9b1d4a252c32d71fe168 · ssf_g3 e02fb280bdf95dd69847e50a6f376483
+--                    ssf_all 0bf4af9bb9d35f69c6affca949537b83 (1,573바이트) · ssf_dps_6m b56d43d3ed44a2d9f87256dcfc16fbe4 (1,617바이트)
+do $outer$
+declare
+  v_tail text := E'매일 10:30 ~ 20:00\n전기차 무료 충전';
+  v_cut  int  := length(E'\n전기차 무료 충전');
+  v_pat  text := '(④ 행운권 :[^\n]*\n)';
+  v_new  text := E'\\1⑤ 전기차 : 무료 충전\n';
+  n int; m int;
+begin
+  select count(*) into n from crm.sms_template
+   where code in ('ssf_g1','ssf_g2','ssf_g3','ssf_all','ssf_dps_6m')
+     and body like '%'||v_tail and position('⑤' in body) = 0;
+  if n <> 5 then raise exception '템플릿 지점 불일치 %', n; end if;
+  select count(*) into m from crm.sms_schedule
+   where id between 37 and 55 and status = 'pending' and send_at > now() + interval '20 minutes'
+     and body like '%'||v_tail and position('⑤' in body) = 0;
+  if m <> 19 then raise exception '예약 지점 불일치 %', m; end if;
+  update crm.sms_template
+     set body = regexp_replace(left(body, length(body) - v_cut), v_pat, v_new), updated_at = now()
+   where code in ('ssf_g1','ssf_g2','ssf_g3','ssf_all','ssf_dps_6m');
+  update crm.sms_schedule
+     set body = regexp_replace(left(body, length(body) - v_cut), v_pat, v_new)
+   where id between 37 and 55 and status = 'pending';
+end $outer$;
