@@ -223,9 +223,15 @@ def body_html(M, i, title, links, static_href):
     return crumb + head + table + rel
 
 
+STATIC_PRELOAD_JS = r'''/* 첫 로딩 줄이기 (2027-01-01) — 화면 파일(sub_shop.js)이 나중에 따로 찾는 곁 파일을 첫 묶음과 같이 받기 시작한다 (데이터센터에서 읽을 때만 · 주소가 같아야 다시 안 받는다) */
+(function(d){try{var s=d.currentScript,u=s&&s.src||'';if(!u||u.indexOf('?')>=0)return;var b=u.slice(0,u.lastIndexOf('/')+1);['sub_promo_amt.js','sub_store.js'].forEach(function(f){var l=d.createElement('link');l.rel='preload';l.as='script';l.href=b+f;d.head.appendChild(l);});}catch(e){}})(document);
+'''
+
+
 def static_js(models, path):
     """모델별 정적 페이지가 있는 모델 목록 — 구독센터 JS 가 링크를 정적 주소로 바꿀 때 쓴다 (없는 모델은 view.html?model=)"""
     s = '/* 구독센터 모델별 정적 페이지 목록 (tools/gudok/build_gudok.py · 직접 고치지 마세요) */\nwindow.SUB_STATIC={"m":"%s"};\n' % ' '.join(models)
+    s += STATIC_PRELOAD_JS   # 첫 로딩 줄이기 (2027-01-01) — 곁 파일을 첫 묶음과 같이 받기 시작
     with open(path, 'w', encoding='utf-8', newline='\n') as f:
         f.write(s)
 

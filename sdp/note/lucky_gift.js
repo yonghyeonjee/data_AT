@@ -151,7 +151,10 @@
       el.style.bottom = Math.round(vh - top + 12) + 'px';
       place();
     }
-    fit(); window.addEventListener('resize', fit); window.addEventListener('scroll', fit, { passive: true });
+    /* 2027-01-01 구독센터 버벅임 — 스크롤 이벤트마다(1초에 수십 번) 자리 재기 + 쓰기를 되풀이하던 것을 한 프레임에 한 번으로 모은다 */
+    var fitQ = false, fitNow = fit, raf = window.requestAnimationFrame || function (f) { return setTimeout(f, 16); };
+    fit = function () { if (fitQ) return; fitQ = true; raf(function () { fitQ = false; fitNow(); }); };
+    fitNow(); window.addEventListener('resize', fit); window.addEventListener('scroll', fit, { passive: true });
     document.addEventListener('click', function () { setTimeout(fit, 350); }); setInterval(fit, 1200);
     // 메뉴 단추가 나타나거나 자리를 옮기면 바로 다시 잰다 (맨 위로 단추 · 구독센터 문의 바에 밀리는 단추)
     document.addEventListener('transitionend', function (e) { if (!el.contains(e.target)) fit(); }, true);
