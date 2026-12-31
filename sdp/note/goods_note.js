@@ -9,6 +9,8 @@
    ※ 문구는 글자로만 넣는다(HTML 무시). 줄바꿈 그대로 · **굵게** 는 강조색 굵은 글씨
    - 강조 상자 (2026-12-31): 제목을 ★ 로 시작하면(★ 는 화면에 안 나옴) 굵은 테두리 · 큰 글씨 · 형광펜 강조 · 넓은 버튼으로 그린다
    - 한 줄 안내 (2027-01-01 "너무 길어 1줄로 · 색상도 혼자 영역차지가 너무 커"): 제목이 ★ 로 시작하고 본문이 비어 있으면 상자 대신 얇은 한 줄(제목 + 작은 단추 · 줄 전체가 링크)로 그린다 · 제목 안 !!글자!! 는 빨간 굵은 글씨 · 긴 제목은 말줄임
+   - 더보기 (2027-01-01 "아니면 더보기로 늘릴 수 있게 하자"): ★ 제목 + 본문이 있으면 한 줄(제목 + [더보기 ▾])로 접어 두고, 누르면 본문 · 단추가 펼쳐진다([접기 ▴])
+     · ★ 문구가 여러 개여도 하나로 묶지 않는다(2027-01-01 "두개 하나로 묶지마") — 문구마다 한 줄 · 각자 더보기 · 예전 큰 강조 상자는 제목을 ★★ 로 시작
    - 버튼 주소에 {goodsNo} · {name} · {model} 을 적으면 보고 있는 상품의 번호 · 상품명 · 모델번호로 바뀐다 (문의 폼에 상품 정보를 넘길 때) */
 (function () {
   'use strict';
@@ -62,9 +64,15 @@
     '.gnote-one-t strong{color:#d43f3f;font-weight:800}' +
     '.gnote-one-b{flex:none;padding:6px 11px;border-radius:6px;background:#1757a6;color:#fff;font-size:13px;font-weight:700;line-height:1.3;white-space:nowrap}' +
     '.gnote-one-b.kakao{background:#FEE500;color:#191919}.gnote-one-b.line{background:#fff;color:#1757a6;box-shadow:inset 0 0 0 1px #1757a6}' +
+    'button.gnote-one{width:100%;margin:0;border:0;border-radius:0;background:none;font:inherit;text-align:left;cursor:pointer;-webkit-appearance:none;appearance:none;padding-right:12px;-webkit-tap-highlight-color:transparent}' +
+    '.gnote-one-m{flex:none;color:#1757a6;font-size:12.5px;font-weight:700;white-space:nowrap}' +
+    '.gnote-one-m:after{content:"더보기 ▾"}.gnote.one.open .gnote-one-m:after{content:"접기 ▴"}' +
+    '.gnote.one.open .gnote-one-t{white-space:normal}' +
+    '.gnote-one-x{display:none;padding:0 12px 12px}.gnote.one.open .gnote-one-x{display:block}' +
+    '.gnote-one-i{font-size:13.5px;line-height:1.55;color:#333}' +
     '.gnote-ssf{display:inline-block;margin:0 0 6px;padding:2px 9px;border-radius:999px;background:#eaf7d9;color:#2c6e1a;font-size:12px;font-weight:700}' +
     '.gnote-test{position:absolute;top:6px;right:8px;padding:1px 6px;border-radius:3px;background:#ff8a00;color:#fff;font-size:11px;font-weight:700}' +
-    '@media (max-width:767px){.gnote{padding:13px 15px;font-size:13px}.gnote.plain{padding:0}.gnote-title{font-size:15px}.gnote-btn{font-size:13px}.gnote-small{font-size:12px}.gnote.point{padding:11px 12px;font-size:13px}.gnote.point .gnote-title{font-size:15px}.gnote.point .gnote-btn{font-size:13.5px;padding:8px 10px}.gnote.point.one{font-size:13px}.gnote-one{gap:6px;padding:4px 5px 4px 10px}.gnote-one-b{font-size:12.5px;padding:6px 9px}}';
+    '@media (max-width:767px){.gnote{padding:13px 15px;font-size:13px}.gnote.plain{padding:0}.gnote-title{font-size:15px}.gnote-btn{font-size:13px}.gnote-small{font-size:12px}.gnote.point{padding:11px 12px;font-size:13px}.gnote.point .gnote-title{font-size:15px}.gnote.point .gnote-btn{font-size:13.5px;padding:8px 10px}.gnote.point.one{font-size:13px}.gnote-one{gap:6px;padding:4px 5px 4px 10px}.gnote-one-b{font-size:12.5px;padding:6px 9px}button.gnote-one{padding-right:10px}.gnote-one-t{font-size:12.5px;letter-spacing:-.5px}.gnote.one.open .gnote-one-t{font-size:13px;letter-spacing:0}.gnote-one-m{font-size:12px}.gnote-one-x{padding:0 10px 11px}.gnote-one-i{font-size:13px}}';
 
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function safeUrl(u) { u = String(u || '').trim(); return /^(https?:\/\/|tel:|\/)/i.test(u) ? u : ''; }
@@ -85,6 +93,7 @@
   function ssfNow() { var n = Date.now(); return /[?&]ssfpop=on(&|$)/.test(location.search) || (n >= Date.parse('2027-01-01T00:00:00+09:00') && n < Date.parse('2027-02-16T00:00:00+09:00')); }
   function addCss(doc) {
     doc = doc || document;
+    bind(doc);
     if (doc.getElementById('gnoteCss')) return;
     var st = doc.createElement('style'); st.id = 'gnoteCss'; st.textContent = CSS; (doc.head || doc.documentElement).appendChild(st);
   }
@@ -101,17 +110,26 @@
     }).join('');
     var url = fillUrl(safeUrl(n.url)), ext = /^https?:/i.test(url) && url.indexOf(location.host) < 0;
     var img = /^https:\/\//i.test(String(n.img || '')) ? String(n.img) : '';
-    var point = /^\s*★/.test(String(n.title || '')) && n.tone !== 'plain';   // 제목이 ★ 로 시작 = 강조 상자
-    var title = String(n.title || '').replace(/^\s*★\s*/, '');
+    var point = /^\s*★/.test(String(n.title || '')) && n.tone !== 'plain';   // 제목이 ★ 로 시작 = 한 줄 안내(본문 있으면 더보기) · ★★ = 큰 강조 상자
+    var big = /^\s*★\s*★/.test(String(n.title || ''));
+    var title = String(n.title || '').replace(/^\s*(★\s*)+/, '');
     var imgHtml = img ? '<img class="gnote-img" src="' + esc(img) + '" alt="' + esc(title) + '">' : '';
     if (imgHtml && url && !n.btn) imgHtml = '<a href="' + esc(url) + '"' + (ext ? ' target="_blank" rel="noopener noreferrer"' : '') + '>' + imgHtml + '</a>';
-    /* 한 줄 안내 — ★ 제목 + 본문 없음 (그림 없음) */
-    if (point && !String(n.body || '').trim() && !img) {
+    /* 한 줄 안내 — ★ 제목 (그림 없음 · ★★ 는 아래 큰 상자) : 본문이 있으면 [더보기]로 펼침 · 없으면 줄 전체가 링크 */
+    if (point && !big && !img) {
       var tt = esc(title).replace(/!!(.+?)!!/g, '<strong>$1</strong>').replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+      var testTag = n.test ? '<span class="gnote-test" title="상태가 test라 주소에 gnote=on 이 있을 때만 보입니다">test</span>' : '';
+      var linkAttr = url ? ' href="' + esc(url) + '"' + (ext ? ' target="_blank" rel="noopener noreferrer"' : '') : '';
+      if (String(n.body || '').trim()) {
+        return '<div class="gnote point one" data-gnote="' + esc(n.id || '') + '">' + testTag +
+          '<button type="button" class="gnote-one" aria-expanded="false"><span class="gnote-one-t">' + tt + '</span><span class="gnote-one-m"></span></button>' +
+          '<div class="gnote-one-x"><div class="gnote-one-i"><div class="gnote-body">' + body + '</div>' +
+          (n.btn && url ? '<div><a class="gnote-btn ' + esc(n.btnTone || 'blue') + '"' + linkAttr + '>' + esc(n.btn) + '</a></div>' : '') +
+          '</div></div></div>';
+      }
       var inner = '<span class="gnote-one-t">' + tt + '</span>' + (n.btn && url ? '<span class="gnote-one-b ' + esc(n.btnTone || 'blue') + '">' + esc(n.btn) + '</span>' : '');
-      return '<div class="gnote point one" data-gnote="' + esc(n.id || '') + '">' +
-        (n.test ? '<span class="gnote-test" title="상태가 test라 주소에 gnote=on 이 있을 때만 보입니다">test</span>' : '') +
-        (url ? '<a class="gnote-one" href="' + esc(url) + '"' + (ext ? ' target="_blank" rel="noopener noreferrer"' : '') + ' title="' + esc(title.replace(/!!|\*\*/g, '')) + '">' + inner + '</a>' : '<div class="gnote-one">' + inner + '</div>') +
+      return '<div class="gnote point one" data-gnote="' + esc(n.id || '') + '">' + testTag +
+        (url ? '<a class="gnote-one"' + linkAttr + ' title="' + esc(title.replace(/!!|\*\*/g, '')) + '">' + inner + '</a>' : '<div class="gnote-one">' + inner + '</div>') +
         '</div>';
     }
     return '<div class="gnote' + (n.tone === 'plain' ? ' plain' : '') + (point ? ' point' : '') + '" data-gnote="' + esc(n.id || '') + '" style="background:' + t.bg + ';border-color:' + t.line + '">' +
@@ -134,6 +152,16 @@
     else if (how === 'prepend') el.insertBefore(box, el.firstChild);
     else el.appendChild(box);
     return box;
+  }
+  // [더보기] · [접기] — 문서에 한 번만 건다
+  function bind(doc) {
+    if (doc.__gnoteBind) return; doc.__gnoteBind = 1;
+    doc.addEventListener('click', function (e) {
+      var b = e.target && e.target.closest ? e.target.closest('button.gnote-one') : null; if (!b) return;
+      var box = b.parentNode, on = !/(^|\s)open(\s|$)/.test(box.className);
+      box.className = box.className.replace(/(^|\s)open(?=\s|$)/g, '') + (on ? ' open' : '');
+      b.setAttribute('aria-expanded', on ? 'true' : 'false');
+    });
   }
   // 위치의 후보 중 페이지에 있는 첫 요소 → [요소, 넣는 법] (없으면 가격 아래 → 상품명 영역 끝) · CFG.anchors[pos] = [선택자, 넣는 법] 이 먼저
   function target(pos, root) {
