@@ -1,6 +1,6 @@
 /* ===== SDP 구독 계산기 데이터 — 본사 할인/포인트 정책 + 제도 명칭 | 버전 1103 | 변수: POLICY_LABELS, WATER_POLICY, POINT_TABLE, WATER_POINTS, BEST_POINT_TABLE, WEDDING_POINT_TABLE, SUPPORT_CFG, SUPPORT_POINT_TABLE ===== */
 /*   1103 갱신: POINT_TABLE 11월 순수구독료 기준 · 웨딩 포인트는 11월 파일에 없어 비움 · 구독료 지원 포인트(10/31 종료) active=false · 나머지는 1021 판 값 유지 */
-/*   데이터센터 배포판 261103-1 (db.samsungat.co.kr/sdp · 원본은 데이터센터 sdp.release — 이 파일을 직접 고치지 마세요) */
+/*   데이터센터 배포판 261231-1 (db.samsungat.co.kr/sdp · 원본은 데이터센터 sdp.release — 이 파일을 직접 고치지 마세요) */
 var POLICY_LABELS = {
   "subDisc": "구독료 할인",
   "multiDisc": "다품목 구독 할인",

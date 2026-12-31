@@ -12,7 +12,7 @@ begin
       E'/* ===== SDP 구독 계산기 데이터 — 카드사 청구할인 혜택 | 버전 2701 | 변수: CARD ===== */\n/*   2701 갱신: 광주은행BC 월 6,000원 프로모션 종료(기본 금액만) · 나머지 카드는 1103 과 같음 */\n'::text)) else f end order by o)
     into fs from jsonb_array_elements(p->'files') with ordinality t(f, o);
   r := core.f_sdp_save(jsonb_build_object('ver', '261231-1', 'note', '1월 제휴카드 — 광주은행BC 프로모션 종료', 'files', fs), 'mvp_462', true);
-  if jsonb_array_length(r->'diff'->'vars_changed') <> 1 then raise exception '카드표 말고 다른 것도 바뀝니다: %', r; end if;
+  if (r->'diff'->>'vars_changed')::int is distinct from 1 then raise exception '카드표 말고 다른 것도 바뀝니다: %', r; end if;
 end $$;
 -- ② 유의사항 문구
 select sub.f_card_save(jsonb_build_object('card', '광주은행BC', 'note', '2026-12-31 본사 1월 자료 기준',
