@@ -6,7 +6,9 @@
    - 상태 test 인 문구는 주소에 gnote=on 이 붙은 사람만 본다 (예: …goods_view.php?goodsNo=123&gnote=on)
    - 위치 pos → 스킨 요소 (공통: 가격 아래 .price-box · 네이버페이 위 .pay_box — 두 몰 스킨에 다 있다 / 디자인북 스킨 기준 · CFG.anchors 로 바꿀 수 있다 · 요소가 없으면 가격 아래 → 상품명 영역 끝)
    - 매장 화면 미리보기도 이 파일의 GoodsNote.html / GoodsNote.place 를 그대로 쓴다 (CFG.auto === false 면 데이터를 부르지 않음)
-   ※ 문구는 글자로만 넣는다(HTML 무시). 줄바꿈 그대로 · **굵게** 는 강조색 굵은 글씨 */
+   ※ 문구는 글자로만 넣는다(HTML 무시). 줄바꿈 그대로 · **굵게** 는 강조색 굵은 글씨
+   - 강조 상자 (2026-12-31): 제목을 ★ 로 시작하면(★ 는 화면에 안 나옴) 굵은 테두리 · 큰 글씨 · 형광펜 강조 · 넓은 버튼으로 그린다
+   - 버튼 주소에 {goodsNo} · {name} · {model} 을 적으면 보고 있는 상품의 번호 · 상품명 · 모델번호로 바뀐다 (문의 폼에 상품 정보를 넘길 때) */
 (function () {
   'use strict';
   var C = window.GOODS_NOTE_CONFIG || {};
@@ -49,11 +51,28 @@
     '.gnote-btn.kakao{background:#FEE500;color:#191919!important}' +
     '.gnote-btn.blue{background:#1757a6;color:#fff!important}' +
     '.gnote-btn.line{background:#fff;color:#1757a6!important;border:1px solid #1757a6}' +
+    '.gnote.point{border-width:2px;border-color:#f5a300!important;background:#fff6d6!important;padding:18px 20px;font-size:15px;box-shadow:0 3px 12px rgba(245,163,0,.20)}' +
+    '.gnote.point .gnote-title{font-size:19px;color:#111;margin-bottom:6px}' +
+    '.gnote.point .gnote-body strong{font-size:1.12em;padding:0 2px;background:linear-gradient(transparent 55%,#ffd84d 55%)}' +
+    '.gnote.point .gnote-btn{display:block;margin-top:13px;padding:13px 16px;border-radius:8px;font-size:15.5px;text-align:center}' +
     '.gnote-test{position:absolute;top:6px;right:8px;padding:1px 6px;border-radius:3px;background:#ff8a00;color:#fff;font-size:11px;font-weight:700}' +
-    '@media (max-width:767px){.gnote{padding:13px 15px;font-size:13px}.gnote.plain{padding:0}.gnote-title{font-size:15px}.gnote-btn{font-size:13px}.gnote-small{font-size:12px}}';
+    '@media (max-width:767px){.gnote{padding:13px 15px;font-size:13px}.gnote.plain{padding:0}.gnote-title{font-size:15px}.gnote-btn{font-size:13px}.gnote-small{font-size:12px}.gnote.point{padding:15px 15px;font-size:14px}.gnote.point .gnote-title{font-size:17px}.gnote.point .gnote-btn{font-size:15px}}';
 
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function safeUrl(u) { u = String(u || '').trim(); return /^(https?:\/\/|tel:|\/)/i.test(u) ? u : ''; }
+  // 버튼 주소의 {goodsNo} · {name} · {model} → 지금 보고 있는 상품 값 (없으면 빈칸)
+  function pageInfo() {
+    var h = document.querySelector('.item_detail_tit h3') || document.querySelector('.detail_info_top h3');
+    var og = document.querySelector('meta[property="og:title"]');
+    var name = String(C.name || (h && h.textContent) || (og && og.content) || '').replace(/\s+/g, ' ').replace(/^\s+|\s+$/g, '').slice(0, 90);
+    var ms = []; try { ms = modelsOnPage(); } catch (e) { }
+    return { goodsNo: goodsOnPage() || '', name: name, model: ms[0] || '' };
+  }
+  function fillUrl(u) {
+    if (!u || u.indexOf('{') < 0) return u;
+    var p = pageInfo();
+    return u.replace(/\{(goodsNo|name|model)\}/g, function (_, k) { return encodeURIComponent(p[k] || ''); });
+  }
   function addCss(doc) {
     doc = doc || document;
     if (doc.getElementById('gnoteCss')) return;
@@ -70,13 +89,15 @@
       if (/^\s*~/.test(line)) h = h.replace(/^\s*~\s?/, '');
       return '<div class="' + (small ? 'gnote-small' : 'gnote-line') + '">' + (h || '&nbsp;') + '</div>';
     }).join('');
-    var url = safeUrl(n.url), ext = /^https?:/i.test(url) && url.indexOf(location.host) < 0;
+    var url = fillUrl(safeUrl(n.url)), ext = /^https?:/i.test(url) && url.indexOf(location.host) < 0;
     var img = /^https:\/\//i.test(String(n.img || '')) ? String(n.img) : '';
-    var imgHtml = img ? '<img class="gnote-img" src="' + esc(img) + '" alt="' + esc(n.title || '') + '">' : '';
+    var point = /^\s*★/.test(String(n.title || '')) && n.tone !== 'plain';   // 제목이 ★ 로 시작 = 강조 상자
+    var title = String(n.title || '').replace(/^\s*★\s*/, '');
+    var imgHtml = img ? '<img class="gnote-img" src="' + esc(img) + '" alt="' + esc(title) + '">' : '';
     if (imgHtml && url && !n.btn) imgHtml = '<a href="' + esc(url) + '"' + (ext ? ' target="_blank" rel="noopener noreferrer"' : '') + '>' + imgHtml + '</a>';
-    return '<div class="gnote' + (n.tone === 'plain' ? ' plain' : '') + '" data-gnote="' + esc(n.id || '') + '" style="background:' + t.bg + ';border-color:' + t.line + '">' +
+    return '<div class="gnote' + (n.tone === 'plain' ? ' plain' : '') + (point ? ' point' : '') + '" data-gnote="' + esc(n.id || '') + '" style="background:' + t.bg + ';border-color:' + t.line + '">' +
       (n.test ? '<span class="gnote-test" title="상태가 test라 주소에 gnote=on 이 있을 때만 보입니다">test</span>' : '') +
-      (n.title && n.tone !== 'plain' ? '<strong class="gnote-title">' + esc(n.title) + '</strong>' : '') +
+      (title && n.tone !== 'plain' ? '<strong class="gnote-title">' + esc(title) + '</strong>' : '') +
       imgHtml +
       (String(n.body || '').trim() ? '<div class="gnote-body">' + body + '</div>' : '') +
       (n.btn && url ? '<div><a class="gnote-btn ' + esc(n.btnTone || 'kakao') + '" href="' + esc(url) + '"' + (ext ? ' target="_blank" rel="noopener noreferrer"' : '') + '>' + esc(n.btn) + '</a></div>' : '') +

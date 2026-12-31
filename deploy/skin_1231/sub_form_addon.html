@@ -1,0 +1,168 @@
+<!-- 가망 고객 추가 할인 문의 전용 분기 스크립트 (evt=addon) · SUB v1.8.0 / 2026-12-31
+     · 상품 상세 안내 문구의 [추가 할인 문의하기] 단추로 들어온다 — 상품 정보(pg 상품번호 · pn 상품명 · pm 모델번호)는 주소로 받아 그대로 싣고, 고객은 성함 · 휴대전화만 적는다
+     · 구독 GAS 로 접수 (inquiryType: 가망 고객 추가 할인 문의) → 잔디 카드 '가망 고객 추가 할인 문의' -->
+<script>
+(function () {
+  function getParam(name) {
+    var m = window.location.href.match(new RegExp('[?&]' + name + '=([^&#]+)'));
+    if (!m) return null;
+    try { return decodeURIComponent(m[1].replace(/\+/g, ' ')); } catch (e) { return m[1]; }
+  }
+  if (getParam('evt') !== 'addon') return;
+
+  var GAS_URL = 'https://script.google.com/macros/s/AKfycbwqIrMBkK9ujBAKkH3ONO95-BYVt_SeQwNVWPuPfqGrfLYlhrpuP9xUalf1TGcsv3s2/exec';
+  var KIND = '가망 고객 추가 할인 문의';
+  function clean(v, max) {
+    v = String(v == null ? '' : v).replace(/[\u0000-\u001f<>]/g, ' ').replace(/\s+/g, ' ').replace(/^\s+|\s+$/g, '');
+    if (/^\{.*\}$/.test(v)) v = '';                       /* 채워지지 않은 자리표시 */
+    return v.slice(0, max);
+  }
+  var G = {
+    no: String(getParam('pg') || '').replace(/[^0-9]/g, '').slice(0, 12),
+    name: clean(getParam('pn'), 90),
+    model: clean(getParam('pm'), 40)
+  };
+  var gLabel = G.name || G.model || '';
+  window.SAM_FORM_MODE = KIND;
+  document.title = '추가 할인 문의 | 삼성스토어 시흥';
+
+  var q = function (s) { return document.querySelector('#samsung-sub-page ' + s); };
+  function setHero() {
+    if (q('.hero-badge')) q('.hero-badge').textContent = '💬 추가 할인 문의 접수중';
+    if (q('.hero h1')) q('.hero h1').innerHTML = '상담 완료(고객 등록) 후<br><em>추가 할인</em>까지 확인하세요';
+    if (q('.hero p')) q('.hero p').textContent = '성함과 연락처만 남기시면 담당 프로가 연락드립니다';
+  }
+  setHero();
+  if (q('.hero-period')) q('.hero-period').style.display = 'none';
+  if (typeof window.applySeniorMode === 'function') {
+    var origApply = window.applySeniorMode;
+    window.applySeniorMode = function (s) { origApply(s); setHero(); };
+  }
+
+  ['.benefit-acc', '.accordion-section', '.subscription_goods_wrap'].forEach(function (sel) {
+    var el = document.querySelector(sel);
+    if (el) el.style.display = 'none';
+  });
+
+  var st = document.createElement('style');
+  st.textContent =
+    '#addon-view .addon-goods { background: #f1f6ff; border: 1px solid #d6e4ff; border-radius: 12px; padding: 13px 15px; margin: 14px 0 18px; line-height: 1.55; word-break: keep-all; }' +
+    '#addon-view .addon-goods .lb { display: block; font-size: 12.5px; font-weight: 700; color: #0b3fb8; margin-bottom: 3px; }' +
+    '#addon-view .addon-goods strong { display: block; font-size: 15.5px; color: #111; font-weight: 700; }' +
+    '#addon-view .addon-goods .md { display: block; font-size: 13px; color: #5a6472; margin-top: 2px; }' +
+    '#addon-view .f-consent + .f-consent { margin-top: -8px; }' +
+    'body.senior-mode #addon-view .addon-goods strong { font-size: 18px; }' +
+    'body.senior-mode #addon-view .addon-goods .lb, body.senior-mode #addon-view .addon-goods .md { font-size: 15px; }';
+  document.head.appendChild(st);
+
+  var formView = document.getElementById('form-view');
+  var successView = document.getElementById('success-view');
+  if (!formView) return;
+  formView.style.display = 'none';
+
+  var view = document.createElement('div');
+  view.id = 'addon-view';
+  view.innerHTML =
+    '<div class="form-card-title">💬 추가 할인 문의</div>' +
+    '<div class="form-card-desc">성함과 연락처만 남겨 주세요. 상담 완료(고객 등록) 후 받으실 수 있는 추가 할인을 담당 프로가 안내해 드립니다.</div>' +
+    '<form id="addon-form" novalidate>' +
+      '<div class="addon-goods"><span class="lb">문의 상품</span><strong id="a-gname"></strong><span class="md" id="a-gmodel"></span></div>' +
+      '<div class="f-field"><label class="f-label" for="a-name">1. 성함 <span class="f-req">*</span></label>' +
+        '<input type="text" id="a-name" class="f-input" placeholder="이름을 적어주세요 (예: 홍길동)" autocomplete="name"></div>' +
+      '<div class="f-field"><label class="f-label" for="a-phone">2. 휴대전화 <span class="f-req">*</span></label>' +
+        '<input type="tel" id="a-phone" class="f-input" placeholder="010-0000-0000" inputmode="numeric" maxlength="13" autocomplete="tel"></div>' +
+      '<div class="f-consent"><label class="f-checkbox"><input type="checkbox" id="a-privacy">' +
+        '<span>[필수] 개인정보 수집 및 이용에 동의합니다 <span class="f-req">*</span></span></label>' +
+        '<p class="f-consent-desc">수집항목: 이름, 연락처, 문의 상품 / 목적: 문의 확인 및 상담 연락 / 보유기간: 상담 완료 후 6개월</p></div>' +
+      '<div class="f-consent"><label class="f-checkbox"><input type="checkbox" id="a-marketing">' +
+        '<span>[선택] 마케팅 정보 수신에 동의합니다</span></label>' +
+        '<p class="f-consent-desc">수집항목: 이름, 연락처 / 목적: 신제품·이벤트·혜택 안내(문자·전화·카카오톡) / 보유기간: 동의 철회 시까지 · 미동의해도 문의 접수는 가능합니다</p></div>' +
+      '<button type="submit" id="a-submit" class="f-submit">추가 할인 문의하기</button>' +
+    '</form>';
+  formView.parentNode.insertBefore(view, successView);
+
+  document.getElementById('a-gname').textContent = gLabel || '상담 때 원하시는 제품을 알려 주세요';
+  var mdEl = document.getElementById('a-gmodel');
+  if (G.model && G.name && G.name.indexOf(G.model) < 0) mdEl.textContent = '모델 ' + G.model; else mdEl.style.display = 'none';
+
+  var phoneEl = document.getElementById('a-phone');
+  phoneEl.addEventListener('input', function () {
+    if (window.samSubFormatPhone) window.samSubFormatPhone(phoneEl);
+  });
+
+  function referral() {
+    var p = new URLSearchParams(window.location.search);
+    var src = [p.get('utm_source'), p.get('utm_medium'), p.get('utm_campaign')].filter(Boolean).join('/');
+    if (src) return src;
+    return '시흥몰 상품 상세 안내 문구';
+  }
+
+  document.getElementById('addon-form').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var name = document.getElementById('a-name').value.trim();
+    var phone = phoneEl.value.trim();
+    var privacy = document.getElementById('a-privacy').checked;
+    var marketing = document.getElementById('a-marketing').checked;
+
+    if (!name) { alert('성함을 입력해주세요.'); document.getElementById('a-name').focus(); return; }
+    var phoneErr = window.samSubPhoneCheck ? window.samSubPhoneCheck(phone, false) : '';
+    if (phoneErr) { window.samSubPhoneNotice(phoneErr, phoneEl); return; }
+    if (!/^01[016789]\d{7,8}$/.test(phone.replace(/[^0-9]/g, ''))) {
+      alert('휴대폰 번호를 정확히 입력해주세요. (예: 010-1234-5678)'); phoneEl.focus(); return;
+    }
+    if (!privacy) { alert('개인정보 수집 및 이용에 동의해주세요.'); return; }
+
+    var btn = document.getElementById('a-submit');
+    btn.disabled = true; btn.textContent = '접수 중입니다...';
+
+    var memo = '[' + KIND + '] 상품: ' + (gLabel || '미지정') +
+      (G.model && G.name && G.name.indexOf(G.model) < 0 ? ' (' + G.model + ')' : '') +
+      (G.no ? ' · 상품번호 ' + G.no + ' · https://www.samsungsh.co.kr/goods/goods_view.php?goodsNo=' + G.no : '');
+    var data = {
+      modelName: gLabel,
+      inquiryType: KIND,
+      customerName: name,
+      phone: phone,
+      memo: memo,
+      pageUrl: window.location.href,
+      purchasePurpose: '기타',
+      region: '',
+      contactMethod: '전화',
+      referralSource: referral(),
+      productCount: gLabel ? 1 : 0,
+      privacyConsent: '동의',
+      marketingConsent: marketing ? '동의' : '미동의',
+      diagSource: '추가할인문의'
+    };
+
+    fetch(GAS_URL, {
+      method: 'POST', mode: 'no-cors',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(data)
+    }).then(function () {
+      window.dataLayer = window.dataLayer || [];
+      window.dataLayer.push({
+        event: 'addon_inquiry_submit',
+        inquiry_type: KIND,
+        goods_no: G.no,
+        marketing_consent: marketing,
+        lead_is_senior: document.body.classList.contains('senior-mode')
+      });
+      view.style.display = 'none';
+      var h3 = successView.querySelector('h3');
+      if (h3) h3.textContent = '추가 할인 문의가 접수되었습니다';
+      successView.style.display = 'block';
+      document.getElementById('apply-form').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }).catch(function () {
+      btn.disabled = false; btn.textContent = '추가 할인 문의하기';
+      alert('일시적인 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.');
+    });
+  });
+
+  setTimeout(function () {
+    var target = document.getElementById('apply-form');
+    if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, 350);
+})();
+</script>
+
