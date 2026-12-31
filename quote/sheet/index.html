@@ -451,6 +451,7 @@ var NAMECARDS = [];
     + '.q-pay-grid .k{font-size:9.5px;color:#555;margin-bottom:2px;line-height:1.3;word-break:keep-all;}'
     + '.q-pay-grid .v{font-size:15px;font-weight:800;color:#1A1D24;font-variant-numeric:tabular-nums;letter-spacing:-.3px;white-space:nowrap;}'
     + '.q-pay-grid .v.minus{color:#D95C1A;}'
+    + '.q-modetabs{display:flex;align-items:center;gap:6px;margin:0 0 10px;flex-wrap:wrap;}.q-modetabs button{border:1.5px solid #C9D5EA;background:#fff;color:#2A4E86;border-radius:9px;padding:9px 16px;font-size:13.5px;font-weight:800;cursor:pointer;min-height:40px;font-family:inherit;}.q-modetabs button.on{background:#1A4FA0;border-color:#1A4FA0;color:#fff;}.q-modetabs .h{font-size:11.5px;color:#5A6B85;margin-left:4px;}.q-man-md th{width:13%;white-space:nowrap;} .q-man-md td{text-align:left !important;word-break:break-all;}.q-man .q-pay-h{flex-wrap:wrap;} .q-man-pd{background:rgba(255,255,255,.18);border-radius:6px;padding:1px 8px;font-weight:800;white-space:nowrap;}.q-man-lb{font-weight:600;font-size:.92em;opacity:.95;}.q-mn{width:46px;border:1.5px solid #E3B60C;border-radius:6px;background:#FFF9CC;color:#111;font-weight:800;font-size:13px;text-align:center;padding:3px 2px;margin:0 3px;font-family:inherit;}.q-man-lbrow{background:#F4F8FF;padding:5px 8px;border-bottom:1px solid #C9D4E6;}.q-man .q-pay-grid .k .s{font-weight:500;color:#666;}.q-man .q-pay-grid .c.big .sub{white-space:normal;}@media (max-width:640px){.q-pages.editing .q-man .q-pay-grid .c.big{grid-column:1/-1;} .q-pages.editing .q-man.l .q-pay-grid{grid-template-columns:1fr !important;} .q-pages.editing .q-mn{width:54px;padding:7px 2px;font-size:16px;} .q-pages.editing .q-man .q-x{padding:6px 10px;font-size:11px;} .q-modetabs button{flex:1;padding:9px 8px;} .q-modetabs .h{width:100%;margin:0;}}'   /* 구독가 전체 수동 (2026-12-31) */
     + '.q-pay-half{display:grid;grid-template-columns:1.5fr 1fr 1fr 1fr 1.3fr;gap:1px;background:#BFE3CF;border-top:2px solid #1E7A4C;}.q-pay-half>div{background:#F3FBF6;padding:5px 10px;min-width:0;text-align:right;}.q-pay-half .hk{text-align:left;display:flex;flex-direction:column;justify-content:center;}.q-pay-half .hk b{font-size:11.5px;color:#14603B;letter-spacing:-.3px;white-space:nowrap;}.q-pay-half .hk span{font-size:9px;color:#4B6B5A;margin-top:2px;white-space:nowrap;}.q-pay-half .k{font-size:9.5px;color:#3D5A4A;margin-bottom:2px;line-height:1.3;word-break:keep-all;}.q-pay-half .v{font-size:15px;font-weight:800;color:#1A1D24;font-variant-numeric:tabular-nums;letter-spacing:-.3px;white-space:nowrap;}.q-pay-half .v.minus{color:#D95C1A;}.q-pay-half .big{background:#DDF3E6;}.q-pay-half .big .k{color:#14603B;font-weight:800;}.q-pay-half .big .v{font-size:21px;color:#14603B;}.q-pay-half .big .sub{font-size:9px;color:#4B6B5A;margin-top:1px;white-space:nowrap;}.q-mflag.hf.on{background:#DDF3E6;color:#14603B;border-color:#DDF3E6;}'   /* 삼세페 7개월 50% 할인 줄 (2026-12-31) */
     + '.q-pay-grid .c.big .k{color:#1A4FA0;font-weight:800;}'
     + '.q-pay-grid .c.big .v{font-size:21px;color:#1A4FA0;}'
@@ -877,6 +878,7 @@ var NAMECARDS = [];
     if(!q.opt.show) q.opt.show = defaultShow();
     if(q.opt.lumpSum == null) q.opt.lumpSum = 0;
     if(typeof q.opt.rewardOn !== 'boolean') q.opt.rewardOn = false;
+    if(isManual(q)) manInit(q);
     (q.items || []).forEach(function(it){
       if(!it.disc) it.disc = {};
       if(!it.auto) it.auto = { total: false, card: false };   // v1 데이터는 직접입력 값으로 보존
@@ -1007,6 +1009,165 @@ var NAMECARDS = [];
       });
     });
     return res;
+  }
+  /* ═══ 구독가 전체 수동 (2026-12-31) — 상품별 계산 없이 모델번호 · 기간 · 금액을 전부 손으로 넣는 견적 ═══
+     q.mode = 'manual' · q.man = { models:'A, B', lumpModels:'', lump:0, cards:[{ from, to, orig, disc, pay, pm, label }] }
+     카드 한 장 = n개월차 ~ m개월차에 매달 내는 금액: ① 원가 ② 할인액 ③ 할인된 금액 (③을 비우면 ① − ②) */
+  var MAN_FRAME = false; try { MAN_FRAME = /[?&]manual=1/.test(location.search) && window.parent !== window; } catch(e){}
+  function isManual(q){ return !!(q && q.mode === 'manual'); }
+  function manBlankCard(from, to){ return { from: from || 1, to: to || 72, orig: 0, disc: 0, pay: 0, pm: false, label: '' }; }
+  function manMonth(v, d){ var n = Math.round(num(v)); if(!(n >= 1)) n = d || 1; return Math.max(1, Math.min(120, n)); }
+  function manInit(q){
+    if(!q.man || typeof q.man !== 'object') q.man = {};
+    var M = q.man;
+    if(M.models == null) M.models = '';
+    if(M.lumpModels == null) M.lumpModels = '';
+    if(M.lump == null) M.lump = 0;
+    if(!M.cards || !M.cards.length) M.cards = [manBlankCard(1, 72)];
+    M.cards.forEach(function(c){ c.from = manMonth(c.from, 1); c.to = manMonth(c.to, c.from); if(c.label == null) c.label = ''; });
+    return M;
+  }
+  function manCard(c){
+    var orig = Math.max(0, num(c.orig)), dIn = Math.max(0, num(c.disc)), pIn = Math.max(0, num(c.pay));
+    var pm = !!c.pm && pIn > 0;
+    var pay = pm ? pIn : Math.max(0, orig - dIn);
+    var disc = dIn > 0 ? dIn : (pm && orig > pay ? orig - pay : 0);
+    var n = c.to >= c.from ? (c.to - c.from + 1) : 0;
+    return { orig: orig, disc: disc, pay: pay, pm: pm, n: n, sum: pay * n, origSum: orig * n, discSum: disc * n };
+  }
+  function manModels(q){ return String((q.man && q.man.models) || '').split(/[,\n]/).map(function(x){ return x.trim(); }).filter(function(x){ return x; }); }
+  function manTotals(q){
+    var M = manInit(q), T = { cards: [], sub: 0, orig: 0, disc: 0, lump: Math.max(0, num(M.lump)), maxTo: 0, firstPay: 0, firstOrig: 0 };
+    M.cards.forEach(function(c, i){ var k = manCard(c); T.cards.push(k); T.sub += k.sum; T.orig += k.origSum; T.disc += k.discSum; if(k.n > 0 && c.to > T.maxTo) T.maxTo = c.to; if(i === 0){ T.firstPay = k.pay; T.firstOrig = k.orig; } });
+    T.all = T.sub + T.lump;
+    return T;
+  }
+  /* 기존 견적서에서 넘어올 때 한 번 — 적어 둔 상품이 있으면 모델번호와 기간별 금액을 그대로 옮겨 준다 */
+  function manFromItems(q){
+    var M = manInit(q);
+    if(String(M.models).trim() || M.cards.some(function(c){ return num(c.orig) > 0 || num(c.pay) > 0; })) return;
+    var vis = (q.items || []).filter(function(it){ return !it.hidden && String(it.model || '').trim(); });
+    if(!vis.length) return;
+    M.models = vis.map(function(it){ return String(it.model).trim(); }).join(', ');
+    try {
+      var P = periodSegments(q), segs = P.segs;
+      if(typeof halfSegs === 'function' && typeof halfInfo === 'function'){ var HF = halfInfo(q); if(HF.on && HF.cutM > 0) segs = halfSegs(segs, HF); }
+      if(segs.length) M.cards = segs.map(function(sg){ var mo = Math.round(sg.monthly), net = Math.max(0, Math.round(sg.net));
+        return { from: sg.from, to: sg.to, orig: mo, disc: Math.max(0, mo - net), pay: 0, pm: false, label: sg.half ? '삼세페 7개월 50% 할인' : '' }; });
+      if(num(q.opt && q.opt.lumpSum) > 0 && !(num(M.lump) > 0)) M.lump = num(q.opt.lumpSum);
+    } catch(e){}
+  }
+  function manSetMode(md){
+    var q = QUOTE; if(!q) return;
+    if(md === 'manual'){ q.mode = 'manual'; manFromItems(q); EDIT = true; }
+    else q.mode = '';
+    if(typeof syncEditBtn === 'function') syncEditBtn();
+    if(typeof renderAll === 'function') renderAll(); else renderSheet();
+  }
+  function manTabsHtml(q){
+    if(MAN_FRAME || (typeof SH_EMBED !== 'undefined' && SH_EMBED)) return '';
+    var m = isManual(q);
+    return '<div class="q-modetabs no-print" role="tablist"><button type="button" data-qmode="std"' + (m ? '' : ' class="on"') + '>기존 견적서</button>'
+      + '<button type="button" data-qmode="manual"' + (m ? ' class="on"' : '') + '>구독가 전체 수동</button>'
+      + '<span class="h">' + (m ? '모델번호 · 기간 · 금액을 전부 직접 입력' : '상품별로 넣으면 자동 계산') + '</span></div>';
+  }
+  function manTipHtml(){
+    return '<div class="q-edit-tip no-print" style="margin-bottom:10px">✏️ <b>구독가 전체 수동</b> — 모델번호는 <b>쉼표(,)</b>로 구분해 적습니다. '
+      + '구간마다 <b>n개월차 ~ m개월차</b>와 <b>① 원가 ② 할인액 ③ 할인된 금액</b>을 직접 넣고(③을 비우면 ① − ②), [＋ 구간 추가]로 카드를 늘립니다. '
+      + '일시불로 사는 제품이 있으면 아래 <b>일시불가</b> 칸에 적습니다. <span class="req-chip">노란 칸</span>은 필수 — 고객명 · 연락처 · 모델번호 · 원가.</div>';
+  }
+  function manCardHtml(c, i, cnt){
+    var k = manCard(c), p = 'man.cards.' + i + '.';
+    function box(kk, vv, cls, sub){ return '<div class="c' + (cls === 'big' ? ' big' : '') + '"><div class="k">' + kk + '</div><div class="v' + (cls === 'minus' ? ' minus' : '') + '">' + vv + '</div>' + (sub ? '<div class="sub">' + sub + '</div>' : '') + '</div>'; }
+    var pd = EDIT
+      ? '<span class="q-man-pd"><input class="q-mn" data-q="' + p + 'from" inputmode="numeric" value="' + c.from + '" aria-label="시작 개월차">개월차 ~ <input class="q-mn" data-q="' + p + 'to" inputmode="numeric" value="' + c.to + '" aria-label="끝 개월차">개월차</span>'
+      : '<span class="q-man-pd">' + (c.from === c.to ? c.from + '개월차' : c.from + '개월차 ~ ' + c.to + '개월차') + '</span>';
+    var h = '<div class="q-pay q-man"><div class="q-pay-h">💳 고객님이 매달 내시는 금액 ' + pd
+      + (!EDIT && c.label ? '<span class="q-man-lb">' + esc(c.label) + '</span>' : '')
+      + '<span class="r">' + (k.n > 0 ? k.n + '개월' : '기간 확인') + (EDIT && cnt > 1 ? ' <button type="button" class="q-x" data-qmandel="' + i + '">✕ 삭제</button>' : '') + '</span></div>';
+    if(EDIT) h += '<div class="q-man-lbrow no-print">' + tcell(p + 'label', c.label, 'w', '구간 설명 (선택) — 예: 삼세페 7개월 50% 할인 기간') + '</div>';
+    h += '<div class="q-pay-grid" style="grid-template-columns:repeat(3,1fr)">'
+      + box('① 원가 <span class="s">(월 구독료)</span>', EDIT ? cell(p + 'orig', c.orig, 'imp', true) : won(k.orig))
+      + box('② 할인액', EDIT ? cell(p + 'disc', c.disc, 'freq') : (k.disc > 0 ? '-' + won(k.disc) : '-'), 'minus')
+      + box('③ 할인된 금액', EDIT ? '<input class="q-in imp" data-q="' + p + 'pay" value="' + (k.pm ? fmt(k.pay) : '') + '" placeholder="' + fmt(k.pay) + '" inputmode="numeric">' : won(k.pay), 'big',
+          EDIT ? (k.pm ? '직접 입력 · 비우면 ① − ②' : '자동 ' + won(k.pay) + ' (① − ②)') : (k.n > 0 ? k.n + '개월 · 통장에서 나가는 금액' : ''))
+      + '</div></div>';
+    return h;
+  }
+  function manBlocks(q){
+    var M = manInit(q), T = manTotals(q), B = [], md = manModels(q);
+    B.push('<table class="q-tbl q-cust q-man-md"><tr><th>모델번호</th><td>'
+      + (EDIT ? tcell('man.models', M.models, 'w', '모델번호를 쉼표(,)로 구분해 입력 *  예) RF85DB90B1AP, WF25DG8650BW', true)
+              : (md.length ? md.map(function(x){ return '<b>' + esc(x) + '</b>'; }).join(', ') + (md.length > 1 ? ' <span style="color:#666">(' + md.length + '개)</span>' : '') : '-'))
+      + '</td></tr></table>');
+    M.cards.forEach(function(c, i){ B.push(manCardHtml(c, i, M.cards.length)); });
+    if(EDIT) B.push('<div class="q-addrow no-print"><button type="button" class="q-addbtn" data-qmanadd="1">＋ 구간 추가 (n개월차 ~ m개월차)</button></div>');
+    if(EDIT || T.lump > 0 || String(M.lumpModels).trim()){
+      B.push('<div class="q-pay l q-man"><div class="q-pay-h">🧾 일시불 구매 <span class="r">구독과 별도 · 한 번에 결제</span></div>'
+        + '<div class="q-pay-grid" style="grid-template-columns:2fr 1fr">'
+        + '<div class="c" style="text-align:left"><div class="k">일시불 모델번호</div><div class="v" style="font-size:1em">' + (EDIT ? tcell('man.lumpModels', M.lumpModels, 'w', '일시불로 사는 제품 모델번호 (쉼표로 구분 · 선택)') : (esc(M.lumpModels) || '-')) + '</div></div>'
+        + '<div class="c big"><div class="k">일시불가</div><div class="v">' + (EDIT ? cell('man.lump', M.lump, 'imp') : won(T.lump)) + '</div></div>'
+        + '</div></div>');
+    }
+    var tb = '<div class="q-box"><h3>🧮 금액 합계 <span style="font-weight:600;color:#666">(구간별 매달 내시는 금액 × 개월 수)</span></h3><table class="q-tbl">';
+    M.cards.forEach(function(c, i){ var k = T.cards[i]; if(!(k.n > 0)) return;
+      tb += '<tr><th>' + (c.from === c.to ? c.from + '개월차' : c.from + ' ~ ' + c.to + '개월차') + ' <span style="font-weight:500;color:#666">(' + k.n + '개월 × 월 ' + won(k.pay) + ')' + (c.label ? ' · ' + esc(c.label) : '') + '</span></th><td class="num">' + won(k.sum) + '</td></tr>'; });
+    if(T.disc > 0) tb += '<tr><th>원가 합계 <span style="font-weight:500;color:#666">(할인 전)</span></th><td class="num">' + won(T.orig) + '</td></tr><tr class="ben"><th>할인 합계</th><td class="num">-' + won(T.disc) + '</td></tr>';
+    tb += '<tr class="tot"><th>구독 총 납부액</th><td class="num">' + won(T.sub) + '</td></tr>';
+    if(T.lump > 0) tb += '<tr><th>일시불가 <span style="font-weight:500;color:#666">(한 번에 결제)</span></th><td class="num" style="color:#7A4B1E;font-weight:700">+' + won(T.lump) + '</td></tr>'
+      + '<tr class="fin"><th>전체 합계 <span style="font-weight:600;font-size:.85em">(구독 총 납부액 + 일시불가)</span></th><td class="num">' + won(T.all) + '</td></tr>';
+    B.push('<div class="q-sum solo">' + tb + '</table></div></div>');
+    return B;
+  }
+  function manNoteHtml(q){
+    return '<div class="q-note">' + ((q.cust.untilMode === 'none' || !q.cust.until)
+      ? '※ 본 견적은 별도 유효기한이 설정되지 않은 안내 견적이며, '
+      : '※ 본 견적은 ' + esc(displayYmd(q.cust.until)) + '까지 유효하며, ')
+      + '담당자가 상담 내용에 맞춰 직접 입력한 금액 기준입니다. 실제 지불 금액은 본사 지침·프로모션 변경 및 전월 카드 실적에 따라 다소 차이가 있을 수 있습니다. '
+      + '기간별 금액은 해당 개월차 청구분 기준이며, 첫 회차는 가입일에 따라 일할 계산될 수 있습니다.</div>';
+  }
+  function manCheck(q){
+    if(!manModels(q).length) return '모델번호를 입력하세요 (쉼표로 구분)';
+    var T = manTotals(q), M = q.man, bad = '';
+    M.cards.forEach(function(c, i){ if(!bad && c.to < c.from) bad = (i + 1) + '번째 구간: 끝 개월차가 시작 개월차보다 앞입니다'; });
+    if(bad) return bad;
+    if(!M.cards.some(function(c){ var k = manCard(c); return k.n > 0 && (k.orig > 0 || k.pay > 0); }) && !(T.lump > 0)) return '원가(월 구독료)를 입력하세요';
+    return '';
+  }
+  function manWarn(q){
+    var w = [], M = manInit(q);
+    M.cards.forEach(function(c, i){ var k = manCard(c), nm = '구간 ' + (i + 1) + ' (' + c.from + '~' + c.to + '개월차)';
+      if(c.to < c.from) w.push(nm + ': 끝 개월차가 시작 개월차보다 앞입니다.');
+      if(k.orig > 0 && num(c.disc) > k.orig) w.push(nm + ': 할인액이 원가보다 큽니다.');
+      if(k.pm && k.orig > 0 && k.pay > k.orig) w.push(nm + ': 할인된 금액이 원가보다 큽니다.');
+      if(k.pm && num(c.disc) > 0 && k.orig - num(c.disc) !== k.pay) w.push(nm + ': ① 원가 − ② 할인액(' + won(Math.max(0, k.orig - num(c.disc))) + ')과 ③ 할인된 금액(' + won(k.pay) + ')이 다릅니다 — 직접 넣은 ③을 씁니다.');
+    });
+    var ph = String(q.cust.phone || '').replace(/\D/g, '');
+    if(ph && (ph.length < 10 || ph.length > 11)) w.push('연락처가 ' + ph.length + '자리입니다 — 휴대폰 번호(10~11자리)를 확인하세요.');
+    if(typeof selectedNc === 'function' && !selectedNc(q)) w.unshift('<b style="color:#c0392b">담당자(네임카드)가 선택되지 않았습니다</b> — 선택해야 발행·보내기가 됩니다.');
+    return w;
+  }
+  function manSummary(q){
+    var T = manTotals(q), M = q.man, md = manModels(q);
+    var nc = NAMECARDS.filter(function(c){ return c.id === q.opt.namecardId; })[0];
+    var proof = ['recv', 'supp', 'appr'].filter(function(k){ return q.cust.proof[k]; }).map(function(k){ return { recv: '접수', supp: '보완', appr: '승인' }[k]; }).join('/');
+    var lm = String(M.lumpModels || '').trim();
+    return {
+      type: q.cust.type, date: q.cust.date, until: (q.cust.untilMode === 'none' ? '' : displayYmd(q.cust.until)), name: q.cust.name, phone: q.cust.phone, birth: q.cust.birth, addr: q.cust.addr,
+      carrier: q.cust.carrier, wedding: q.cust.wedding, movein: q.cust.movein, proof: proof,
+      counselor: nc ? nc.name : '', count: md.length, models: md.join(', ') + (lm ? ' + 일시불 ' + lm : '') + ' [전체 수동]',
+      multiCount: 0, multiModels: '', multiFlags: '', multiDisc: 0,
+      total: T.orig + T.lump, benefit: T.disc, finalP: T.all, monthly: T.firstOrig, realM: T.firstPay,
+      prepayPct: 0, prepayAmt: 0, card: '', cardMonthly: 0,
+      pointMode: '별도 적립', qrType: q.opt.qrType || 'tel',
+      maxMonths: T.maxTo, periodPay: M.cards.map(function(c, i){ return c.from + '~' + c.to + '개월 ' + fmt(T.cards[i].pay); }).join(' / '),
+      memo: q.cust.memo || ''
+    };
+  }
+  function manPanelTrim(p){
+    function hide(sel, up){ var e = p.querySelector(sel); if(!e) return; var t = up ? e.closest(up) : e; if(t) t.style.display = 'none'; }
+    hide('[data-qopt="pointMode"]', '.q-f'); hide('[data-q="opt.lumpSum"]', '.q-grid2'); hide('[data-qopt="halfMode"]', '.q-f'); hide('details[data-acc="show"]');
+    var intro = p.querySelector('.q-panel-intro'); if(intro) intro.innerHTML = '📄 <b>구독가 전체 수동</b> — 금액은 오른쪽 견적서에서 직접 넣습니다. 이 패널은 고객 · 유효기간 · 네임카드 · 발행 관리용입니다.';
   }
   function calcTotals(q){
     var pm = q.opt.pointMode, T = { total: 0, sub: 0, multi: 0, pre: 0, point: 0, card: 0, cardM: 0, cons: 0, gift: 0, extra: 0, benefit: 0, finalP: 0,
@@ -1177,6 +1338,7 @@ var NAMECARDS = [];
     h += '<div class="q-status ok" style="margin-top:6px">✅ 데이터센터 연동 — 발행하면 바로 저장되고 담당자 화면 [견적서]·[고객에게 보내기]에 바로 쓰입니다.'
       + '<br>🖨️ <b>인쇄를 누르면 자동으로 발행된 뒤 인쇄</b>됩니다. 🧮 계산기 [견적서 발행]으로도 결과가 이 페이지로 넘어옵니다.</div>';
     p.innerHTML = h;
+    if(isManual(q)) manPanelTrim(p);
     p.querySelectorAll('details.q-acc').forEach(function(d){
       d.addEventListener('toggle', function(){
         var st = accState(); st[d.getAttribute('data-acc')] = d.open; lsSet(ACC_KEY, st);
@@ -1636,6 +1798,7 @@ var NAMECARDS = [];
   window.addEventListener('resize', function(){ if(document.getElementById('quoteModal').classList.contains('open')) fitScale(); });
   /* 입력값 검증 — 경고만 표시하고 발행은 막지 않음 */
   function validateQuote(q){
+    if(isManual(q)) return manWarn(q);
     var w = [], pm = q.opt.pointMode;
     q.items.forEach(function(it, i){
       if(it.hidden) return;
@@ -1702,6 +1865,8 @@ var NAMECARDS = [];
         + '금액을 고치면 합계·혜택가는 자동 재계산되고([🔗 수식]=자동 ↔ ✏️직접 전환), 입력칸 테두리는 인쇄에 나오지 않습니다. 완성되면 상단 <b>[👁 인쇄 미리보기]</b>로 확인하세요.</div>'
       : '';
     blocks.push(headerHtml(q));
+    var MAN = isManual(q);
+    if(tipEl) tipEl.innerHTML = manTabsHtml(q) + (MAN ? (EDIT ? manTipHtml() : '') : tipEl.innerHTML);
     var proofHtml = EDIT
       ? ['recv', 'supp', 'appr'].map(function(k, ix){
           var lb = ['접수', '보완', '승인'][ix];
@@ -1721,6 +1886,7 @@ var NAMECARDS = [];
           ? '<tr><th>재상담 예약</th><td colspan="5">' + (EDIT ? tcell('cust.revisit', q.cust.revisit, 'w', '재방문·재상담 예약 일시 (예: 2026.09.10 오후 2시 매장 방문)') : esc(q.cust.revisit)) + '</td></tr>'
           : '')
       + '</table>');
+    var manKeep = blocks.length;
     var payBand = (S.payband !== false) ? payBandHtml(q, T) : '';
     blocks.push(payBand);          // ★ 매달 내시는 금액 (한눈에 보기)
     if(S.payband !== false){ blocks.push(lumpBandHtml(q)); blocks.push(allBandHtml(q, T)); }   // 일반 구매로 내시는 금액 · 전체 비용 (2026-11-23)
@@ -1837,6 +2003,7 @@ var NAMECARDS = [];
       blocks.push('<div class="q-sum solo">' + lb + '</div>');
     }
     blocks.push(cmpHtml(q));   // 가격 조건 확인 (2026-11-17) — 블록은 한 요소씩 (paginate 가 첫 요소만 씀)
+    if(MAN){ blocks.length = manKeep; manBlocks(q).forEach(function(mb){ blocks.push(mb); }); }   // 구독가 전체 수동 — 상품 카드 · 비교표 대신 구간 카드
     blocks.push('<div class="q-memo"><div class="t">세부 상담 내용</div>'
       + (EDIT ? '<textarea class="q-memo-in" data-q="cust.memo" placeholder="희망 설치일, 색상, 특이사항, 안내한 조건 등">' + esc(q.cust.memo) + '</textarea>'
               : (q.cust.memo ? esc(q.cust.memo) : '<span style="color:#bbb">-</span>')) + '</div>');
@@ -1847,10 +2014,12 @@ var NAMECARDS = [];
       + (T.preAmt > 0 ? ' 선납금은 계약 시 별도 선결제되며 총 지불액에 포함됩니다.' : '')
       + ' 다품목 할인은 신규 고객이 2개 이상 동시 구독 시 적용되며, 본 견적서에서 <b>“다품목 해당”</b>으로 표기된 '
       + T.multiCount + '개 제품에 반영되었습니다.</div>');
+    if(MAN) blocks[blocks.length - 1] = manNoteHtml(q);
     sheet.classList.toggle('editing', EDIT);
     /* 글자 크기 단계: 1개 → 큰 글씨(n1) → 기본 → 소폭 축소(xs). 2개 → 기본 → xs. 3개 이상 → 기본(여러 장 허용) */
     var tiers = one ? [' n1', '', ' xs'] : (visible.length <= 2 ? ['', ' xs'] : ['']);
     if(EDIT) tiers = [''];
+    if(MAN && !EDIT) tiers = ['', ' xs'];
     var tip = sheet.innerHTML, foot = namecardHtml(q);
     for(var t = 0; t < tiers.length; t++){
       sheet.innerHTML = tip;
@@ -1889,6 +2058,8 @@ var NAMECARDS = [];
     else val = el.value;
     if(path === 'cust.phone'){ val = phoneFmt(val); el.value = val; }
     if(path.match(/\.months$/)) val = Math.max(0, Math.round(num(val)));
+    var mcp = path.match(/^man\.cards\.(\d+)\.(from|to|pay)$/);
+    if(mcp && QUOTE.man && QUOTE.man.cards[+mcp[1]]){ if(mcp[2] === 'pay') QUOTE.man.cards[+mcp[1]].pm = num(val) > 0; else val = manMonth(val, 1); }
     setPath(QUOTE, path, val);
     return true;
   }
@@ -1962,6 +2133,10 @@ var NAMECARDS = [];
     }
     var b = e.target.closest('button');
     if(!b) return;
+    if(b.getAttribute('data-qmode')){ manSetMode(b.getAttribute('data-qmode')); return; }
+    if(b.getAttribute('data-qmanadd')){ var mcs = manInit(QUOTE).cards, mlast = mcs[mcs.length - 1], mto = Math.max(mlast.to, mlast.from);
+      mcs.push(manBlankCard(mto >= 72 ? 1 : mto + 1, 72)); renderSheet(); return; }   // 앞 구간이 72개월차까지 찼으면 1개월차부터 새로
+    if(b.getAttribute('data-qmandel') != null){ var mdi = parseInt(b.getAttribute('data-qmandel'), 10), mc2 = manInit(QUOTE).cards; if(mc2.length > 1){ mc2.splice(mdi, 1); renderSheet(); } return; }
     if(b.getAttribute('data-qadditem')){ QUOTE.items.push(blankItem()); renderAll(); return; }
     if(b.getAttribute('data-qextra')){
       if(!QUOTE.extra) QUOTE.extra = [];
@@ -2058,9 +2233,10 @@ var NAMECARDS = [];
   document.getElementById('qBtnNew').addEventListener('click', function(){
     qConfirm('새 견적을 시작합니다.\n현재 작성 중인 내용은 [🕒 임시 저장]에 보관됩니다.', '새 견적').then(function(okn){
       if(!okn) return;
+      var wasMan = isManual(QUOTE);
       snapshotDraft('새 견적 시작');
       try { localStorage.removeItem(LS_DRAFT); } catch(e){}
-      startBlank();
+      startBlank(); if(wasMan) manSetMode('manual');
     });
   });
   function syncEditBtn(){
@@ -2239,6 +2415,7 @@ var NAMECARDS = [];
     if(d){ d.open = true; setTimeout(function(){ try { d.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch(e){} var s = document.getElementById('qNcSel'); if(s) s.focus(); }, 60); }
   }
   function summaryOf(q){
+    if(isManual(q)) return manSummary(q);
     var T = calcTotals(q);
     var vis = q.items.filter(function(i){ return !i.hidden; });
     var models = vis.map(function(i){ return (i.tab ? i.tab + ' ' : '') + i.model + (i.months ? '(' + i.months + '개월' + (i.care ? ' ' + i.care : '') + ')' : '') + (i.multiOk ? '[다품목]' : ''); });
@@ -2283,6 +2460,7 @@ var NAMECARDS = [];
         fail('required'); return;
       }
       var v0 = q.items.filter(function(i){ return !i.hidden; })[0];
+      if(isManual(q)){ var mErr = manCheck(q); if(mErr){ toast(mErr, true); if(!opts.silent){ var nM = document.querySelector('#qSheet .q-in.req'); if(nM) nM.focus(); } fail('required'); return; } } else
       if(!v0 || !String(v0.model).trim() || !(num(v0.monthly) > 0)){
         toast('상품의 모델명과 월 구독료를 입력하세요', true);
         if(!opts.silent){ var n3 = document.querySelector('#qSheet .q-in.req'); if(n3) n3.focus(); }
@@ -2735,11 +2913,12 @@ var NAMECARDS = [];
     };
   }
   /* ── 🕒 임시 저장: 작성 중 자동 저장(복원용) + 화면을 비울 때 스냅샷 목록 보관 ── */
-  var LS_DRAFT = 'sh_quote_draft', LS_DRAFTS = 'sh_quote_drafts';
+  var LS_DRAFT = MAN_FRAME ? 'sh_quote_draft_man' : 'sh_quote_draft', LS_DRAFTS = 'sh_quote_drafts';   // /quote/ [구독가 전체 수동] 탭은 작성 중 견적을 따로 둔다 (2026-12-31)
   function draftMeaningful(q){
     if(!q || !q.cust) return false;
     return !!(String(q.cust.name || '').trim() || String(q.cust.phone || '').trim()
-      || (q.items || []).some(function(it){ return String(it.model || '').trim() || num(it.monthly) > 0; }));
+      || (q.items || []).some(function(it){ return String(it.model || '').trim() || num(it.monthly) > 0; })
+      || (isManual(q) && q.man && (String(q.man.models || '').trim() || (q.man.cards || []).some(function(c){ return num(c.orig) > 0 || num(c.pay) > 0; }))));
   }
   var _draftTm = null;
   function autosaveDraft(){
@@ -3009,8 +3188,28 @@ var NAMECARDS = [];
       window.parent.postMessage({ t: 'sheetopt', d: d }, location.origin); }catch(e){} };
     try { window.parent.postMessage({ t: 'qready' }, location.origin); } catch(e){}
   }
+  if(MAN_FRAME) document.documentElement.classList.add('sh-embed');
+  function manFrameHello(){ if(!MAN_FRAME) return; try { window.parent.postMessage({ t: 'manready' }, location.origin); } catch(e){} }
+  if(MAN_FRAME) window.addEventListener('message', function(e){
+    if(e.origin !== location.origin) return; var m = e.data || {}; if(m.t !== 'mancust' || !m.d || !QUOTE) return;
+    var ch = false;
+    if(m.d.name && !String(QUOTE.cust.name || '').trim()){ QUOTE.cust.name = String(m.d.name); ch = true; }
+    if(m.d.phone && !String(QUOTE.cust.phone || '').trim()){ QUOTE.cust.phone = phoneFmt(String(m.d.phone)); ch = true; }
+    if(m.d.counselor && !selectedNc(QUOTE)){ if(!applyCounselorName(m.d.counselor)) PENDING_COUNSELOR = m.d.counselor; ch = true; }
+    if(ch) renderAll();
+  });
   whenAuthed(function initQuoteEntry(){
     if(SH_EMBED) return;                            // ⓪ /quote/ 견적서 탭 — 견적은 postMessage 로 온다
+    if(/[?&]manual=1/.test(location.search)){            // ⓪-1 구독가 전체 수동으로 바로 열기 (2026-12-31)
+      var manHasNo = /[?&]no=[^&]/.test(location.search);
+      if(openFromUrl()){ if(!manHasNo) manSetMode('manual'); manFrameHello(); return; }
+      var manPd = lsGet(LS_DRAFT);
+      if(manPd && manPd.quote && draftMeaningful(manPd.quote)){
+        if(manPd.quote.mode === 'manual'){ QUOTE = manPd.quote; normalizeQuote(QUOTE); EDIT = true; syncEditBtn(); renderAll(); toast('🕒 작성 중이던 수동 견적을 복원했습니다 — 새로 시작하려면 [＋ 새 견적]'); manFrameHello(); return; }
+        pushDraftSnap(manPd.quote, '구독가 전체 수동으로 새로 시작', true);
+      }
+      startBlank(); manSetMode('manual'); manFrameHello(); return;
+    }
     if(openFromUrl()) return;                       // ① 담당자 화면에서 넘어온 주소
     var prevDraft = lsGet(LS_DRAFT);
     if(importHandoff(true)){                        // ② 계산기 핸드오프
