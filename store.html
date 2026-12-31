@@ -4582,13 +4582,14 @@ let SL_ROWS=[], SL_PICK=new Set(), SL_INIT=false;
 const slYmd=d=>{ const x=new Date(d); x.setMinutes(x.getMinutes()-x.getTimezoneOffset()); return x.toISOString().slice(0,10); };
 /* 마지막으로 주문서를 만든 날 (취소 아닌 주문서의 가장 늦은 일자 · 주문번호가 있는 것) — 단계별 · 빠른 모드가 같이 쓴다 */
 let OR_LAST=null;
-function orLastDate(){ if(!OR_LAST) OR_LAST=rpc('fn_store_orders',{p_code:CODE,p_limit:60}).then(d=>(d.rows||[]).filter(r=>['ready','sent'].includes(r.status)&&r.order_no&&r.io_date).map(r=>String(r.io_date).slice(0,10)).sort().pop()||null).catch(()=>{ OR_LAST=null; return null; }); return OR_LAST; }
+/* v686 마지막 발행 = 발행 기록(fn_store_ec_issues · 지운 전표 빼고)의 가장 늦은 수집일 — 주문 큐 최근 60줄은 지운 시험 전표로 차 있어 못 찾고 '최근 2주'로 떨어졌다 */
+function orLastDate(){ if(!OR_LAST) OR_LAST=rpc('fn_store_ec_issues',{p_code:CODE,p_days:400}).then(d=>(d.rows||[]).filter(r=>r.state!=='삭제됨'&&r.io_date).map(r=>String(r.io_date).slice(0,10)).sort().pop()||null).catch(()=>{ OR_LAST=null; return null; }); return OR_LAST; }
 function slRngMark(v,note){ const g=$('sl_rng'); if(!g) return; g.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.r===v)); const nn=$('sl_rngNote'); if(nn) nn.textContent=note||''; }
 /* 발송 시작일 (v565 · core.app_setting sl_start_date) — 그 전 수집일은 사람이 이카운트에 직접 올린 기간이라 기간 버튼·기본 조회에서 뺀다 (날짜 칸에 직접 넣으면 볼 수는 있음) */
 async function slRange(v){ await slRange0(v); try{ await oxEcdLoad(); }catch(e){} const s=OX_ECD&&OX_ECD.start; if(s&&$('sl_from')&&$('sl_from').value&&$('sl_from').value<s){ $('sl_from').value=s; if($('sl_to').value<s) $('sl_to').value=s; const nn=$('sl_rngNote'); if(nn) nn.textContent=(nn.textContent?nn.textContent+' · ':'')+s.slice(5).replace('-','/')+' 수집분부터 보입니다 (그 전은 이카운트에 직접 올린 기간)'; } }
 async function slRange0(v){
   const t=new Date(); let from=new Date(), to=new Date(), note='';
-  if(v==='last'){ const d=await orLastDate(); if(d){ const td=slYmd(t); $('sl_from').value=d>td?td:d; $('sl_to').value=td; slRngMark('last',`마지막으로 주문서를 만든 날(${d.slice(5).replace('-','/')})부터 오늘까지 · 이미 만든 주문은 빠집니다`); return; } from.setDate(t.getDate()-14); $('sl_from').value=slYmd(from); $('sl_to').value=slYmd(to); slRngMark('last','올린 주문서가 없어 최근 2주를 보여 줍니다 · 날짜 칸에서 올릴 수집일을 고르세요'); return; }
+  if(v==='last'){ const d=await orLastDate(); if(d){ const td=slYmd(t); const nx=new Date(d+'T00:00:00'); nx.setDate(nx.getDate()+1); const n1=slYmd(nx); $('sl_from').value=n1>td?td:n1; $('sl_to').value=td; slRngMark('last',`마지막 발행(${d.slice(5).replace('-','/')} 수집) 다음 날부터 오늘까지`); return; } from.setDate(t.getDate()-14); $('sl_from').value=slYmd(from); $('sl_to').value=slYmd(to); slRngMark('last','올린 주문서가 없어 최근 2주를 보여 줍니다 · 날짜 칸에서 올릴 수집일을 고르세요'); return; }
   if(v==='y'){ from.setDate(t.getDate()-1); to.setDate(t.getDate()-1); }
   else from.setDate(t.getDate()-Number(v));
   $('sl_from').value=slYmd(from); $('sl_to').value=slYmd(to); slRngMark(v,note);
