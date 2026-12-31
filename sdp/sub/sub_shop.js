@@ -367,8 +367,12 @@ window.SUB_SHOP_READY = true;
     return v;
   }
   /* 카드 머리 띠 높이를 화면의 한 줄(행)마다 맞춘다 (2026-11-17) — 같은 행에서 띠 줄 수가 가장 많은 카드에 맞추고, 행에 띠가 하나도 없으면 띠 자리를 없앤다 */
+  /* 2027-01-01 첫 로딩 줄이기 — 아직 화면 가까이 오지 않아 브라우저가 그리기를 미룬 구역(sub_shop.css content-visibility:auto)은 건너뛴다.
+     그 안을 재면 미룬 계산을 억지로 다 하게 된다. 구역이 그려지기 시작할 때(아래 contentvisibilityautostatechange) · 스크롤이 멈출 때 다시 맞춘다 */
+  function cvSkipped(el) { try { return !!el.checkVisibility && el.checkVisibility() && !el.checkVisibility({ contentVisibilityAuto: true }); } catch (e) { return false; } }
   function fitBands() {
     Array.prototype.slice.call(document.querySelectorAll('.ss-grid')).forEach(function (g) {
+      if (cvSkipped(g)) return;
       var rows = {};
       Array.prototype.slice.call(g.querySelectorAll('.ss-bands')).forEach(function (b) { var c = b.closest('.ss-card') || b, k = Math.round(c.offsetTop); (rows[k] = rows[k] || []).push(b); });
       Object.keys(rows).forEach(function (k) {
@@ -380,6 +384,8 @@ window.SUB_SHOP_READY = true;
   (function () {
     var t = 0, go = function () { clearTimeout(t); t = setTimeout(fitBands, 30); };
     window.addEventListener('resize', go);
+    document.addEventListener('contentvisibilityautostatechange', function (e) { if (!e.skipped) go(); }, true);
+    var st = 0; window.addEventListener('scroll', function () { clearTimeout(st); st = setTimeout(fitBands, 200); }, { passive: true });
     if (window.MutationObserver) new MutationObserver(function (ms) {
       for (var i = 0; i < ms.length; i++) if (ms[i].type === 'childList' && ms[i].addedNodes.length) return go();
     }).observe(document.documentElement, { childList: true, subtree: true });
@@ -1331,8 +1337,16 @@ window.SUB_SHOP_READY = true;
     if (!els.length) return;
     var io = new IntersectionObserver(function (es) { es.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add('is-in'); io.unobserve(e.target); } }); }, { rootMargin: '0px 0px -8% 0px', threshold: 0.06 });
     var vh = window.innerHeight || 800;
+    /* 2027-01-01 첫 로딩 줄이기 — 자리를 먼저 다 재고 나서 한꺼번에 바꾼다 (전엔 하나 재고 하나 바꾸기를 되풀이해 그때마다 화면 전체를 다시 계산했다).
+       구역이 첫 화면 아래면 그 안의 항목은 재지 않는다 (아직 그리지 않은 구역 안을 재면 그 구역을 억지로 계산하게 된다 · sub_shop.css content-visibility) */
+    var secs = [], secTops = [];
+    var tops = els.map(function (el) {
+      var sec = el.tagName === 'LI' && el.closest ? el.closest('.ss-h2>section.ss-sec') : null;
+      if (sec) { var i = secs.indexOf(sec); if (i < 0) { i = secs.push(sec) - 1; secTops.push(sec.getBoundingClientRect().top); } if (secTops[i] >= vh) return secTops[i]; }
+      return el.getBoundingClientRect().top;
+    });
     els.forEach(function (el, k) {
-      if (el.getBoundingClientRect().top < vh) return;   // 처음 화면에 보이는 것은 그대로
+      if (tops[k] < vh) return;   // 처음 화면에 보이는 것은 그대로
       el.classList.add('lx-rv'); if (el.tagName === 'LI') el.style.transitionDelay = (Array.prototype.indexOf.call(el.parentNode.children, el) % 4) * 70 + 'ms';
       io.observe(el);
     });
@@ -1360,13 +1374,13 @@ window.SUB_SHOP_READY = true;
     try { document.documentElement.classList.add('ss-lux'); } catch (e) {}
     if (navOnly) {
       drawNav(root);
-      ensureCards(function () {
+      ensureCards(function () { whenExtras(function () {
         drawBubble();
         /* 상품 찾기(sub_find.js) 검색 목록도 홈·품목과 같은 카드로 (2026-11-17) — 일시불보다 저렴·+구독료 지원 띠, 삼성카드 할인가, 후기·포인트, 라이온즈 배지 */
         CARDS = CARDS || window.SUB_CARDS || null; POL = POL || window.SUB_POLICY || null; CARD1 = CARD1 || cardInfo();
         window.SUB_SHOP_CARD = function (r, medium) { return card(r, medium || 'find'); };
         try { document.dispatchEvent(new Event('sub-shop-card')); } catch (e) {}
-      });
+      }); });
       return;
     }
     // 기간 지난 행사 배너(html 고정 · data-until=YYYY-MM-DD)는 지운다
@@ -1505,12 +1519,13 @@ window.SUB_SHOP_READY = true;
     var p = PAGE_BY[CFG.key], cats = [];
     if (CFG.page === 'cat' && p) cats = p.cats;
     else if (CFG.page === 'home' || CFG.page === 'event') PAGES.forEach(function (q) { if (q.seg) q.cats.forEach(function (c) { if (cats.indexOf(c) < 0) cats.push(c); }); });
-    loadCats(cats, function () {
-      draw(['cats', 'pick', 'popular', 'list', 'related', 'bands', 'hot', 'quiz', 'event']);   // bands: 세부유형 이름이 생겨 다시
+    var extrasLate = extraLeft > 0;   // 곁 파일(구독료 지원 띠 · 매장 진열)이 아직 안 왔으면 위에서 그린 상품 카드에 그 표시가 없다 → 오면 같이 다시 그린다
+    loadCats(cats, function () { whenExtras(function () {
+      draw(['cats', 'pick', 'popular', 'list', 'related', 'bands', 'hot', 'quiz', 'event'].concat(extrasLate ? ['cheap'] : []));   // bands: 세부유형 이름이 생겨 다시
       setMeta();
       addLd();
       track('ss_view');
-    });
+    }); });
     root.addEventListener('click', onClick);
     root.addEventListener('change', function (ev) {
       if (ev.target.hasAttribute && ev.target.hasAttribute('data-sort')) { LIST.sort = ev.target.value; draw(['list']); }
@@ -1550,16 +1565,24 @@ window.SUB_SHOP_READY = true;
       .catch(function (e) { if (settled) return; settled = true; clearTimeout(timer); if (window.console) console.warn('[구독센터] 상품명 표 실패 → 이름 없이 표시', e); done(); });
   }
   // 카드표·정책이 없으면 받아 온다 (sub_tab.js 를 쓰지 않는 페이지)
+  /* 2027-01-01 첫 로딩 줄이기 ("첫 로딩에 구성들이 늦게 떠") — 구독료 지원 띠(sub_promo_amt.js) · 매장 진열(sub_store.js)은 없어도 그릴 수 있는 곁 파일이라
+     이 둘은 기다리지 않고 화면을 먼저 그린다 (전엔 화면 파일이 온 뒤 이 둘을 새로 요청해 다 올 때까지 메뉴·검색·혜택이 통째로 비어 있었다 = 데이터센터 왕복 한 번 더).
+     상품 카드를 그리는 두 번째 그리기(start 의 loadCats 뒤) · 상품 찾기 카드만 whenExtras 로 이 둘을 기다린다. sub_static.js 가 이 둘을 첫 묶음과 같이 받기 시작해 둔다 */
+  var extraLeft = 0, extraCbs = [];
+  function whenExtras(cb) { if (!extraLeft) cb(); else extraCbs.push(cb); }
   function ensureCards(done) {
-    var need = [];
+    var need = [], extra = [];
     if (!window.SUB_CARDS) need.push('sub_cards.js');
     if (!window.SUB_POLICY) need.push('sub_policy.js');
-    if (!window.SUB_PROMO_AMT) need.push('sub_promo_amt.js');   // 구독료 최대 n원 지원 (없으면 띠만 안 나온다)
-    if (!window.SUB_STORE) need.push('sub_store.js');   // 매장 진열 목록 (2026-11-18 시안 · 없으면 「매장 진열」 표시만 안 나온다)
+    if (!window.SUB_PROMO_AMT) extra.push('sub_promo_amt.js');   // 구독료 최대 n원 지원 (없으면 띠만 안 나온다)
+    if (!window.SUB_STORE) extra.push('sub_store.js');   // 매장 진열 목록 (2026-11-18 시안 · 없으면 「매장 진열」 표시만 안 나온다)
+    var url = function (f) { return (CFG.dataBase || '/data/js/sub/') + f + (CFG.noVer ? '' : '?v=' + encodeURIComponent(CFG.ver || '')); };
+    extraLeft = extra.length;
+    extra.forEach(function (f) { loadScript(url(f), function () { if (--extraLeft === 0) { var q = extraCbs; extraCbs = []; q.forEach(function (g) { g(); }); } }); });
     var left = need.length;
     if (!left) return done();
     need.forEach(function (f) {
-      loadScript((CFG.dataBase || '/data/js/sub/') + f + (CFG.noVer ? '' : '?v=' + encodeURIComponent(CFG.ver || '')), function () {
+      loadScript(url(f), function () {
         if (--left === 0) { CARDS = window.SUB_CARDS || null; POL = window.SUB_POLICY || null; done(); }
       });
     });
