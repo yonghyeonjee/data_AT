@@ -51,12 +51,12 @@
     '.gnote-btn.kakao{background:#FEE500;color:#191919!important}' +
     '.gnote-btn.blue{background:#1757a6;color:#fff!important}' +
     '.gnote-btn.line{background:#fff;color:#1757a6!important;border:1px solid #1757a6}' +
-    '.gnote.point{border-width:2px;border-color:#f5a300!important;background:#fff6d6!important;padding:18px 20px;font-size:15px;box-shadow:0 3px 12px rgba(245,163,0,.20)}' +
-    '.gnote.point .gnote-title{font-size:19px;color:#111;margin-bottom:6px}' +
+    '.gnote.point{border-width:2px;border-color:#f5a300!important;background:#fff6d6!important;padding:12px 15px;font-size:14px;line-height:1.55;box-shadow:0 2px 8px rgba(245,163,0,.16)}' +   // 2026-12-31 "영역이 너무 커" → 여백·글씨·단추 줄임
+    '.gnote.point .gnote-title{font-size:16px;color:#111;margin-bottom:2px}' +
     '.gnote.point .gnote-body strong{font-size:1.12em;padding:0 2px;background:linear-gradient(transparent 55%,#ffd84d 55%)}' +
-    '.gnote.point .gnote-btn{display:block;margin-top:13px;padding:13px 16px;border-radius:8px;font-size:15.5px;text-align:center}' +
+    '.gnote.point .gnote-btn{display:block;margin-top:8px;padding:8px 12px;border-radius:7px;font-size:14px;text-align:center}' +
     '.gnote-test{position:absolute;top:6px;right:8px;padding:1px 6px;border-radius:3px;background:#ff8a00;color:#fff;font-size:11px;font-weight:700}' +
-    '@media (max-width:767px){.gnote{padding:13px 15px;font-size:13px}.gnote.plain{padding:0}.gnote-title{font-size:15px}.gnote-btn{font-size:13px}.gnote-small{font-size:12px}.gnote.point{padding:15px 15px;font-size:14px}.gnote.point .gnote-title{font-size:17px}.gnote.point .gnote-btn{font-size:15px}}';
+    '@media (max-width:767px){.gnote{padding:13px 15px;font-size:13px}.gnote.plain{padding:0}.gnote-title{font-size:15px}.gnote-btn{font-size:13px}.gnote-small{font-size:12px}.gnote.point{padding:11px 12px;font-size:13px}.gnote.point .gnote-title{font-size:15px}.gnote.point .gnote-btn{font-size:13.5px;padding:8px 10px}}';
 
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function safeUrl(u) { u = String(u || '').trim(); return /^(https?:\/\/|tel:|\/)/i.test(u) ? u : ''; }
@@ -159,6 +159,8 @@
   }
   window.GoodsNote = { html: html, place: place, addCss: addCss, POS: POS, POS_LABEL: POS_LABEL, TONES: TONES };
   if (C.auto === false) return;
+  /* 2026-12-31 삼세페 상세 팝업 — 시흥몰만 (sdp/note/pdp_popup.js 가 기간·하루 안 보기를 판단) */
+  if (C.mall === 'sh') { var pp = document.createElement('script'); pp.src = 'https://db.samsungat.co.kr/sdp/note/pdp_popup.js'; pp.async = true; (document.head || document.documentElement).appendChild(pp); }
   luckyGift();
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', run); else run();
 })();
