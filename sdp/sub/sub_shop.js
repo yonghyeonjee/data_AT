@@ -1409,6 +1409,14 @@ window.SUB_SHOP_READY = true;
     /* 행운권 전용 배너(#ssLucky · 옛 그림)는 위 삼세페 QR 배너 한 장으로 합친다 (2026-12-28 · 사용자 지시 "행운권 내용을 삼세페 · 사전예약과 함께") — 삼세페 배너가 있을 때만 뺀다 · 고도몰 html 그대로 · 되돌리려면 이 한 줄 삭제 */
     (function () { var l = document.getElementById('ssLucky'); if (l && document.getElementById('ssSamsefe') && l.parentNode) l.parentNode.removeChild(l); })();
     $all('.ss-promo[data-until], .ss-month li[data-until]').forEach(function (a) { if (a.getAttribute('data-until') < today || (LIONS_END && a.getAttribute('data-until') <= '2026-11-24' && /라이온즈/.test(a.textContent || ''))) a.parentNode.removeChild(a); });
+    /* 2027-01-01 이달의 구독 혜택 1월판 (사용자 지시 "2027이 아닌것 수정 · 상시 노출되는 곳들") — 고도몰에 올린 html 을 안 바꿔도 나온다(홈 · 이벤트 화면).
+       옛 글: 2026.12.01 ~ 12.31 · '12월 1일부터 구독 선납금 카드사별 무이자할부' · 혼수 최대 1605만원(12월 값) · 삼세페(~2/15)가 끝나면 삼세페 글만 빠진다 */
+    if (today >= '2027-01-01') $all('.ss-month').forEach(function (sec) {
+      var ssf = today <= '2027-02-15', sm = sec.querySelector('h2 small'), sub = sec.querySelector('.ss-sub');
+      if (sm && /2026/.test(sm.textContent)) sm.textContent = ssf ? '2027 삼세페' : '';
+      if (sub && /12월/.test(sub.textContent)) sub.textContent = '상담완료 시 네이버 페이 1만원 · 매장 방문 구매 완료 시 와인을 드립니다.' + (ssf ? ' 삼성전자 세일 페스타(삼세페) 기간 다품목 구독 할인 최대 7%.' : '');
+      Array.prototype.forEach.call(sec.querySelectorAll('li b'), function (b) { if (/1605만원/.test(b.textContent)) b.innerHTML = '혼수 · 입주 · 이사<br>최대 혜택'; });
+    });
     // 배너 그림 칸을 모두 같은 비율로 (2026-11-16 · 그림 크기가 제각각이라 높이가 들쭉날쭉하던 것) — 그림은 잘리지 않게 다 보이고, 남는 곳은 같은 그림을 흐리게 깐다
     $all('.ss-promo > img').forEach(function (img) {
       var fr = document.createElement('div'); fr.className = 'ss-promo-frame';
