@@ -45,6 +45,15 @@ function main() {
     defaults: { card: '삼성카드', tier: '30만↑', tierByModel: {}, consultUrl: '/main/html.php?htmid=service/SamSungSubscription.html', tel: '' },
     cards: {}, cardNotes: [], promos: [], points: {},
     promosAll: null,   // promos = 시흥몰(sh)에 나갈 행사만 · promosAll = 모든 몰 행사(malls 표시) — SUB_TAB_CONFIG.mall 이 sh 가 아니면 promosAll 에서 고른다 (mvp_265)   // points: 모델 → {rate, base, add, total} 적립 예정 멤버십 포인트 (mvp_258)
+    /* 기간 한정 행사 계산 (2027-01-01 · 본사 2027년 1월 마케팅가이드 8장 'N개월 할인' · 31장 청소기) — sub.policy 에 special 키가 생기면 그 값이 덮어쓴다
+       half   = 특정기간 할인: m1~m2 회차 월 구독료를 rate 만큼 할인 (1회차는 일할 계산이라 제외) · exCats·exModels(모델 앞글자) 는 할인 대신 포인트를 받는 품목
+       points = 할인 대신 받는 포인트: months × 월 구독료 (basis 가 있으면 그 약정·케어 요금제의 월 구독료 기준) · 최장 약정을 골랐을 때만 */
+    special: { name: '삼세페', from: '2027-01-01', to: '2027-02-15',
+      half: { m1: 2, m2: 8, rate: 0.5, exCats: ['갤럭시 북', '갤럭시 탭'], exModels: ['VR90F01SAG', 'VR90F01AAG', 'VR90F01AAH', 'VR80F01SDG', 'VR80F01ADG', 'VR80F01ADH'] },
+      points: [
+        { label: '삼세페 7개월 구독료 지원', text: '삼세페 · 7개월 구독료 지원 포인트 (5년 약정 · 셀프케어 5년형 기준 금액 · 2. 15 계약까지)', models: ['VR90F01SAG', 'VR90F01AAG', 'VR90F01AAH', 'VR80F01SDG', 'VR80F01ADG', 'VR80F01ADH'], months: 3.5, basis: { years: 5, care: '셀프케어' } },
+        { text: '삼세페 · 3.5개월 구독료 상당 포인트 (4년 약정 · 배송 완료 7일 뒤 적립 · 2. 15 계약까지)', cats: ['갤럭시 북', '갤럭시 탭'], months: 3.5 }
+      ] },
     bundle: null,   // 다품목 혜택 (mvp_264 · 스마트 패키지 품목 수별 정액 {kind:'package', tiers, min, cats, models, from, to}) — 다품목 계산기(sub_bundle.js)만 쓴다
     texts: {
       points: ['목돈 없이 월 납부 · 약정 기간 동안 무상수리'],
@@ -175,7 +184,28 @@ function main() {
      금액 = 모델별 금액표(amounts[모델]) → 모델 공통 금액(amount) → 개월 수 × 선택 요금제의 월 구독료(할인 전)
      maxTerm(기본 true) 이면 그 모델의 최장 약정을 골랐을 때만 지급 (삼성 기준 "최장 계약기간 적용") */
   function pointPromos(info) {
-    return promoHits(info).filter(function (p) { return (p.months > 0) || (p.amount > 0) || (p.amounts && typeof p.amounts === 'object'); });
+    return promoHits(info).filter(function (p) { return (p.months > 0) || (p.amount > 0) || (p.amounts && typeof p.amounts === 'object'); }).concat(specialPoints(info));
+  }
+  /* 기간 한정 행사 (POL.special · 2027-01 삼세페) — 모델은 앞글자로 맞춘다 (VR90F01SAG → VR90F01SAG98C · 98CS) */
+  function specialOn() { var sp = POL.special; return sp && inPeriod(sp) ? sp : null; }
+  function startsAny(model, list) { model = norm(model); return (list || []).some(function (x) { x = norm(x); return !!x && model.indexOf(x) === 0; }); }
+  function specialPoints(info) {
+    var sp = specialOn(), model = (info && info.model) || state.model;
+    if (!sp || !info || !sp.points) return [];
+    return sp.points.filter(function (p) {
+      if (!p || !(p.months > 0)) return false;
+      if (p.cats && p.cats.length && p.cats.indexOf(info.cat) < 0) return false;
+      if (p.models && p.models.length && !startsAny(model, p.models)) return false;
+      return true;
+    });
+  }
+  // 특정기간 할인(7개월 50%) 대상인가 — 대상이면 { m1, m2, rate }
+  function halfOf(info) {
+    var sp = specialOn(), h = sp && sp.half;
+    if (!h || !info || !(h.rate > 0)) return null;
+    if (h.exCats && h.exCats.indexOf(info.cat) >= 0) return null;
+    if (startsAny((info && info.model) || state.model, h.exModels)) return null;
+    return h;
   }
   function maxYears(info) { var y = 0; info.p.forEach(function (x) { if (x[0] > y) y = x[0]; }); return y; }
   function pointsOf(info, plan) {
@@ -183,8 +213,10 @@ function main() {
     var model = (info && info.model) || state.model, my = maxYears(info), best = null;
     ps.forEach(function (p) {
       if (p.maxTerm !== false && plan[0] !== my) return;
-      var amt = (p.amounts && +p.amounts[model]) || (+p.amount) || (p.months > 0 ? Math.round(p.months * plan[3]) : 0);
-      if (amt > 0 && (!best || amt > best.amt)) best = { amt: amt, months: +p.months || 0, text: p.text || '', maxTerm: p.maxTerm !== false };
+      var bp = plan;   // basis: 금액을 정하는 기준 요금제 (예: 셀프케어 5년형) — 없으면 고른 요금제
+      if (p.basis) { bp = null; info.p.forEach(function (x) { if (!bp && x[0] === p.basis.years && String(x[1]).indexOf(p.basis.care) === 0) bp = x; }); if (!bp) return; }
+      var amt = (p.amounts && +p.amounts[model]) || (+p.amount) || (p.months > 0 ? Math.round(p.months * bp[3]) : 0);
+      if (amt > 0 && (!best || amt > best.amt)) best = { amt: amt, months: p.label ? 0 : (+p.months || 0), label: p.label || '', text: p.text || '', maxTerm: p.maxTerm !== false };
     });
     return best;
   }
@@ -226,7 +258,20 @@ function main() {
     r.cardOver = Math.max(0, Math.round((r.cardInfo.md || 0) - Math.max(0, r.monthlyPay)));   // 카드 할인이 월 납부액을 넘는 만큼 — 지급되지 않는다 (표기용 · 총액 · 절감액에는 넣지 않음)
     r.cardTotal = cardTotalOf(r.cardMonthly, r.cardInfo, months);
     r.finalMonthly = Math.max(0, r.monthlyPay - r.cardMonthly);
-    r.expected = total - r.prepayDisc - r.autoDisc - r.cardTotal;   // 선납금 포함 실제 결제 총액
+    /* 특정기간 할인 (2027-01 삼세페 7개월 50%) — m1~m2 회차는 할인 후 월 구독료(카드 전)의 절반만 청구된다.
+       제휴카드 할인은 실제 청구되는 구독료 기준 (본사 가이드 11장): 그 기간에는 줄어든 청구액으로 7만원 조건·할인 한도를 다시 본다.
+       r.halfOff = 그 기간에 실제로 덜 내는 금액 합계 (카드 할인이 줄어드는 만큼은 뺀 값) — r.finalMonthly 는 할인 기간 밖의 월 납부액 그대로 */
+    r.half = null; r.halfOff = 0;
+    var hf = halfOf(info), hn = hf ? Math.max(0, Math.min(hf.m2, months) - hf.m1 + 1) : 0;
+    if (hn > 0 && r.monthlyPay > 0) {
+      var hCut = Math.round(r.monthlyPay * hf.rate), hBill = Math.max(0, r.monthlyPay - hCut);
+      var hCi = (o.cardOn && o.card) ? cardMonthly(o.card, o.tier, Math.round(hBill)) : { md: 0 };
+      var hCard = Math.min(hCi.md || 0, hBill), hPay = Math.max(0, hBill - hCard);
+      r.halfOff = Math.max(0, Math.round((r.finalMonthly - hPay) * hn));
+      r.half = { n: hn, from: hf.m1, to: Math.min(hf.m2, months), rate: hf.rate, cut: hCut, bill: hBill, card: hCard, pay: hPay,
+        promoOff: !!hCi.promoOff && !r.cardInfo.promoOff, min: hCi.min, capped: (hCi.md || 0) > hCard, name: (POL.special && POL.special.name) || '' };
+    }
+    r.expected = total - r.prepayDisc - r.autoDisc - r.cardTotal - r.halfOff;   // 선납금 포함 실제 결제 총액
     // N개월 구독료 상당 포인트 지원 (mvp_257) — 결제 총액에서 빼서 "실제 구독료" 로 보여준다 (포인트는 결제 뒤 지급되므로 월 납부액은 그대로)
     var pt = pointsOf(info, plan);
     r.points = pt ? pt.amt : 0; r.pointsInfo = pt;
@@ -619,7 +664,7 @@ function main() {
   // 받는 포인트 총액 (2026-11-27 · 총액이 안 보여 헷갈린다는 의견) — 상자 맨 위
   function ptTotalHead(r) {
     var parts = [];
-    if (r.points) parts.push((r.pointsInfo.months ? r.pointsInfo.months + '개월 구독료 상당 ' : '구독료 지원 ') + fmt(r.points) + 'P');
+    if (r.points) parts.push((r.pointsInfo.label ? r.pointsInfo.label + ' ' : r.pointsInfo.months ? r.pointsInfo.months + '개월 구독료 상당 ' : '구독료 지원 ') + fmt(r.points) + 'P');
     if (r.mpoints) parts.push('멤버십 ' + fmt(r.mpoints) + 'P');
     return '<div class="subtab-ptmode-total"><span>받는 포인트 총액</span><b>' + fmt(r.pointsAll) + 'P</b><small>' + esc(parts.join(' + ')) + ' · 유지기간 ' + r.ptValid + '개월</small></div>';
   }
@@ -627,6 +672,10 @@ function main() {
   function ptSumChip(r) {
     return r.pointsAll ? '<span class="subtab-sum-pt">받는 포인트 <b>' + fmt(r.pointsAll) + 'P</b></span>' : '';
   }
+  // 특정기간 할인 (2027-01 삼세페 7개월 50%) — 이름 · 요약 상자 한 줄
+  function halfName(r) { return (r.half.name ? r.half.name + ' ' : '') + r.half.n + '개월 ' + Math.round(r.half.rate * 100) + '% 할인'; }
+  function halfLine(r) { return r.half ? '🍀 ' + halfName(r) + ' · ' + r.half.from + '~' + r.half.to + '개월차 월 ' + fmt(r.half.pay) + '원' : ''; }
+  function halfChip(r) { return r.half ? '<span class="subtab-savebox-sub is-half">' + esc(halfLine(r)) + '</span>' : ''; }
   // 큰 글씨 한 줄 (하단 바·요약 박스)
   function ptMain(r) {
     if (r.cardOver > 0 && r.finalMonthly < 0.5) return '월 +' + fmt(r.cardOver) + '원';   // 카드 할인이 월 납부액보다 큼 — 넘는 만큼을 + 로 (실제 납부 0원은 overNote 가 바로 아래에)
@@ -704,8 +753,8 @@ function main() {
     });
     var pps = pointPromos(info);
     if (pps.length && !r.points) {
-      var pm = 0; pps.forEach(function (p) { if (p.months > pm) pm = +p.months; });
-      h += '<p class="subtab-sub subtab-sub--point">★ ' + maxYear + '년 약정 선택 시 ' + (pm ? pm + '개월 구독료 상당 ' : '') + '포인트를 지원받을 수 있습니다.</p>';
+      var pm = 0, plab = ''; pps.forEach(function (p) { if (p.label) plab = p.label; else if (p.months > pm) pm = +p.months; });
+      h += '<p class="subtab-sub subtab-sub--point">★ ' + maxYear + '년 약정 선택 시 ' + (plab ? esc(plab) + ' ' : pm ? pm + '개월 구독료 상당 ' : '') + '포인트를 지원받을 수 있습니다.</p>';
     }
     h += '</div></fieldset>';
 
@@ -778,6 +827,7 @@ function main() {
           (ci2.extra ? row('프로모션 (최대 ' + cd.m + '개월)', '월 -' + fmt(ci2.extra) + '원') : '') + '</dl>';
         if (ci2.extra && cd.m && r.months > cd.m) h += '<p class="subtab-sub">※ ' + r.months + '개월 중 ' + cd.m + '개월까지는 월 -' + fmt(r.cardMonthly) + '원, 그 뒤는 기본 할인만 반영했습니다.</p>';
         if (ci2.promoOff) h += '<p class="subtab-sub">※ 이 구간의 프로모션(캐시백)은 월 구독료 ' + fmt(ci2.min) + '원 이상일 때 적용됩니다. ' + (r.prepay ? '선납 후 ' : '') + '월 구독료 ' + fmt(r.monthlyPre) + '원 기준으로 기본 할인만 반영했습니다.</p>';
+        if (r.half && (r.half.promoOff || r.half.capped)) h += '<p class="subtab-sub">※ ' + r.half.from + '~' + r.half.to + '개월차는 50% 할인 후 청구 구독료 ' + fmt(r.half.bill) + '원 기준 · ' + (r.half.promoOff ? '월 구독료 ' + fmt(r.half.min) + '원 미만이라 프로모션 없이 ' : '') + '카드 할인 월 -' + fmt(r.half.card) + '원' + (r.half.capped ? ' (청구액까지만 적용)' : '') + '</p>';
         if (r.cardCapped) h += '<p class="subtab-sub">※ 할인은 월 납부액(' + fmt(r.monthlyPay) + '원)까지만 적용됩니다.' + (r.cardOver > 0 ? ' 카드 할인이 ' + fmt(r.cardOver) + '원 더 커서 화면에는 +' + fmt(r.cardOver) + '원으로 표기하며, 넘는 금액은 지급되지 않습니다 (실제 납부 월 ' + fmt(r.finalMonthly) + '원).' : '') + '</p>';
       }
     }
@@ -793,6 +843,7 @@ function main() {
     if (r.autoDisc > 0) h += row(esc(autopayLabel()), '-' + fmt(r.autoDisc) + '원', 'is-blue');
     if (r.cardTotal) h += row('제휴카드 혜택 (' + esc(state.card) + ')', '-' + fmt(r.cardTotal) + '원', 'is-blue');
     else h += row('제휴카드 혜택', state.card && !state.cardOn ? '적용 안 함' : '제휴카드 없음', 'is-muted');
+    if (r.half) h += row(esc(halfName(r)) + ' <small>' + r.half.from + '~' + r.half.to + '개월차 월 ' + fmt(r.half.pay) + '원 납부</small>', '-' + fmt(r.halfOff) + '원', 'is-blue');
     var cash = r.ptMode === 'cash', sg = cash ? '+' : '-';
     h += row('결제 예상액' + (r.pointsAll && cash ? ' <small>실제 결제</small>' : ''), fmt(r.expected) + '원', r.pointsAll && !cash ? '' : 'is-total');
     if (r.pointsAll && cash) h += row('월 납부액 <small>실제 결제</small>', '월 ' + fmt(r.finalMonthly) + '원', 'is-strong');
@@ -802,7 +853,7 @@ function main() {
       ptOpt(r, 'split', '매달 나눠서 차감', r.ptValid + '개월간 매달 ' + fmt(Math.round(Math.min(r.ptSplit, r.finalMonthly))) + 'P 차감 → 월 ' + fmt(r.ptSplitPay) + '원 결제') +
       ptOpt(r, 'full', '처음부터 전액 차감', r.ptFullN ? '1~' + r.ptFullN + '개월 0원 → 이후 월 ' + fmt(r.finalMonthly) + '원' : '포인트가 월 구독료보다 적음') +
       ptOpt(r, 'cash', '차감 없이 포인트로 받기', '매달 월 ' + fmt(r.finalMonthly) + '원 결제 · ' + fmt(r.pointsAll) + 'P 적립') + ptHelpBox(r) + '</div><dl class="subtab-sum">';
-    if (r.points) h += row((r.pointsInfo.months ? r.pointsInfo.months + '개월 구독료 상당 ' : '') + '포인트 지원', sg + fmt(r.points) + (cash ? 'P' : '원'), 'is-blue is-point');
+    if (r.points) h += row(r.pointsInfo.label ? esc(r.pointsInfo.label) + ' 포인트' : (r.pointsInfo.months ? r.pointsInfo.months + '개월 구독료 상당 ' : '') + '포인트 지원', sg + fmt(r.points) + (cash ? 'P' : '원'), 'is-blue is-point');
     if (r.mpointsAsk) h += row('적립 예정 멤버십 포인트', '문의 후 확인', 'is-point is-mpoint');
     if (r.mpoints) h += row('적립 예정 멤버십 포인트 <small>제품구독료 ' + fmt(r.pointBase) + '원 × ' + r.mpointsInfo.pct + '%' + (r.mpointsInfo.add ? ' + ' + fmt(r.mpointsInfo.add) + 'P' : '') + ' (실제 계산은 예상보다 적거나 많을 수 있습니다.)</small>', sg + fmt(r.mpoints) + 'P', 'is-blue is-point is-mpoint');
     if (r.pointsAll && !cash) {
@@ -819,11 +870,12 @@ function main() {
     if (lump > 0) {
       var disc = (r.prepayDisc || 0) + (r.autoDisc || 0), cmpRow = function (k, a, b, cls) { return '<tr' + (cls ? ' class="' + cls + '"' : '') + '><th scope="row">' + k + '</th><td>' + a + '</td><td>' + b + '</td></tr>'; };
       h += '<section class="subtab-field subtab-vs"><div class="subtab-legend">일시불 vs 구독 한눈에</div><table class="subtab-vs-t"><thead><tr><th></th><th>일시불 구매</th><th>AI 구독 ' + r.years + '년</th></tr></thead><tbody>' +
-        cmpRow('결제 방식', '한 번에 결제', '월 ' + fmt(r.finalMonthly) + '원 × ' + r.months + '개월') +
+        cmpRow('결제 방식', '한 번에 결제', '월 ' + fmt(r.finalMonthly) + '원 × ' + r.months + '개월' + (r.half ? '<br><small>' + r.half.from + '~' + r.half.to + '개월차 월 ' + fmt(r.half.pay) + '원</small>' : '')) +
         (r.prepayAmt ? cmpRow('선납금 (신청 시 1회)', '-', fmt(r.prepayAmt) + '원') : '') +   // 2026-12-24 선납을 고르면 처음에 얼마를 내는지도 표에
         cmpRow('제품 금액', fmt(lump) + '원', fmt(r.total) + '원') +
         (disc ? cmpRow('구독 할인', '-', '-' + fmt(disc) + '원', 'is-blue') : '') +
         (r.cardTotal ? cmpRow('제휴카드 혜택', '-', '-' + fmt(r.cardTotal) + '원', 'is-blue') : '') +
+        (r.half ? cmpRow(esc(halfName(r)), '-', '-' + fmt(r.halfOff) + '원', 'is-blue') : '') +
         (r.pointsAll ? cmpRow('포인트', '-', (cash ? '+' : '-') + fmt(r.pointsAll) + 'P' + (cash ? ' 따로 적립' : ''), 'is-blue') : '') +
         cmpRow('무상수리', '1년', r.years + '년 내내') +
         cmpRow('최종 부담', fmt(lump) + '원', fmt(r.netTotal) + '원', 'is-total') +
@@ -840,12 +892,12 @@ function main() {
         '<div class="subtab-cmp"><div><em>일시불 구매가</em><b>' + fmt(lump) + '원</b></div><i aria-hidden="true"></i>' +
         '<div class="is-sub"><em>' + r.years + (r.pointsAll && !cash ? '년 실제 구독료<small>포인트 구독료로 사용</small>' : r.pointsAll ? '년 결제 총액<small>포인트 ' + fmt(r.pointsAll) + 'P 별도</small>' : '년 구독 총액') + '</em><b>' + fmt(r.netTotal) + '원</b></div></div>' +
         (r.pointsAll ? '<span class="subtab-savebox-sub is-pt">' + esc(ptPlan(r)) + '</span>' : '') +
-        (overNote(r) ? '<span class="subtab-savebox-sub is-over">월 +' + fmt(r.cardOver) + '원 · ' + esc(overNote(r)) + '</span>' : '') +
+        (overNote(r) ? '<span class="subtab-savebox-sub is-over">월 +' + fmt(r.cardOver) + '원 · ' + esc(overNote(r)) + '</span>' : '') + halfChip(r) +
         '<span class="subtab-savebox-sub">' + esc(cond) + '</span>' + '<button type="button" class="subtab-detail-go" data-detail>' + (state.open ? '최종 구독가 계산 내역 아래에 펼쳐져 있어요 ▾' : '최종 구독가 계산 내역 보기 ▾') + '</button>' + '</div>' :
       // 아니면 월 구독료 + 총액
       '<div class="subtab-monthbox" role="note"><span class="subtab-monthbox-label">선택한 혜택 적용 시 월 구독료</span>' +
         '<strong>' + esc(ptMain(r)) + '</strong>' + ptSumChip(r) + (r.pointsAll ? '<span class="subtab-savebox-sub is-pt">' + esc(ptPlan(r)) + '</span>' : '') +
-        (overNote(r) ? '<span class="subtab-savebox-sub is-over">' + esc(overNote(r)) + '</span>' : '') +
+        (overNote(r) ? '<span class="subtab-savebox-sub is-over">' + esc(overNote(r)) + '</span>' : '') + halfChip(r) +
         '<span class="subtab-savebox-sub">' + r.years + (r.pointsAll && !cash ? '년 실제 구독료 ' : r.pointsAll ? '년 결제 총액 ' : '년 구독 총액 ') + fmt(r.netTotal) + '원 · ' + esc(cond) + '</span>' + '<button type="button" class="subtab-detail-go" data-detail>' + (state.open ? '최종 구독가 계산 내역 아래에 펼쳐져 있어요 ▾' : '최종 구독가 계산 내역 보기 ▾') + '</button>' + '</div>';
     if (POL.texts.notice) h += '<p class="subtab-note">' + esc(POL.texts.notice) + '</p>';   // 안내 작은 글씨는 [조건별 구독가 확인하기] 안에만 (2026-11-03)
     h = top + sum +
@@ -856,7 +908,8 @@ function main() {
     // 라이온즈 띠가 위에 있으면 아래 목록의 같은 라이온즈 문구는 뺀다 (2026-11-17 중복 정리) · 구독료 지원 행사 문구 끝에 최대 금액
     var amt = supAmt(state.model), maxM = 0, hits = promoHits(info).filter(function (p) { return !!p.text && !(lionsM && /라이온즈/.test(p.text)); });
     hits.forEach(function (p) { if (p.months > maxM) maxM = p.months; });
-    var points = (POL.texts.points || []).concat(hits.map(function (p) { return p.text + (amt && !lionsM && maxM && p.months === maxM ? ' (최대 ' + fmt(amt) + '원)' : ''); }), CFG.extraPoints || []);
+    var spTexts = (r.half ? ['🍀 ' + halfName(r) + ' · ' + r.half.from + '~' + r.half.to + '개월차 월 구독료 ' + Math.round(r.half.rate * 100) + '% 할인 (2. 15 계약까지)'] : []).concat(specialPoints(info).map(function (p) { return '🍀 ' + p.text; }));
+    var points = (POL.texts.points || []).concat(spTexts, hits.map(function (p) { return p.text + (amt && !lionsM && maxM && p.months === maxM ? ' (최대 ' + fmt(amt) + '원)' : ''); }), CFG.extraPoints || []);
     if (points.length) h += '<ul class="subtab-points">' + points.map(function (t) { return /라이온즈/.test(t) ? '<li class="is-lions"><b>🏆 라이온즈 우승 기념</b>' + esc(t.replace(/^\s*라이온즈 우승 기념\s*·?\s*/, '')) + '</li>' : '<li>' + esc(t) + '</li>'; }).join('') + '</ul>';
 
     // 하단 고정 바 — 상담 신청만
@@ -865,7 +918,7 @@ function main() {
     var memo = '[' + srcName + '] ' + r.years + '년 · ' + careLabel(r.care) + ' · 월 ' + fmt(r.monthly) + '원' +
       (r.prepay ? ' · 선납 ' + Math.round(r.prepay * 100) + '%' : '') +
       (r.cardTotal ? ' · ' + state.card + ' ' + tierLabel(state.tier) : '') +
-      ' → 월 납부 예상 ' + fmt(r.finalMonthly) + '원' + (r.cardOver > 0 && r.finalMonthly < 0.5 ? ' (카드 할인 초과 +' + fmt(r.cardOver) + '원 · 지급 안 됨)' : '') + (r.pointsAll ? ' · 포인트 ' + fmt(r.pointsAll) + 'P' + (r.mpoints ? ' (멤버십 ' + fmt(r.mpoints) + 'P 포함)' : '') + ' · ' + ptPlan(r) + ' (실제 구독료 ' + fmt(r.netTotal) + '원)' : '');
+      ' → 월 납부 예상 ' + fmt(r.finalMonthly) + '원' + (r.half ? ' (' + halfName(r) + ' · ' + r.half.from + '~' + r.half.to + '개월차 월 ' + fmt(r.half.pay) + '원)' : '') + (r.cardOver > 0 && r.finalMonthly < 0.5 ? ' (카드 할인 초과 +' + fmt(r.cardOver) + '원 · 지급 안 됨)' : '') + (r.pointsAll ? ' · 포인트 ' + fmt(r.pointsAll) + 'P' + (r.mpoints ? ' (멤버십 ' + fmt(r.mpoints) + 'P 포함)' : '') + ' · ' + ptPlan(r) + ' (실제 구독료 ' + fmt(r.netTotal) + '원)' : '');
     var q = 'from=' + encodeURIComponent(CFG.source || 'goods') +
       '&product=' + encodeURIComponent((IDX.m[state.model] && IDX.cats[IDX.m[state.model][0]]) || CFG.productCat || '') +
       '&purpose=' + encodeURIComponent('신규구독') +
@@ -878,6 +931,7 @@ function main() {
       '<div class="subtab-bar-row"><span>월 납부 예상금액</span><s' + (discounted ? '' : ' hidden') + '>월 ' + fmt(r.monthly) + '원</s></div>' +
       '<div class="subtab-bar-row is-main"><span>' + (r.pointsAll && !cash ? '포인트 사용가' : r.cardTotal ? '제휴카드 적용가' : '혜택 적용가') + '</span><strong>' + esc(ptMain(r)) + '</strong><button type="button" class="subtab-bar-detail" data-detail aria-label="최종 구독가 계산 내역 보기">상세</button></div>' +
       (r.pointsAll ? '<div class="subtab-bar-row is-pt"><span>' + esc(ptPlan(r)) + '</span></div>' : '') +
+      (r.half ? '<div class="subtab-bar-row is-pt is-half"><span>' + esc(halfLine(r)) + '</span></div>' : '') +
       (overNote(r) ? '<div class="subtab-bar-row is-pt is-over"><span>' + esc(overNote(r)) + '</span></div>' : '') +
       ctaHtml(consultBase() + q) + '</div>';
 

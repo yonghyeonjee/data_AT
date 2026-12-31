@@ -486,11 +486,16 @@ function drawCart(res){LASTRES=res;
     var r=res[it.m];
     if(!r){h+='<li class="it"><button type="button" class="x" data-del="'+i+'" aria-label="빼기">✕</button><div class="hd">'+thumb(it.m,'')+'<div><div class="nm">'+esc(it.m)+'</div><div class="md">'+(C?'지금 구독 요금표에 없는 모델':'요금 불러오는 중…')+'</div></div></div></li>';return;}
     sum.n++;sum.base+=r.monthly;sum.ppAmt+=r.prepayAmt;sum.pre+=(r.prepayAmt+r.prepayDisc)/r.months;sum.card+=r.cardMonthly;sum.pay+=r.finalMonthly;sum.pts+=r.pointsAll||0;
-    var ys=yearsOf(r.info),care=C.splitCare(r.plan[1])[0],pm=promosOf(r.info),notes=[],st=subTotal(r);cpAdd(it,st,r.pointsAll||0);
+    var ys=yearsOf(r.info),care=C.splitCare(r.plan[1])[0],pm=promosOf(r.info),notes=[],st=subTotal(r);
+    /* 삼세페 7개월 50% 할인 (2027-01 · sub_tab.js calc 의 r.half) — 다품목·카드 나눔을 반영한 이 화면의 월 납부액 기준으로 다시 계산 */
+    var hfPay=-1;if(r.half){var hfBill=Math.max(0,r.monthlyPay)-Math.round(Math.max(0,r.monthlyPay)*r.half.rate);hfPay=Math.max(0,hfBill-Math.min(r.cardMonthly||0,hfBill));
+      var hfOff=Math.max(0,r.finalMonthly-hfPay);sum.half=(sum.half||0)+hfOff;sum.halfN=r.half.n;sum.halfFrom=r.half.from;sum.halfTo=r.half.to;st-=Math.round(hfOff*r.half.n);}
+    cpAdd(it,st,r.pointsAll||0);
     if(r.prepayAmt)notes.push('선납금 '+fmt(r.prepayAmt)+'원('+Math.round(r.prepay*100)+'%'+(r.prepayRate?' · '+pctx(r.prepayRate)+' 할인':'')+') 별도'+(r.ppCut?' · 이 품목 한도 '+Math.round(r.ppMax*100)+'%':''));
     else if(S.pp&&!r.ppMax)notes.push('이 품목은 선납 없음');
     if(r.multiMonthly)notes.push('다품목 '+pctx(r.multiRate)+' 월 −'+fmt(r.multiMonthly));
     if(S.card)notes.push(esc(S.card)+' 청구할인 월 −'+fmt(r.cardMonthly)+(r.cardShared?' (카드 한 장 할인을 '+r.cardShared+'개에 나눔)':'')+(r.cardOver?' (카드 할인이 '+fmt(r.cardOver)+'원 더 큼 · 넘는 금액은 지급 안 됨)':''));
+    if(hfPay>=0)notes.push('<em>🍀 삼세페 '+r.half.from+'~'+r.half.to+'개월차 월 '+fmt(hfPay)+'원 (50% 할인)</em>');
     if(r.pointsAll)notes.push('<em>포인트 '+fmt(r.pointsAll)+'P 적립 예정</em>');else if(r.mpointsAsk)notes.push('포인트는 상담 때 확인');
     h+='<li class="it'+(NEW===it.m?' new':'')+'"><button type="button" class="x" data-del="'+i+'" aria-label="빼기">✕</button>'+
       '<div class="hd">'+thumb(it.m,r.info.cat)+'<div><div class="nm">'+esc(nameOf(it.m,r.info))+'</div><div class="md">'+esc(r.info.cat)+' · '+esc(it.m)+'</div></div></div>'+
@@ -505,6 +510,7 @@ function drawCart(res){LASTRES=res;
     (mu&&mu.off?'<div class="r off"><span>'+esc(mu.mp.name||'다품목 구독 할인')+' <small>'+esc(mu.labels.join(' · '))+'</small></span><b>− '+fmt(mu.off)+'원</b></div>':'')+
     (S.card&&sum.card?'<div class="r off"><span>'+esc(S.card)+' 청구할인 <small>'+esc(S.tier.replace('↑','원 이상'))+'</small></span><b>− '+fmt(sum.card)+'원</b></div>':'')+
     '<div class="tot"><span>월 납부 예상</span><b>월 '+fmt(sum.pay)+'원</b></div>'+
+    (sum.half?'<div class="r pt"><span>🍀 삼세페 '+sum.halfN+'개월 50% 할인 <small>'+sum.halfFrom+'~'+sum.halfTo+'개월차 월 납부 · 2. 15 계약까지</small></span><b>월 '+fmt(Math.max(0,sum.pay-sum.half))+'원</b></div>':'')+
     (sum.ppAmt?'<p class="sn">+ 선납금 '+fmt(sum.ppAmt)+'원 (신청 때 한 번 · 카드 무이자 할부 가능 여부는 상담 때)</p>':'')+
     (sum.pts?'<div class="r pt"><span>포인트 적립 예정 <small>해당 모델 · 결제 뒤 지급</small></span><b>+ '+fmt(sum.pts)+'P</b></div>':'')+
     (pk&&pk.amt?'<div class="r pt"><span>'+esc(bp.name||'스마트 패키지')+' <small>'+pk.n+'품목'+(pk.next?' · 한 품목 더면 '+fmt(pk.next)+'P':'')+'</small></span><b>+ '+fmt(pk.amt)+'P</b></div>':'')+
