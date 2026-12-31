@@ -1789,6 +1789,19 @@ try{ if(localStorage.getItem('staff_code') && (sessionStorage.getItem('st_open')
   </div>
 </div>
 
+<!-- 추가 인증 (mvp_463) — 고객 정보를 여는 문턱: 비밀번호 확인 다음에 등록 휴대폰 문자 6자리 · 통과하면 이 담당자 + 이 네트워크(IP)에서 7일 동안 다시 묻지 않는다.
+     서버 스위치 core.app_setting store_mfa(off|test|on) 가 켜져 있을 때만 서버가 '[MFA]' 를 던지고 이 창이 뜬다 -->
+<style>#mfDlg .btns{display:flex;gap:8px;flex-wrap:wrap} #mfDlg .btns .btn{flex:1 1 28%;width:auto;margin:0;min-height:44px} #mfCode{text-align:center;letter-spacing:.35em;font-size:calc(22px * var(--font-scale));font-weight:700}</style>
+<div class="lvmask hidden" id="mfDlg" onclick="if(event.target===this)mfCancel()">
+  <div class="lvdlg radlg" role="dialog" aria-modal="true" aria-labelledby="mfTitle">
+    <h3 id="mfTitle">문자 인증</h3>
+    <p class="sub" id="mfSub">등록된 휴대폰으로 인증번호를 보내는 중…</p>
+    <input class="in" id="mfCode" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="one-time-code" enterkeyhint="go" placeholder="6자리" aria-label="인증번호 6자리">
+    <div class="err" id="mfErr"></div>
+    <div class="btns"><button type="button" class="btn ghost" onclick="mfCancel()">취소</button><button type="button" class="btn ghost" id="mfRe" onclick="mfSend(true)">다시 받기</button><button type="button" class="btn" id="mfBtn" onclick="mfOk()">확인</button></div>
+  </div>
+</div>
+
 <!-- 관심 품목 추가 (v367) — 구매 고객 = 가망고객. 다음에 살 만한 품목만 고르면 '상담보류 · 매장 구매 후' 기록으로 남는다 -->
 <div class="lvmask hidden" id="niDlg" onclick="if(event.target===this)niClose()">
   <div class="lvdlg" role="dialog" aria-modal="true" aria-labelledby="niTitle">
@@ -3431,7 +3444,7 @@ let toastT; function toast(msg, cls=''){ const t=$('toast'); t.textContent=msg; 
 const RPC_WRITE=/submit|update|assign|delete|restore|save|method|leave_(save|delete)|close|confirm|mark|toggle|set_|add|create|insert|log|purchase|share|sale|_edit/i;
 const RPC_NO_RETRY=/order_send|sms_send|pres_save/i;   /* 바깥(이카운트·센드온)으로 나가는 호출 — 끊겨도 절대 자동 재시도하지 않는다 */
 async function rpc(fn, args, tries=2){
-  let reauthed=false;
+  let reauthed=false, mfaed=false;
   for(let i=0;;i++){
     const {data,error} = await sb.rpc(fn, args);
     if(!error) return data;
@@ -3439,6 +3452,8 @@ async function rpc(fn, args, tries=2){
     /* 세션 (mvp_256): 서버가 세션을 모르면 로그인 화면으로. 고객 정보 문턱이면 비밀번호를 다시 받아 같은 호출을 한 번 더 보낸다 */
     if(/\[RELOGIN\]/.test(raw)){ const m=raw.replace(/^.*\[RELOGIN\]\s*/,''); sessionLost(m); throw new Error(m); }
     if(/\[REAUTH\]/.test(raw)){ if(!reauthed && await reauthAsk()){ reauthed=true; i--; continue; } throw new Error('비밀번호 확인이 필요합니다'); }
+    /* 추가 인증 (mvp_463): 비밀번호 확인 다음 문턱 — 문자 6자리를 받아 같은 호출을 한 번 더 보낸다 */
+    if(/\[MFA\]/.test(raw)){ if(!mfaed && await mfaAsk()){ mfaed=true; i--; continue; } throw new Error('문자 인증이 필요합니다'); }
     const timeout=/statement timeout|canceling statement/i.test(raw) || code==='57014';
     const net=/Failed to fetch|Load failed|NetworkError|Bad Gateway|upstream|<html/i.test(raw) || /^5\d\d$/.test(code) || /\b50[234]\b/.test(raw);
     /* 이카운트 전송(order_send)은 HTTP 부수효과가 롤백되지 않는다 — 타임아웃이어도 다시 보내면 전표가 겹친다 (mvp_151) */
@@ -3517,6 +3532,36 @@ async function raOk(){ const pw=$('raPass').value; if(!pw){ $('raErr').textConte
   catch(e){ $('raErr').textContent=e.message; }
   finally{ b.disabled=false; b.textContent='확인'; } }
 $('raPass').addEventListener('keydown', e=>{ if(e.key==='Enter') raOk(); });
+/* 추가 인증 창 (mvp_463): 재인증 창과 같은 방식 — 여러 호출이 동시에 걸려도 창은 하나, 결과는 함께 받는다.
+   창이 열리면 fn_store_mfa_send 로 문자를 보내고(1분 안에 다시 열면 서버가 새로 보내지 않는다), 6자리를 fn_store_mfa_verify 로 확인한다 */
+let MF_P=null, MF_RES=null;
+function mfaAsk(){ if(MF_P) return MF_P;
+  MF_P=new Promise(res=>{ MF_RES=res; $('mfErr').textContent=''; $('mfCode').value=''; $('mfDlg').classList.remove('hidden'); mfSend(false); setTimeout(()=>$('mfCode').focus(),50); });
+  return MF_P; }
+function mfDone(ok){ $('mfDlg').classList.add('hidden'); const r=MF_RES; MF_P=null; MF_RES=null; if(r) r(ok); }
+function mfCancel(){ mfDone(false); }
+function mfErrMsg(error){ return String(error.message||'').replace(/^.*?: /,''); }
+async function mfSend(again){ const b=$('mfRe'); b.disabled=true; $('mfErr').textContent=''; $('mfSub').textContent='등록된 휴대폰으로 인증번호를 보내는 중…';
+  try{ const {data,error}=await sb.rpc('fn_store_mfa_send',{});
+    if(error){ const m=mfErrMsg(error);
+      if(/\[RELOGIN\]/.test(m)){ mfDone(false); sessionLost(m.replace(/^.*\[RELOGIN\]\s*/,'')); return; }
+      $('mfSub').textContent='인증번호를 보내지 못했습니다.'; $('mfErr').textContent=m.replace(/^\[[A-Z]+\]\s*/,''); return; }
+    if(data&&data.trusted){ mfDone(true); return; }
+    const l4=data&&data.last4?' (뒤 '+data.last4+')':'';
+    $('mfSub').textContent='등록된 휴대폰'+l4+'으로 인증번호 6자리를 보냈습니다. 5분 안에 입력하세요. 확인한 뒤 이 네트워크에서는 7일 동안 다시 묻지 않습니다.';
+    if(again) toast(data&&data.again_in?'방금 보낸 번호를 쓰세요 · '+data.again_in+'초 뒤에 다시 받을 수 있습니다':'인증번호를 다시 보냈습니다', data&&data.again_in?'err':'ok'); }
+  catch(e){ $('mfSub').textContent='인증번호를 보내지 못했습니다.'; $('mfErr').textContent=e.message; }
+  finally{ setTimeout(()=>{ b.disabled=false; },3000); } }
+async function mfOk(){ const c=$('mfCode').value.replace(/\D/g,''); if(c.length!==6){ $('mfErr').textContent='인증번호 6자리를 입력하세요'; $('mfCode').focus(); return; }
+  const b=$('mfBtn'); b.disabled=true; b.textContent='확인 중…';
+  try{ const {data,error}=await sb.rpc('fn_store_mfa_verify',{p_code:c});
+    if(error){ const m=mfErrMsg(error); if(/\[RELOGIN\]/.test(m)){ mfDone(false); sessionLost(m.replace(/^.*\[RELOGIN\]\s*/,'')); return; } $('mfErr').textContent=m; return; }
+    if(data&&data.ok){ toast('인증됐습니다 · 이 네트워크에서는 '+(data.days||7)+'일 동안 다시 묻지 않습니다','ok'); mfDone(true); return; }
+    $('mfErr').textContent=(data&&data.msg)||'인증번호가 맞지 않습니다'; $('mfCode').value=''; $('mfCode').focus(); }
+  catch(e){ $('mfErr').textContent=e.message; }
+  finally{ b.disabled=false; b.textContent='확인'; } }
+$('mfCode').addEventListener('input', ()=>{ const el=$('mfCode'); const v=el.value.replace(/\D/g,'').slice(0,6); if(v!==el.value) el.value=v; });
+$('mfCode').addEventListener('keydown', e=>{ if(e.key==='Enter') mfOk(); });
 /* 담당자 변경 = 세션을 끊고 저장한 이름도 지운다. 로그아웃(logoutStore)은 저장한 이름은 둔다 */
 async function changeStaff(){ await sessionEnd(); try{ localStorage.removeItem('dc_login_name'); }catch(e){} location.reload(); }
 async function sessionEnd(){ try{ if(SESSION) await Promise.race([sb.rpc('fn_store_logout',{}), new Promise(r=>setTimeout(r,900))]); }catch(e){}
