@@ -1016,7 +1016,9 @@ window.SUB_SHOP_READY = true;
      문구는 데이터센터 정책 SUB_POLICY.texts.bubble / bubbleGift 가 있으면 그것을, 없으면 기본 문구. 닫으면 이 브라우저 세션 동안 안 뜬다 */
   function bubbleTexts() {
     var t = (POL && POL.texts) || {};
-    return { main: t.bubble || '지금 삼성스토어 시흥에 문의를 남겨보세요.', gift: t.bubbleGift || '상담완료 시, 네이버 페이 1만원 증정 · 매장 방문 구매 완료 시 와인 증정' };
+    /* 2026-12-31 삼세페 기간(1/1~2/15 KST)엔 앞에 '🍀 삼세페 진행 중' — 정책 문구(texts.bubble)가 있으면 그대로 */
+    var ssf = /[?&]asof=2027-0[12]/.test(location.search) || (function(){ var n=Date.now(); return n>=Date.parse('2027-01-01T00:00:00+09:00') && n<Date.parse('2027-02-16T00:00:00+09:00'); })();
+    return { main: t.bubble || (ssf ? '🍀 삼세페 진행 중 · 지금 삼성스토어 시흥에 문의를 남겨보세요.' : '지금 삼성스토어 시흥에 문의를 남겨보세요.'), gift: t.bubbleGift || '상담완료 시, 네이버 페이 1만원 증정 · 매장 방문 구매 완료 시 와인 증정' };
   }
   /* 상담 도우미 (2026-11-26 · 정해진 답변형) — 처음 누를 때 sub_chat.js 를 받아 연다. 화면이 쓸 값은 SUB_SHOP_API 로 넘긴다 */
   function chatApi() {

@@ -291,7 +291,11 @@
   function home(again) {
     if (again) body.innerHTML = '';
     var h = d.createElement('div'); h.className = 'sc-hello';
-    h.innerHTML = '<i>' + SPARK + '</i><p>무엇이든 물어보세요<b>삼성 구독센터 상담 도우미</b></p><small>' + esc(STORE.name) + ' · 자주 묻는 질문 바로 답변 · 정확한 금액은 상담에서 확인</small>';
+    /* 2026-12-31 삼세페 기간(1/1~2/15 KST)엔 첫 화면에 한 줄 */
+    var ssf = /[?&]asof=2027-0[12]/.test(location.search) || (function(){ var n=Date.now(); return n>=Date.parse('2027-01-01T00:00:00+09:00') && n<Date.parse('2027-02-16T00:00:00+09:00'); })();
+    h.innerHTML = '<i>' + SPARK + '</i><p>무엇이든 물어보세요<b>삼성 구독센터 상담 도우미</b></p>' +
+      (ssf ? '<small style="display:inline-block;margin:0 0 6px;padding:3px 10px;border-radius:999px;background:#eaf7d9;color:#2c6e1a;font-weight:700">🍀 삼세페 진행 중 · 2. 15까지 · 혜택은 상담에서</small><br>' : '') +
+      '<small>' + esc(STORE.name) + ' · 자주 묻는 질문 바로 답변 · 정확한 금액은 상담에서 확인</small>';
     body.appendChild(h);
     chips(FIRST);
     body.scrollTop = 0;

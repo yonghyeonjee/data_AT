@@ -55,6 +55,7 @@
     '.gnote.point .gnote-title{font-size:16px;color:#111;margin-bottom:2px}' +
     '.gnote.point .gnote-body strong{font-size:1.12em;padding:0 2px;background:linear-gradient(transparent 55%,#ffd84d 55%)}' +
     '.gnote.point .gnote-btn{display:block;margin-top:8px;padding:8px 12px;border-radius:7px;font-size:14px;text-align:center}' +
+    '.gnote-ssf{display:inline-block;margin:0 0 6px;padding:2px 9px;border-radius:999px;background:#eaf7d9;color:#2c6e1a;font-size:12px;font-weight:700}' +
     '.gnote-test{position:absolute;top:6px;right:8px;padding:1px 6px;border-radius:3px;background:#ff8a00;color:#fff;font-size:11px;font-weight:700}' +
     '@media (max-width:767px){.gnote{padding:13px 15px;font-size:13px}.gnote.plain{padding:0}.gnote-title{font-size:15px}.gnote-btn{font-size:13px}.gnote-small{font-size:12px}.gnote.point{padding:11px 12px;font-size:13px}.gnote.point .gnote-title{font-size:15px}.gnote.point .gnote-btn{font-size:13.5px;padding:8px 10px}}';
 
@@ -73,6 +74,8 @@
     var p = pageInfo();
     return u.replace(/\{(goodsNo|name|model)\}/g, function (_, k) { return encodeURIComponent(p[k] || ''); });
   }
+  /* 삼세페 기간(2027-01-01 0시 ~ 02-15 KST) · 미리 보기 ?ssfpop=on */
+  function ssfNow() { var n = Date.now(); return /[?&]ssfpop=on(&|$)/.test(location.search) || (n >= Date.parse('2027-01-01T00:00:00+09:00') && n < Date.parse('2027-02-16T00:00:00+09:00')); }
   function addCss(doc) {
     doc = doc || document;
     if (doc.getElementById('gnoteCss')) return;
@@ -97,6 +100,7 @@
     if (imgHtml && url && !n.btn) imgHtml = '<a href="' + esc(url) + '"' + (ext ? ' target="_blank" rel="noopener noreferrer"' : '') + '>' + imgHtml + '</a>';
     return '<div class="gnote' + (n.tone === 'plain' ? ' plain' : '') + (point ? ' point' : '') + '" data-gnote="' + esc(n.id || '') + '" style="background:' + t.bg + ';border-color:' + t.line + '">' +
       (n.test ? '<span class="gnote-test" title="상태가 test라 주소에 gnote=on 이 있을 때만 보입니다">test</span>' : '') +
+      (point && ssfNow() ? '<span class="gnote-ssf">🍀 삼세페 진행 중 · 2. 15까지</span>' : '') +   // 2026-12-31 삼세페 기간 문의 상자 표시
       (title && n.tone !== 'plain' ? '<strong class="gnote-title">' + esc(title) + '</strong>' : '') +
       imgHtml +
       (String(n.body || '').trim() ? '<div class="gnote-body">' + body + '</div>' : '') +

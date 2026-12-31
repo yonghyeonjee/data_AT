@@ -369,6 +369,7 @@ details.salebox>summary .hint{margin-left:0;flex-basis:100%;padding-left:18px}
 .item .m{font-size:calc(12px * var(--font-scale));color:var(--muted)}
 .item .a{font-weight:700;font-variant-numeric:tabular-nums;text-align:right}
 .item .a small{display:block;font-weight:500;color:var(--muted);font-size:calc(11px * var(--font-scale))}
+.tag.ssf{background:#EAF7D9;color:#2C6E1A}
 .tag{display:inline-block;padding:1px 7px;border-radius:5px;font-size:calc(11px * var(--font-scale));font-weight:700;margin-right:4px}
 .tag.일시불,.tag.itm{background:var(--accent-soft);color:var(--accent)}
 .tag.구독{background:var(--sub-soft);color:var(--sub)}
@@ -7439,6 +7440,7 @@ function renderMyConsults(){
     const qArg = `{no:'${esc((x.quote&&x.quote.no)||'')}',ver:${(x.quote&&x.quote.ver)||1},name:'${nm}',tel:'${esc(x.tel||'')}',memo:'${esc(qMemo)}',consult:${x.id||0},models:'${esc(qModels(x))}'}`;
     const metaDt = String(x.at).slice(5,10).replace('-','/');
     const meta = [
+      ssfTag(x.at),
       esc(x.route||''),
       x.detail&&x.detail!==x.route?`<b style="color:var(--ink-2)">${esc(x.detail)}</b>`:'',
       x.content&&x.content!==x.route&&x.content!==x.detail?esc(x.content):'',
@@ -9095,6 +9097,8 @@ async function loadAllConsults(){
     +(d.by_handler||[]).map(h=>chip(ALL_HD===h.h,`ALL_HD='${esc(h.h)}';loadAllConsults()`,`${esc(h.h)} ${n2(h.n)}`)).join('');
   ALL_ROWS=d.rows||[]; ALL_PG=0; renderAllConsults();
 }
+/* 2026-12-31 삼세페(2027-01-01 ~ 02-15 KST) 기간에 들어온 문의 표시 */
+function ssfTag(at){ const t=Date.parse(at); return (t>=Date.parse('2027-01-01T00:00:00+09:00') && t<Date.parse('2027-02-16T00:00:00+09:00')) ? '<span class="tag ssf" title="삼세페 기간(1/1~2/15) 문의">🍀 삼세페</span>' : ''; }
 function renderAllConsults(){
   const el=$('allList'); const per=pgSize('allcon');
   const pages=Math.max(1,Math.ceil(ALL_ROWS.length/per)); if(ALL_PG>=pages) ALL_PG=pages-1;
@@ -9102,7 +9106,7 @@ function renderAllConsults(){
   el.innerHTML=(ALL_ROWS.length?rows.map(x=>`
     <div class="item oc"><div>
       <div class="p">${x.name?`<a href="javascript:void 0" onclick="cdOpen(${x.id})" title="이 상담의 상세 내용 보기" style="color:inherit;text-decoration:none;border-bottom:1px dashed var(--line-2)">${esc(x.name)}</a>`:'<span style="color:var(--muted)">이름 없음</span>'} ${x.interest?`<span class="tag itm" title="관심 품목">${esc(x.interest)}</span>`:''}${x.src?`<span class="tag src" title="${esc(x.route||'')}">${esc(x.src)}${x.ch_etc?` (${esc(x.ch_etc)})`:''}</span>`:''}${x.src2?`<span class="tag ty" title="문의 유형">${esc(x.src2)}</span>`:''}${x.via?`<span class="tag via" title="유입경로">유입 ${esc(x.via)}</span>`:''}
-        <span class="tag hd${x.handler?'':' none'}" title="담당자">${x.handler?esc(x.handler):'미배정'}</span>${x.result==='진행전'?'<span class="tag new">새 문의</span>':x.result==='보류'?'<span class="tag hold">보류</span>':''}${x.method?`<span class="tag mth-t" title="상담 방법">${esc(x.method)}</span>`:''}${Number(x.prior)>0?`<span class="tag re" title="이 고객의 다른 상담 ${x.prior}건">${Number(x.prior)+1}회째</span>`:''}${Number(x.quote_n)>0?`<span class="tag qt" title="견적서 ${x.quote_n}건">견적 ${x.quote_n}</span>`:''}</div>
+        <span class="tag hd${x.handler?'':' none'}" title="담당자">${x.handler?esc(x.handler):'미배정'}</span>${x.result==='진행전'?'<span class="tag new">새 문의</span>':x.result==='보류'?'<span class="tag hold">보류</span>':''}${ssfTag(x.at)}${x.method?`<span class="tag mth-t" title="상담 방법">${esc(x.method)}</span>`:''}${Number(x.prior)>0?`<span class="tag re" title="이 고객의 다른 상담 ${x.prior}건">${Number(x.prior)+1}회째</span>`:''}${Number(x.quote_n)>0?`<span class="tag qt" title="견적서 ${x.quote_n}건">견적 ${x.quote_n}</span>`:''}</div>
       <div class="m">${esc(fmtAt(x.at))} · ${esc(x.route||'')}${x.phone?' · '+esc(x.phone):''}${x.expected?` · 예상 ${won(x.expected)}`:''}${x.content?' · '+esc(x.content):''}</div>
       ${x.last_move?`<div class="mv">${esc(x.last_move.from||'미배정')} → ${esc(x.last_move.to)} · ${esc(x.last_move.by)} 배정 · ${esc(x.last_move.at)}</div>`:''}</div>
       <div class="act">${x.tel?`<a class="mini" href="tel:${x.tel}">📞</a>`:''}
