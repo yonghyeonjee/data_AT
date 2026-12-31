@@ -54,11 +54,12 @@ export function dpsVer(dps) {
 export function dpsToData(dps) {
   const DATA = {}, seen = new Set(), prepayOk = new Map(); let dup = 0;
   for (const it of dps.items || []) {
-    const [model, category, seg, months, service, cycle, total, monthly, ok, productFee] = it;   // productFee: 제품분 금액 (mvp_264 · 멤버십 포인트 기준)
+    const [model, category, seg, months, service, cycle, total, monthly, ok, productFee, special] = it;   // special: [특정기간 할인율 %, 개월] (DPS 구독모델조회 · 2027-01 삼세페 7개월 50% · 없으면 null)   // productFee: 제품분 금액 (mvp_264 · 멤버십 포인트 기준)
     if (!model || !months || !(total > 0) || !(monthly > 0)) continue;
     const cat = dpsCat(category, seg);
     (DATA[cat] ||= {})[model] ||= { s: seg || '', p: [] };
     prepayOk.set(model, (prepayOk.get(model) || false) || !!ok);
+    if (special && special[0] > 0 && special[1] > 0 && !DATA[cat][model].sp) DATA[cat][model].sp = [Number(special[0]), Number(special[1])];   // 모델 단위 값 (2027-01-01 DPS: 한 모델의 모든 요금제가 같은 값)
     const care = dpsCare(service, cycle, months, cat), y = months / 12, key = model + '|' + y + '|' + care;
     if (seen.has(key)) { dup++; continue; }
     seen.add(key);
@@ -74,7 +75,7 @@ export function dpsToData(dps) {
 // 로컬 확인용: 수집기 sub_model.json(행 배열) + meta → fn_sub_dps_export 와 같은 모양
 export function dpsFromRows(rows, meta) {
   const items = rows.map(r => [r.model, r.category, r.seg, r.term_months, r.service, r.visit_cycle || 0, r.total_fee, r.monthly_fee, (r.prepay || []).some(p => p.ratio > 0),
-    r.product_fee > 0 && r.product_fee < r.total_fee ? r.product_fee : null]);
+    r.product_fee > 0 && r.product_fee < r.total_fee ? r.product_fee : null, r.special_rate > 0 && r.special_months > 0 ? [r.special_rate, r.special_months] : null]);
   return { fetch_id: meta?.fetched_at || '', fetched_at: meta?.fetched_at || '', fetch_rows: rows.length, rows: rows.length, models: new Set(rows.map(r => r.model)).size, items };
 }
 
@@ -259,6 +260,7 @@ export function buildSubFiles(rel, policy, dps, ui, rank, lumps) {
       // p 원소: [약정년수, 케어명, 총구독료, 월구독료]
       const rec = { s: info.s || '', p };
       if (noPre.has(m)) rec.np = 1;                       // 선납 미운영
+      if (info.sp) rec.sp = info.sp;                      // 특정기간 할인 [할인율 %, 개월] — sub_tab.js calc 의 r.half (2027-01-01)
       if (WATER[model]) {                                  // 정수기 본사 사전계산값: "년_케어" → [구독료 할인(5%), 선납 할인(5% 기준)]
         rec.w = {}; for (const [k, v] of Object.entries(WATER[model])) rec.w[k] = [autopay > 0 ? v.disc : 0, v.prepay];   // 구독료 할인 미운영이면 0 — 고도몰에 올라가 있는 예전 구독탭 판도 할인을 빼지 않게 (2026-11-27)
       }

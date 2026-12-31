@@ -45,13 +45,13 @@ function main() {
     defaults: { card: '삼성카드', tier: '30만↑', tierByModel: {}, consultUrl: '/main/html.php?htmid=service/SamSungSubscription.html', tel: '' },
     cards: {}, cardNotes: [], promos: [], points: {},
     promosAll: null,   // promos = 시흥몰(sh)에 나갈 행사만 · promosAll = 모든 몰 행사(malls 표시) — SUB_TAB_CONFIG.mall 이 sh 가 아니면 promosAll 에서 고른다 (mvp_265)   // points: 모델 → {rate, base, add, total} 적립 예정 멤버십 포인트 (mvp_258)
-    /* 기간 한정 행사 계산 (2027-01-01 · 본사 2027년 1월 마케팅가이드 8장 'N개월 할인' · 31장 청소기) — sub.policy 에 special 키가 생기면 그 값이 덮어쓴다
-       half   = 특정기간 할인: m1~m2 회차 월 구독료를 rate 만큼 할인 (1회차는 일할 계산이라 제외) · exCats·exModels(모델 앞글자) 는 할인 대신 포인트를 받는 품목
+    /* 기간 한정 행사 계산 (2027-01-01 · 본사 2027년 1월 마케팅가이드 8장 'N개월 할인') — sub.policy 에 special 키가 생기면 그 값이 덮어쓴다
+       half   = 특정기간 할인: 대상과 할인율·개월은 DPS 구독모델조회의 모델별 값(요금표 파일의 sp = [할인율 %, 개월]) 그대로 · m1 회차부터 적용 (1회차는 일할 계산이라 제외)
+                2027-01-01 DPS 수집분: 50% · 7개월이 붙은 모델만 (냉장고 · 오디오 · 갤럭시 북·탭은 없음 · 청소기는 전 모델)
        points = 할인 대신 받는 포인트: months × 월 구독료 (basis 가 있으면 그 약정·케어 요금제의 월 구독료 기준) · 최장 약정을 골랐을 때만 */
     special: { name: '삼세페', from: '2027-01-01', to: '2027-02-15',
-      half: { m1: 2, m2: 8, rate: 0.5, exCats: ['갤럭시 북', '갤럭시 탭'], exModels: ['VR90F01SAG', 'VR90F01AAG', 'VR90F01AAH', 'VR80F01SDG', 'VR80F01ADG', 'VR80F01ADH'] },
+      half: { m1: 2 },
       points: [
-        { label: '삼세페 7개월 구독료 지원', text: '삼세페 · 7개월 구독료 지원 포인트 (5년 약정 · 셀프케어 5년형 기준 금액 · 2. 15 계약까지)', models: ['VR90F01SAG', 'VR90F01AAG', 'VR90F01AAH', 'VR80F01SDG', 'VR80F01ADG', 'VR80F01ADH'], months: 3.5, basis: { years: 5, care: '셀프케어' } },
         { text: '삼세페 · 3.5개월 구독료 상당 포인트 (4년 약정 · 배송 완료 7일 뒤 적립 · 2. 15 계약까지)', cats: ['갤럭시 북', '갤럭시 탭'], months: 3.5 }
       ] },
     bundle: null,   // 다품목 혜택 (mvp_264 · 스마트 패키지 품목 수별 정액 {kind:'package', tiers, min, cats, models, from, to}) — 다품목 계산기(sub_bundle.js)만 쓴다
@@ -201,11 +201,10 @@ function main() {
   }
   // 특정기간 할인(7개월 50%) 대상인가 — 대상이면 { m1, m2, rate }
   function halfOf(info) {
-    var sp = specialOn(), h = sp && sp.half;
-    if (!h || !info || !(h.rate > 0)) return null;
-    if (h.exCats && h.exCats.indexOf(info.cat) >= 0) return null;
-    if (startsAny((info && info.model) || state.model, h.exModels)) return null;
-    return h;
+    var sp = specialOn(), h = sp && sp.half, d = info && info.sp;
+    if (!h || !d || !(d[0] > 0) || !(d[1] > 0)) return null;
+    var m1 = +h.m1 > 0 ? +h.m1 : 2;
+    return { m1: m1, m2: m1 + d[1] - 1, rate: d[0] / 100 };
   }
   function maxYears(info) { var y = 0; info.p.forEach(function (x) { if (x[0] > y) y = x[0]; }); return y; }
   function pointsOf(info, plan) {
@@ -465,7 +464,7 @@ function main() {
       if (window.console) console.info('[구독탭] 추가항목 구독요금 적용: ' + o.set.length + '건 반영, ' + (o.del.length - o.set.length) + '건 숨김');
     }
     if (!p.length) return null;
-    return { s: file ? file.s : '', p: p, np: file && file.np, w: file && file.w, cat: cat || CFG.productCat || '' };
+    return { s: file ? file.s : '', p: p, np: file && file.np, w: file && file.w, sp: file && file.sp, cat: cat || CFG.productCat || '' };
   }
   function getInfo(model, cb) {
     if (merged.hasOwnProperty(model)) return cb(merged[model]);
