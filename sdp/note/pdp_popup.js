@@ -7,12 +7,15 @@
    - 2027-01-01 사용자: "오버레이 빼고 테두리 보이게 · 화면 대비 여백을 둬서 쉽게 끌 수 있게 · 움직이는 배너였으면"
      → 뒤 화면을 어둡게 덮지 않는다(뒤 화면은 그대로 눌리고 스크롤됨) · 상자에 테두리 · 화면 가장자리에서 여백을 두고 작게 · 닫기 칸 크게(위 ✕ = 남색 동그라미 · 아래 줄 54px — 왼쪽 흰 바탕 굵은 글씨 '☐ 오늘 하루 보지 않기' · 오른쪽 남색 바탕 '닫기 ✕')
      → 움직임은 그림 위에 CSS 로만 얹는다(빛 줄기 · 단추 물결 · 떨어지는 클로버 · 뜰 때 살짝 올라옴) — 움직임 줄이기 설정이면 멈춤
-   - 그림 = deploy/banner/samsefe_pdp_pop.jpg (1000x1250 · 원본 Downloads/삼세페_2주년_행운권_이미지/상세팝업_삼세페문의_1231/제작소스/pop.html) */
+   - 2027-01-01 사용자: "가전 할인 대박 찬스 / 지금 확인해보세요 라고 하고 제품 할인률들이 있는 블로그글로 옮기게"
+     → 그림 2판(samsefe_pdp_pop2.jpg) · 누르면 블로그 237 '할인 폭 큰 삼성 가전 9선'(그림 속 30 · 28 · 20% 는 그 글의 값 — 글의 값이 바뀌면 그림도)
+     → 단추 물결(.ssfpop-cta)의 자리는 그림 속 단추 자리(왼 29% · 위 88.96% · 폭 42% · 높이 6.4%)에 맞춘 값 — 그림을 바꾸면 같이
+   - 그림 = deploy/banner/samsefe_pdp_pop2.jpg (1000x1250 · 원본 Downloads/삼세페_2주년_행운권_이미지/상세팝업_할인찬스_0101/제작소스/pop2.html · 1판 = samsefe_pdp_pop.jpg '매장으로 문의주세요') */
 (function () {
   'use strict';
   var FROM = Date.parse('2027-01-01T00:00:00+09:00'), TO = Date.parse('2027-02-16T00:00:00+09:00');
-  var IMG = 'https://db.samsungat.co.kr/deploy/banner/samsefe_pdp_pop.jpg';
-  var LINK = 'https://www.samsungsh.co.kr/main/html.php?htmid=service/SamSungSubscription.html&evt=samsefe&from=pdp-popup&utm_source=samsungsh&utm_medium=popup&utm_campaign=2701_samsefe_sh&utm_content=pdp_popup';
+  var IMG = 'https://db.samsungat.co.kr/deploy/banner/samsefe_pdp_pop2.jpg';
+  var LINK = 'https://www.samsungsh.co.kr/board/view.php?bdId=blog&sno=237&utm_source=samsungsh&utm_medium=popup&utm_campaign=2701_samsefe_sh&utm_content=pdp_popup_discount';
   var q = location.search, now = Date.now(), force = /[?&]ssfpop=on(&|$)/.test(q);
   if (/[?&]ssfpop=off(&|$)/.test(q)) return;
   if (!force && (now < FROM || now >= TO)) return;
@@ -31,7 +34,7 @@
     '.ssfpop-top .ssfpop-x2:before{content:"\\2715";display:flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:50%;background:#0B4766;color:#fff;font:700 17px/1 Arial,sans-serif}' +
     '.ssfpop-img{display:block;position:relative;overflow:hidden}.ssfpop-img img{display:block;width:100%;height:auto}' +
     '.ssfpop-sh{position:absolute;top:0;left:0;width:42%;height:100%;pointer-events:none;background:linear-gradient(100deg,rgba(255,255,255,0),rgba(255,255,255,.55),rgba(255,255,255,0));transform:translateX(-160%) skewX(-16deg);animation:ssfpopSh 4.2s ease-in-out 1s infinite}' +
-    '.ssfpop-cta{position:absolute;left:30.2%;top:88.9%;width:39.6%;height:6.2%;border-radius:999px;pointer-events:none;animation:ssfpopCta 1.7s ease-out infinite}' +
+    '.ssfpop-cta{position:absolute;left:29%;top:88.96%;width:42%;height:6.4%;border-radius:999px;pointer-events:none;animation:ssfpopCta 1.7s ease-out infinite}' +
     '.ssfpop-clv{position:absolute;top:-9%;width:7%;aspect-ratio:1;pointer-events:none;opacity:0;background:' + CLV + ' center/contain no-repeat;animation:ssfpopClv 9s linear infinite}' +
     '.ssfpop-clv.c1{left:9%;animation-delay:.3s}.ssfpop-clv.c2{left:31%;width:5%;animation-duration:11s;animation-delay:3.2s}.ssfpop-clv.c3{left:58%;width:6%;animation-duration:10s;animation-delay:1.6s}.ssfpop-clv.c4{left:82%;animation-duration:12s;animation-delay:5s}.ssfpop-clv.c5{left:46%;width:4.5%;animation-duration:13s;animation-delay:7s}' +
     '.ssfpop-bar{display:flex;height:54px;background:#fff;border-top:2px solid #0B4766}' +
@@ -52,10 +55,10 @@
     if (document.getElementById('ssfPop')) return;
     var st = document.createElement('style'); st.id = 'ssfPopCss'; st.textContent = CSS; (document.head || document.documentElement).appendChild(st);
     var w = document.createElement('div');
-    w.id = 'ssfPop'; w.className = 'ssfpop'; w.setAttribute('role', 'dialog'); w.setAttribute('aria-modal', 'false'); w.setAttribute('aria-label', '삼세페 매장 문의 안내');
+    w.id = 'ssfPop'; w.className = 'ssfpop'; w.setAttribute('role', 'dialog'); w.setAttribute('aria-modal', 'false'); w.setAttribute('aria-label', '삼세페 가전 할인 안내');
     w.innerHTML = '<div class="ssfpop-box">' +
       '<div class="ssfpop-top"><div class="ssfpop-x2" role="button" tabindex="0" aria-label="닫기"></div></div>' +
-      '<a class="ssfpop-img" href="' + LINK + '"><img src="' + IMG + '" alt="지금 연간 가장 큰 행사, 삼세페 행사인 걸 아시나요? 매장으로 문의주세요 · 삼세페 상담 예약하기"><span class="ssfpop-sh"></span><span class="ssfpop-cta"></span><span class="ssfpop-clv c1"></span><span class="ssfpop-clv c2"></span><span class="ssfpop-clv c3"></span><span class="ssfpop-clv c4"></span><span class="ssfpop-clv c5"></span></a>' +
+      '<a class="ssfpop-img" href="' + LINK + '"><img src="' + IMG + '" alt="삼세페 진행 중 · 가전 할인 대박 찬스 · 지금 확인해보세요 · 할인율 보러가기"><span class="ssfpop-sh"></span><span class="ssfpop-cta"></span><span class="ssfpop-clv c1"></span><span class="ssfpop-clv c2"></span><span class="ssfpop-clv c3"></span><span class="ssfpop-clv c4"></span><span class="ssfpop-clv c5"></span></a>' +
       '<div class="ssfpop-bar"><div class="ssfpop-today" role="button" tabindex="0" aria-label="오늘 하루 보지 않기"></div><div class="ssfpop-x" role="button" tabindex="0" aria-label="닫기"></div></div>' +
       '</div>';
     function close(today_) {
