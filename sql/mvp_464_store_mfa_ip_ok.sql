@@ -83,3 +83,20 @@ begin
 end $function$;
 
 revoke all on function core.f_mfa_trusted(bigint, bigint) from public, anon, authenticated;
+
+-- 덧붙임 (같은 날 · Supabase 기록 이름 mvp_464b_store_mfa_test_ignores_ip_list)
+-- 사용자: "화요일에 켜기 · 그 화면을 테스트해보고 싶어" → 시험 모드(store_mfa = test)에서는 통과 IP 목록을 보지 않는다.
+--   목록 안 IP(매장 등)에서도 인증번호 창을 볼 수 있게. on 모드는 그대로 '통과 기록 또는 통과 IP 목록'.
+create or replace function core.f_mfa_trusted(p_staff bigint, p_sid bigint)
+ returns boolean
+ language sql
+ stable
+ security definer
+ set search_path to 'pg_catalog', 'public'
+as $function$
+  with k as (select core.f_mfa_ipkey(p_sid) as ipkey)
+  select exists (select 1 from core.staff_mfa_trust t, k where t.staff_id = p_staff and t.ipkey = k.ipkey and t.ok_until > now())
+      or (coalesce((select value from core.app_setting where key = 'store_mfa'), 'off') <> 'test'
+          and exists (select 1 from core.staff_mfa_ip_ok a, k where a.ipkey = k.ipkey and (a.until is null or a.until > now())));
+$function$;
+revoke all on function core.f_mfa_trusted(bigint, bigint) from public, anon, authenticated;
