@@ -603,6 +603,9 @@ body.disp .show .sbox .sg .c:first-child:nth-last-child(n+7) b.num, body.disp .s
         <div class="seg sm" id="cb"><button data-v="1">사용</button><button data-v="0">미사용</button></div> <span class="now" id="cbNow"></span></div>
       <div class="row"><span class="lbl">일시불 카드 청구할인 <small class="hint">(삼성카드 사전ARS 신청고객)</small></span>
         <div class="seg sm" id="arsBill"></div> <span class="now" id="arsNow"></span></div>
+      <div class="row"><span class="lbl">🍀 삼세페 7개월 50% 할인 <small class="hint">(2~8개월차 · 가전)</small></span>
+        <div class="seg sm" id="halfMode"></div>
+        <input class="in num" id="halfPay" type="number" step="10" placeholder="2~8개월차 월 납부액 수기" title="비우면 자동(50%)" style="max-width:210px" onchange="Q.cond.halfPay=+this.value||0; render()"> <span class="now" id="halfNow"></span></div>
       <details class="more" id="condMore"><summary>품목별 포인트 · 기타 혜택 · 네임카드 <small id="condMoreLbl"></small></summary><div class="cond" style="margin-top:10px">
       <div class="row"><span class="lbl">⭐ 품목별 포인트</span>
         <div class="seg sm" id="ptEach"></div><span class="hint">기본은 가림 · 보이기로 바꾸면 품목별 포인트도 합계에서 뺍니다</span></div>
@@ -1044,6 +1047,7 @@ function initCond(){
   segFill('ptEach', [{v:'0',l:'가리기'},{v:'1',l:'보이기'}], Q.cond.ptEach?'1':'0', v=>{ Q.cond.ptEach=v==='1'; });
   segFill('arsBill', [{v:'1',l:'적용'},{v:'0',l:'미적용'}], Q.cond.arsBill?'1':'0', v=>{ Q.cond.arsBill=v==='1'; });
   segFill('reward', [{v:1,l:'사용'},{v:0,l:'미사용'}], Q.cond.reward?1:0, v=>{ Q.cond.reward=v==='1'; });
+  segFill('halfMode', [{v:'auto',l:'자동'},{v:'on',l:'적용'},{v:'off',l:'미적용'}], Q.cond.halfMode||'auto', v=>{ Q.cond.halfMode=v; }); $('halfPay').value=Q.cond.halfPay||'';
   $('pointCommon').value=Q.cond.pointCommon||''; renderExtra(); loadNamecards();
   $('noticeTxt').textContent=(POL.texts&&POL.texts.notice)||'';
 }
@@ -1142,6 +1146,16 @@ function suggest(){
   box.onclick=e=>{ const b=e.target.closest('button'); if(!b) return; if(b.dataset.free) addFree(raw); else addModel(b.dataset.m); $('q').value=''; box.classList.add('hidden'); $('q').focus(); };
 }
 const ITEM_DEF={ lm:null, lk:null, prepay:null, card:null, tier:'', autoOff:false, monthlyManual:0, payManual:0, preManual:0, preMode:false, pointManual:null, ptSub:null, ptLump:null, consumable:0, giftcard:0, hidden:false, own:false, dps:null };   // 품목별 조건 (null = 결제 조건 패널의 전체 값)
+/* 🍀 삼세페 N개월 할인 (2027-01 SDP 마케팅가이드 — CE 품목 限 7개월 50% 할인 · 2026-12-31)
+   2개월차부터 7개월간(2~8회차) 월 구독료 50% · 1회차는 일할 계산 · 삼세페(2027-01-01 ~ 02-15) 계약분만.
+   기준 = 월 구독료 혜택가(다품목·선납 할인 뒤 · 카드 전)의 절반, 제휴카드 청구할인은 그대로 뺀다.
+   Q.cond.halfMode: auto(견적일이 행사 기간일 때만) | on | off · Q.cond.halfPay > 0 = 2~8개월차 월 납부액 수기 · 갤럭시 북·탭(MX)은 빠진다 */
+const HALF={from:'20270101',to:'20270215',m1:2,m2:8,rate:0.5};
+function halfYmd(v){ const m=String(v||'').match(/(\d{4})\D+(\d{1,2})\D+(\d{1,2})/); if(m) return m[1]+String(m[2]).padStart(2,'0')+String(m[3]).padStart(2,'0'); const d=new Date(Date.now()+9*3600e3); return d.toISOString().slice(0,10).replace(/-/g,''); }
+function halfOn(){ const md=Q.cond.halfMode||'auto'; if(md==='off') return false; if(md==='on') return true; const d=halfYmd(qdateNow()); return d>=HALF.from&&d<=HALF.to; }
+function halfItemOk(it,r){ if(typeof it.half==='boolean') return it.half; const cat=String((r&&r.info&&r.info.cat)||catOf(it.m)||''); return !/갤럭시|스마트폰|휴대폰|태블릿|워치|버즈|노트북/.test(cat)&&!/^(SM-|NT\d)/i.test(String(it.m||'')); }
+function halfNowSet(R){ const e=$('halfNow'); if(!e) return; const S=R&&R.S; if(!S||!S.n){ e.textContent=''; return; }
+  e.textContent=S.halfOn?(S.halfCut>0?'2~8개월차 월 '+won(S.halfPay)+' · 7개월 −'+won(S.half)+(S.halfManual?' · 수기':''):'해당 품목 없음 (갤럭시 북·탭 제외)'):'미적용'+((Q.cond.halfMode||'auto')==='auto'?' — 견적일이 2027.1.1~2.15 일 때 자동':''); e.classList.toggle('off',!(S.halfOn&&S.halfCut>0)); }
 function addModel(m, mode){ if(Q.items.some(x=>x.m===m)){ toast('이미 담긴 모델입니다'); return; } const it=Object.assign({m, mode:mode||'sub', years:0, care:'', lump:priceOf(m), note:''}, ITEM_DEF); Q.items.push(it);
   ensureInfo(m).then(info=>{ if(!info){ it.mode='lump'; it.noSub=true; } render(); }); render(); }
 function addFree(name){ Q.items.push(Object.assign({m:name, mode:'lump', noSub:true, years:0, care:'', lump:0, note:'', free:true}, ITEM_DEF)); render(); }
@@ -1491,10 +1505,13 @@ function calcAll0(items){
   /* ⭐ 삼성전자 포인트 합계 = DPS 에서 구독·일반을 모두 담아 조회한 최종 포인트 (2026-11-16 사용자 설명) — 스마트 패키지도 이미 그 안에 있다.
      합계를 넣었으면 패키지는 그 값을 넘겨서 더 빼지 않는다(합계가 패키지 표 금액보다 작아도 넣은 값이 전부). 합계를 안 넣었을 때만 패키지 표 금액을 쓴다. */
   if(+Q.cond.pointDps&&+Q.cond.pointCommon>0&&pkg.amt>+Q.cond.pointCommon) pkg.amt=+Q.cond.pointCommon;
-  const S={ items:subs, R, n:subs.length, total:0, auto:0, pre:0, preAmt:0, multi:0, multiN, card:0, points:0, cons:0, gift:0, pkg:pkg.amt, pkgN:pkg.n, pkgB:pkg.b||0, pkgL:pkg.L, pkgMin:pkg.min||2, pay:0, monthly:0, maxM:0 };
-  subs.forEach(it=>{ const r=R[it.m]; S.total+=r.total; S.auto+=r.autoDisc; S.pre+=r.prepayDisc; S.preAmt+=r.prepayAmt; S.multi+=r.multiOff; S.card+=r.cardTotal; S.points+=r.pointsAll||0; S.cons+=r.cons; S.gift+=r.gift; S.pay+=r.finalMonthly; S.monthly+=r.monthly; S.maxM=Math.max(S.maxM,r.months); });
+  { const hOn=halfOn(); subs.forEach(it=>{ const r=R[it.m]; r.halfOk=hOn&&halfItemOk(it,r); r.halfCut=r.halfOk?Math.round(Math.max(0,Math.round(r.monthlyPay))*HALF.rate):0; r.halfOff=r.halfCut*Math.max(0,Math.min(HALF.m2,r.months)-HALF.m1+1); }); }   // 🍀 삼세페 7개월 50% 할인
+  const S={ items:subs, R, n:subs.length, total:0, auto:0, pre:0, preAmt:0, multi:0, multiN, card:0, points:0, cons:0, gift:0, pkg:pkg.amt, pkgN:pkg.n, pkgB:pkg.b||0, pkgL:pkg.L, pkgMin:pkg.min||2, pay:0, monthly:0, maxM:0, half:0, halfCut:0 };
+  subs.forEach(it=>{ const r=R[it.m]; S.total+=r.total; S.auto+=r.autoDisc; S.pre+=r.prepayDisc; S.preAmt+=r.prepayAmt; S.multi+=r.multiOff; S.card+=r.cardTotal; S.points+=r.pointsAll||0; S.cons+=r.cons; S.gift+=r.gift; S.pay+=r.finalMonthly; S.monthly+=r.monthly; S.maxM=Math.max(S.maxM,r.months); S.half+=r.halfOff; S.halfCut+=r.halfCut; });
+  S.halfOn=S.n>0&&halfOn(); S.halfN=HALF.m2-HALF.m1+1; S.halfPay=Math.round(S.pay)-S.halfCut; S.halfManual=false;
+  if(!items&&S.halfOn&&+Q.cond.halfPay>0){ S.halfManual=true; S.halfPay=+Q.cond.halfPay; S.halfCut=Math.max(0,Math.round(S.pay)-S.halfPay); S.half=S.halfCut*S.halfN; }   // 2~8개월차 월 납부액 수기
   /* 합계 혜택 = 품목 혜택 + 스마트 패키지 + 기타 혜택 행 + 이벤트 리워드 1%(천원 올림) + 멤버십 포인트 공통 — 고도몰 견적서 calcTotals 와 같은 순서 */
-  S.benItems=S.auto+S.pre+S.multi+S.card+S.points+S.cons+S.gift;
+  S.benItems=S.auto+S.pre+S.multi+S.card+S.points+S.cons+S.gift+S.half;
   S.extra=HIDE?0:(Q.extra||[]).reduce((a,e)=>a+(+e.amount||0),0);
   const toL=!PT_SUB&&lumps.reduce((a,x)=>a+(+x.lump||0),0)>0; S.toL=toL;   // 일반 구매가 끼면 포인트 합계·정액 혜택은 전부 일반 구매에서 뺀다 (구독은 통장 금액 그대로)
   S.bnN=S.n?bnN():0; S.bn=S.bnN*BN.amt;   // B&케어팩 — 견적서(q) 의 기타 혜택 줄과 같은 순서로 리워드 전에 뺀다
@@ -1503,7 +1520,7 @@ function calcAll0(items){
   const moved=[]; if(toL){ const mv=(l,v)=>{ if(v>0) moved.push({label:l,amount:v}); };
     mv('멤버십 포인트',S.points); mv('스마트 패키지 '+pkgName(S),S.pkg); mv('소모품',S.cons); mv('상품권',S.gift);
     if(!HIDE) (Q.extra||[]).forEach(e=>mv(e.label||'기타 혜택',+e.amount||0)); mv('이벤트 리워드 (1%)',S.reward);
-    S.points=0; S.pkg=0; S.cons=0; S.gift=0; S.extra=0; S.reward=0; S.bnN=0; S.bn=0; S.benItems=S.auto+S.pre+S.multi+S.card; }
+    S.points=0; S.pkg=0; S.cons=0; S.gift=0; S.extra=0; S.reward=0; S.bnN=0; S.bn=0; S.benItems=S.auto+S.pre+S.multi+S.card+S.half; }
   /* 2026-11-13 — 보여 주는 기준을 DPS 「할인반영 월구독료」로: S.mpay = 그 합계(구독료 할인·다품목 할인·선납 할인 반영, 카드 전) · S.subPay = 그 값 × 계약 개월수 · S.preOut = 총 지불금액에서 뺄 선납금(결제 조건에서 [빼고 따로 표시]) */
   S.mpay=subs.reduce((a,it)=>a+(R[it.m].monthlyPay||0),0); S.subPay=S.total-S.auto-S.pre-S.multi-S.preAmt; S.preOut=Q.cond.preIncl===false?S.preAmt:0;
   S.ben=S.benItems+S.pkg+S.extra+S.bn+S.reward+S.pointCommon; S.net=S.total-S.ben-S.preOut;   // 0원 아래면 + 로 표시 (2026-11-17)
@@ -1730,11 +1747,12 @@ function fxHtml(S,L){ const miss=Q.items.filter(it=>!it.hidden&&it.mode==='lump'
       +cell('월 구독료 합계',won(S.mpay))
       +(cm>0?cell('제휴카드 청구할인','−'+won(Math.round(cm)),cs.map(c=>esc(c.name)+' '+esc(c.tier)).join(' + '),'m'):'')
       +cell('월 구독료 혜택가',won(S.pay),'통장에서 나가는 금액','hl')
+      +(S.halfOn&&S.halfCut>0?cell('🍀 2~8개월차 (7개월) 50% 할인',won(S.halfPay),'삼세페 · 월 −'+won(S.halfCut)+' · 7개월 −'+won(S.half)+(S.halfManual?' · 수기':''),'hl'):'')
       +(T.pre?cell('선납금',won(T.pre),'계약 시 일시 결제'):'')
       +cell('총 구독료',won(T.sub),'월 구독료 혜택가 × 계약 개월수')
-      +(T.dS>0?cell('할인 금액','−'+won(T.dS),[cm>0?'카드 청구할인':'', bnS>0?'B&amp;케어 '+S.bnN+'구좌':''].filter(Boolean).join(' · '),'m'):'')
+      +(T.dS>0?cell('할인 금액','−'+won(T.dS),[cm>0?'카드 청구할인':'', S.half>0?'7개월 50% 할인':'', bnS>0?'B&amp;케어 '+S.bnN+'구좌':''].filter(Boolean).join(' · '),'m'):'')
       +cell('구독 총액',won(T.subNet),(T.pre?'선납금 + ':'')+'총 구독료 − 할인','tt')
-      +`</div><div class="sn">※ 월 구독료 혜택가는 제휴카드 청구할인까지 반영해 실제로 통장에서 빠져나가는 금액</div></div></div>`); first=false; }
+      +`</div><div class="sn">※ 월 구독료 혜택가는 제휴카드 청구할인까지 반영해 실제로 통장에서 빠져나가는 금액${S.halfOn&&S.halfCut>0?' · 🍀 삼세페(2027.1.1~2.15 계약) 7개월 50% 할인은 2~8회차 청구분에 적용 · 1회차는 일할 계산':''}</div></div></div>`); first=false; }
   /* 순서 (2026-11-24): 월 비용 → 바로 아래 구독 내용 → 다음 줄 일반 구매(일시불가)를 월 비용만큼 크게 */
   if(L.items.length){ out.push(row(first?'':'+',L.months?'일반 구매':'일반 구매 · 일시불가',won(L.amount)+a,L.items.length+'품목'+(T.inst.length?' · '+(L.parts||[]).map(x=>x.inst?x.months+'개월 할부 <em>월 '+won(x.per)+'</em>':'일시 결제 '+won(x.amount-x.bill)).join(' + '):' · 계약 시 일시 결제'),'lbig')); first=false; }
   if(L.fee) add('일반 구매 · 이용료',won(L.fee),'플러스페이 할부 이용료 · '+feeTxt(L));
@@ -1750,7 +1768,7 @@ function setBars(){ try{ const t=document.querySelector('.top'), b=$('bbar'), st
     [document.querySelector('.sum .card.cond'), $('t_detail')].forEach(el=>{ if(!el) return; if(getComputedStyle(el).position!=='sticky'){ el.style.top=''; return; }
       el.style.top=Math.min(th+8, innerHeight-bh-12-el.offsetHeight)+'px'; if(window.ResizeObserver&&!el._ro){ el._ro=new ResizeObserver(()=>setBars()); el._ro.observe(el); } }); }catch(e){} }
 window.addEventListener('resize',setBars);
-function render(){ seedItems(); setBars(); LAST=calcAll(); if(applyCardPreset()) LAST=calcAll(); renderEdit(LAST); $('bnEdit').innerHTML=bnHtml(); condNow(LAST); lumpLow(LAST); renderShow(); renderSheet(); draftSave(); }
+function render(){ seedItems(); setBars(); LAST=calcAll(); if(applyCardPreset()) LAST=calcAll(); renderEdit(LAST); $('bnEdit').innerHTML=bnHtml(); condNow(LAST); halfNowSet(LAST); lumpLow(LAST); renderShow(); renderSheet(); draftSave(); }
 /* 견적 공통의 조건이 지금 견적에 얼마로 반영됐는지 (2026-11-17) — 적용 금액, 아니면 왜 0 인지 */
 /* 플러스페이 할부 100만원 미만 안내 (2026-11-24) — 견적서 양식 '6-12 할부_조건부' C10: 100만 미만이면 플페불가_SMP결제. 막지는 않고 상담사에게만 알림 */
 function lumpLow(R){ const e=$('lumpLow'); if(!e) return; const P=((R&&R.L&&R.L.parts)||[]).filter(x=>x.inst&&((LUMP&&LUMP.cards[x.kind])||{}).plus&&x.amount<1000000);
@@ -1837,6 +1855,7 @@ function renderEdit({S,L}){
     <div class="kv"><span>월 구독료 합계${why('품목별 월 구독료(요금표)를 더한 값')}</span><b class="num">${won(S.monthly)}</b></div>
     <div class="kv total2"><span>월 구독료 혜택가 합계${why('DPS 구독료 시뮬레이션의 「할인반영 월구독료」 합계 — 구독료 할인 · 다품목 할인 · 선납 할인 반영 값')}</span><b class="num">${won(S.mpay)}</b></div>
     <div class="kv cs"><span>총 구독료${why('월 구독료 혜택가 × 계약 개월수, 품목별 합계')}</span><b class="num">${won(S.subPay)}</b></div>
+    ${S.half>0?`<div class="kv minus"><span>🍀 삼세페 7개월 50% 할인 <span class="hint">(2~8개월차 · 월 −${fmt(S.halfCut)}원 → 월 ${fmt(S.halfPay)}원)</span>${why('삼세페(2027.1.1~2.15) 계약 · 가전(CE) 품목 · 월 구독료 혜택가(카드 전)의 50% × 7개월 · 1회차는 일할 계산 · 갤럭시 북·탭 제외'+(S.halfManual?' · 2~8개월차 월 납부액 수기 입력':''))}</span><span class="num">−${won(S.half)}</span></div>`:''}
     ${S.preAmt?`<div class="kv plus cs"><span>선납금${why(S.preOut?'계약 시 일시 결제 · 총 금액 미포함 · 별도 표시 (결제 조건 선택)':'계약 시 일시 결제 · 총 금액 포함 (결제 조건 선택)')}</span><span class="num">${S.preOut?'별도 ':'+'}${won(S.preAmt)}</span></div>`:''}
     ${cardsOf(S).map(c=>`<div class="kv minus"><span>카드 청구할인 · <b style="color:var(--sub)">${esc(c.name)} ${esc(c.tier)}</b> <span class="hint">(${c.n}품목 · 월 −${fmt(Math.round(c.m))}원)</span>${why('전월 실적 충족 시 월 할인 × 계약 개월수 · 같은 카드는 월 1회 · KB국민·광주은행 프로모션은 36개월까지, 이후 기본 할인')}</span><span class="num">−${won(c.t)}</span></div>`).join('')}
     ${cardsOf(S).length>1?`<div class="kv minus"><span class="hint">카드 청구할인 합계 (카드 ${cardsOf(S).length}장 · 월 −${fmt(Math.round(cardsOf(S).reduce((a,c)=>a+c.m,0)))}원)</span><span class="num hint">−${won(S.card)}</span></div>`:''}
@@ -1939,6 +1958,7 @@ function renderShow0(){ try{ $('s_scn').innerHTML=custScn(); }catch(e){ $('s_scn
   if(S.preAmt||L.now) rows.push(['계약 시',S.preAmt+L.now,[S.preAmt?'선납금 '+won(S.preAmt):'',L.now?'일시불 결제 '+won(L.now):''].filter(Boolean).join(' + '),'c']);
   const st=[]; if(sm) st.push([sm,S.pay,'월 구독료 혜택가']); (L.parts||[]).filter(x=>x.inst).forEach(x=>st.push([x.months,x.per,'할부 '+x.months+'개월']));
   let prev=0; [...new Set(st.map(x=>x[0]))].sort((a,b)=>a-b).forEach(e=>{ const act=st.filter(x=>x[0]>=e); rows.push([`${prev+1}~${e}개월`,act.reduce((a,x)=>a+x[1],0),act.map(x=>x[2]+' '+won(x[1])).join(' + ')]); prev=e; });
+  if(S.n&&S.halfOn&&S.halfCut>0) rows.push(['2~8개월차 🍀',S.halfPay,'삼세페 7개월 50% 할인 · 구독 월 −'+won(S.halfCut)+((L.parts||[]).some(x=>x.inst)?' (할부금 별도)':'')]);
   $('tl').innerHTML = rows.length? rows.map(x=>`<div class="${x[3]||''}">${x[0]}<b class="num">${won(x[1])}</b><span class="hint">${x[2]}</span></div>`).join('') : '<div class="hint" style="grid-column:1/-1">담은 품목이 없습니다.</div>';
   const vs=vsHtml(); $('vsCard').classList.toggle('hidden',!vs); $('vsCard').innerHTML=vs;
   const feeW=(L.parts||[]).filter(x=>x.fee>0).map(x=>x.months+'개월 할부 '+(x.months>=12?'1·2회차':'1회차')).join(', ');
@@ -1989,7 +2009,7 @@ function toQuoteJson(){
   const {S,L}=LAST, items=[];
   /* 견적서는 원래 시흥몰 견적서와 같은 항목으로 (2026-11-19) — 월 구독료 = DPS 할인반영 값(기본 구독 할인·다품목 할인 포함), 구독료 할인·다품목 할인 줄은 0 → 「구독료 할인 (월 환산)」 칸이 안 생긴다 */
   S.items.forEach(it=>{ const r=S.R[it.m], fold=Math.max(0,(+r.autoDisc||0)+(+r.multiOff||0)), tot=Math.round(r.total-fold), mon=r.months?Math.round(tot/r.months):r.monthly; items.push({ model:it.m, name:nameOf(it.m), tab:catOf(it.m), months:r.months, monthly:mon, total:tot, care:r.care, careType:C.splitCare(r.care)[0], cycle:C.splitCare(r.care)[1]?C.splitCare(r.care)[1]+'개월':'', note:it.note||'',
-    cardName:r.cardName||'', cardTier:r.cardTier||'', cardMonthly:r.cardMonthly, prepayAmt:r.prepayAmt, preIncl:true, lumpPrice:+it.lump||0, multiOk:!!r.multiOff||!!r.pkgOn, consumable:S.toL?0:(r.cons||0), giftcard:S.toL?0:(r.gift||0), hidden:false, isMain:false,
+    cardName:r.cardName||'', cardTier:r.cardTier||'', cardMonthly:r.cardMonthly, prepayAmt:r.prepayAmt, preIncl:true, lumpPrice:+it.lump||0, half:halfItemOk(it,r), multiOk:!!r.multiOff||!!r.pkgOn, consumable:S.toL?0:(r.cons||0), giftcard:S.toL?0:(r.gift||0), hidden:false, isMain:false,
     auto:{total:!r.manual&&mon*r.months===tot,card:Math.abs(Math.round(r.cardMonthly*r.months)-Math.round(r.cardTotal))<1}, disc:{ sub:0, multi:0, prepay:r.prepayDisc, point:S.toL?0:(itPt(S,it)!=null?itPt(S,it):(r.pointsAll||0)), card:r.cardTotal } }); });
   Q.items.filter(it=>it.hidden).forEach(it=>items.push({ model:it.m, name:nameOf(it.m), tab:catOf(it.m), months:(it.years||6)*12, monthly:0, care:it.care||'', note:it.note||'', hidden:true, auto:{total:true,card:true}, disc:{} }));
   const proof={recv:false,supp:false,appr:false}; if(Q.cust.proof) proof[Q.cust.proof]=true;
@@ -1997,7 +2017,7 @@ function toQuoteJson(){
   const quote={ cust:{ name:Q.cust.name, phone:Q.cust.phone, addr:Q.cust.addr, type:Q.cust.type, proof, memo:Q.cust.memo, until:untilModeNow()==='none'?'':(Q.cust.until||''), untilMode:untilModeNow(), date:qdateNow(),
       birth:Q.cust.birth||'', carrier:Q.cust.carrier||'', wedding:Q.cust.wedding||'', movein:Q.cust.movein||'', revisit:Q.cust.revisit||'' },
     items, cmp:cmpRows(), extra:(S.toL?[]:(Q.extra||[])).filter(e=>+e.amount>0||e.label).map(e=>({label:e.label||'기타 혜택', amount:+e.amount||0})).concat(S.bn?[{label:bnLabel(S.bnN), amount:S.bn}]:[]), lump,
-    opt:{ card:[...new Set(S.items.map(it=>S.R[it.m].cardName?S.R[it.m].cardName+' '+S.R[it.m].cardTier:'').filter(Boolean))].join(', '), prepayPct:Math.round((Q.cond.prepay||0)*100), pointMode:'cash', rewardOn:!!Q.cond.reward&&!S.toL, pointCommon:ptCommonOut(S), pointParts:ptPartsOut(S), namecardId:Q.cond.namecardId||'', lumpSum:0,
+    opt:{ card:[...new Set(S.items.map(it=>S.R[it.m].cardName?S.R[it.m].cardName+' '+S.R[it.m].cardTier:'').filter(Boolean))].join(', '), prepayPct:Math.round((Q.cond.prepay||0)*100), pointMode:'cash', rewardOn:!!Q.cond.reward&&!S.toL, pointCommon:ptCommonOut(S), pointParts:ptPartsOut(S), namecardId:Q.cond.namecardId||'', lumpSum:0, halfMode:S.halfOn?'on':'off', halfPay:S.halfManual?S.halfPay:0,
       show:{ total:true, sub:true, multi:true, sumBox:true, payband:true, realM:false, prepayLine:S.preAmt>0 }, counselor:ME },
     src:{ ver:1, items:Q.items, cond:Q.cond, extra:Q.extra||[] }, meta:{ page:'dc-quote', policyVer:POL.ver||'', idxVer:IDX.ver||'', consult:Q.consult||null } };
   { const sh=Q.cond.sheet; if(sh){ const o=sh.opt||{};   // [견적서] 탭에서 바꾼 설정 (2026-11-18)
@@ -2099,7 +2119,7 @@ async function loadQuote(no){
     else { Q.items=(q.items||[]).map(it=>({ m:it.model, mode:'sub', years:Math.round((+it.months||72)/12), care:it.care||'', lump:0, note:it.note||'' })); if(q.lump&&q.lump.items) q.lump.items.forEach(x=>Q.items.push({ m:x.model||x.name, mode:'lump', noSub:!x.model, free:!x.model, years:0, care:'', lump:+x.amount||0, lm:+q.lump.months||0, note:x.note||'' })); }
     fillCust();
     $('subCard').value=Q.cond.card||''; fillTier(); [...$('prepay').children].forEach(b=>b.classList.toggle('on',String(b.dataset.v)===String(Q.cond.prepay)));
-    [...$('reward').children].forEach(b=>b.classList.toggle('on',String(b.dataset.v)===String(Q.cond.reward?1:0))); $('pointCommon').value=Q.cond.pointCommon||''; [...$('ptEach').children].forEach(b=>b.classList.toggle('on',(b.dataset.v==='1')===!!Q.cond.ptEach)); renderExtra(); if($('namecard')) $('namecard').value=Q.cond.namecardId||'';
+    [...$('reward').children].forEach(b=>b.classList.toggle('on',String(b.dataset.v)===String(Q.cond.reward?1:0))); [...$('halfMode').children].forEach(b=>b.classList.toggle('on',b.dataset.v===(Q.cond.halfMode||'auto'))); $('halfPay').value=Q.cond.halfPay||''; $('pointCommon').value=Q.cond.pointCommon||''; [...$('ptEach').children].forEach(b=>b.classList.toggle('on',(b.dataset.v==='1')===!!Q.cond.ptEach)); renderExtra(); if($('namecard')) $('namecard').value=Q.cond.namecardId||'';
     if(LUMP){ [...$('lumpKind').children].forEach(b=>b.classList.toggle('on',b.dataset.v===Q.cond.lumpKind));  }
     [...$('cb').children].forEach(b=>b.classList.toggle('on',(b.dataset.v==='1')===!!Q.cond.cb));
     [...$('arsBill').children].forEach(b=>b.classList.toggle('on',(b.dataset.v==='1')===!!Q.cond.arsBill));

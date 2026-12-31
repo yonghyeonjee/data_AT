@@ -451,6 +451,7 @@ var NAMECARDS = [];
     + '.q-pay-grid .k{font-size:9.5px;color:#555;margin-bottom:2px;line-height:1.3;word-break:keep-all;}'
     + '.q-pay-grid .v{font-size:15px;font-weight:800;color:#1A1D24;font-variant-numeric:tabular-nums;letter-spacing:-.3px;white-space:nowrap;}'
     + '.q-pay-grid .v.minus{color:#D95C1A;}'
+    + '.q-pay-half{display:grid;grid-template-columns:1.5fr 1fr 1fr 1fr 1.3fr;gap:1px;background:#BFE3CF;border-top:2px solid #1E7A4C;}.q-pay-half>div{background:#F3FBF6;padding:5px 10px;min-width:0;text-align:right;}.q-pay-half .hk{text-align:left;display:flex;flex-direction:column;justify-content:center;}.q-pay-half .hk b{font-size:11.5px;color:#14603B;letter-spacing:-.3px;white-space:nowrap;}.q-pay-half .hk span{font-size:9px;color:#4B6B5A;margin-top:2px;white-space:nowrap;}.q-pay-half .k{font-size:9.5px;color:#3D5A4A;margin-bottom:2px;line-height:1.3;word-break:keep-all;}.q-pay-half .v{font-size:15px;font-weight:800;color:#1A1D24;font-variant-numeric:tabular-nums;letter-spacing:-.3px;white-space:nowrap;}.q-pay-half .v.minus{color:#D95C1A;}.q-pay-half .big{background:#DDF3E6;}.q-pay-half .big .k{color:#14603B;font-weight:800;}.q-pay-half .big .v{font-size:21px;color:#14603B;}.q-pay-half .big .sub{font-size:9px;color:#4B6B5A;margin-top:1px;white-space:nowrap;}.q-mflag.hf.on{background:#DDF3E6;color:#14603B;border-color:#DDF3E6;}'   /* 삼세페 7개월 50% 할인 줄 (2026-12-31) */
     + '.q-pay-grid .c.big .k{color:#1A4FA0;font-weight:800;}'
     + '.q-pay-grid .c.big .v{font-size:21px;color:#1A4FA0;}'
     + '.q-pay-grid .c.big .sub{font-size:9px;color:#5A6B85;margin-top:1px;white-space:nowrap;}'
@@ -943,6 +944,70 @@ var NAMECARDS = [];
              benefit: benefit, finalP: finalP, payM: payM, afterCardM: afterCardM,
              remainM: remainM, realM: realM, freeMonths: freeMonths };
   }
+  /* ═══ 🍀 삼세페 N개월 할인 (2027-01 SDP 마케팅가이드 — CE 품목 限 7개월 50% 할인 · 2026-12-31) ═══
+     2개월차부터 7개월간(2~8회차) 월 구독료 50% 할인 · 1회차는 일할 계산 · 삼세페(2027-01-01 ~ 02-15) 계약분만
+     기준 = 할인 후 월 청구액(카드 전)의 절반 · 제휴카드 청구할인은 그대로 뺀다
+     q.opt.halfMode: 'auto'(견적 일자가 행사 기간일 때만) | 'on' | 'off' · q.opt.halfPay > 0 이면 2~8개월차 월 납부액 직접 입력
+     it.half(true/false) = 상품별 해당 여부 (안 정했으면 갤럭시 등 MX 품목만 미해당) */
+  var HALF = { from: '20270101', to: '20270215', m1: 2, m2: 8, rate: 0.5 };
+  function halfEmb(){ return typeof SH_EMBED !== 'undefined' && !!SH_EMBED; }   // /quote/ [견적서] 탭 안 — 50% 설정은 입력 화면 결제 조건에서
+  function halfYmd(v){
+    var m = String(v || '').match(/(\d{4})\D+(\d{1,2})\D+(\d{1,2})/);
+    if(m) return m[1] + pad(parseInt(m[2], 10)) + pad(parseInt(m[3], 10));
+    var d = new Date(); return '' + d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate());
+  }
+  function halfOn(q){
+    var md = (q && q.opt) ? q.opt.halfMode : '';
+    if(md === 'off') return false;
+    if(md === 'on') return true;
+    var d = halfYmd(q && q.cust ? q.cust.date : '');
+    return d >= HALF.from && d <= HALF.to;
+  }
+  function halfItemOk(it){
+    if(typeof it.half === 'boolean') return it.half;
+    var md = String(it.model || '').replace(/\s/g, '').toUpperCase();
+    if(/^(SM-|SM[A-Z]\d|NT\d|EF-|EP-|EB-)/.test(md)) return false;
+    return !/(스마트폰|휴대폰|핸드폰|태블릿|워치|버즈|웨어러블|노트북|갤럭시|모바일)/.test(String(it.tab || '') + ' ' + String(it.name || ''));
+  }
+  function halfInfo(q){
+    var o = { on: false, n: HALF.m2 - HALF.m1 + 1, from: HALF.m1, to: HALF.m2, cutM: 0, baseM: 0, payM: 0, off: 0, manual: false, cnt: 0, all: 0 };
+    if(!q || !q.items || !q.opt || !halfOn(q)) return o;
+    var pm = q.opt.pointMode, off = 0;
+    q.items.forEach(function(it){
+      if(it.hidden) return;
+      var c = calcItem(it, pm);
+      if(!(c.m > 0)) return;
+      o.all++; o.baseM += c.afterCardM;
+      if(!halfItemOk(it)) return;
+      var cut = Math.round(Math.max(0, c.payM) * HALF.rate), n = Math.max(0, Math.min(HALF.m2, c.m) - HALF.m1 + 1);
+      o.cnt++; o.cutM += cut; off += cut * n;
+    });
+    if(!o.all) return o;
+    o.on = true; o.baseM = Math.round(o.baseM);
+    var hp = num(q.opt.halfPay);
+    if(hp > 0){ o.manual = true; o.payM = hp; o.cutM = Math.max(0, o.baseM - hp); o.off = o.cutM * o.n; }
+    else { o.payM = o.baseM - o.cutM; o.off = off; }
+    o.offAuto = off;
+    return o;
+  }
+  /* 상품 한 개의 7개월 50% 할인 합계 — 2~8개월차 금액을 직접 넣었으면 자동 값 비율대로 나눈다 */
+  function halfItemOff(it, c, HF){
+    if(!HF || !HF.on || !(c.m > 0) || !halfItemOk(it)) return 0;
+    var v = Math.round(Math.max(0, c.payM) * HALF.rate) * Math.max(0, Math.min(HALF.m2, c.m) - HALF.m1 + 1);
+    return (HF.manual && HF.offAuto > 0) ? Math.round(v * HF.off / HF.offAuto) : (HF.manual ? 0 : v);
+  }
+  /* 기간별 월 납입 구간을 1개월차 / 2~8개월차(50%) / 9개월차~ 로 한 번 더 나눈다 */
+  function halfSegs(segs, HF){
+    var res = [], cuts = [[1, HF.from - 1, 0], [HF.from, HF.to, 1], [HF.to + 1, 9999, 0]];
+    segs.forEach(function(sg){
+      cuts.forEach(function(k){
+        var a = Math.max(sg.from, k[0]), b = Math.min(sg.to, k[1]);
+        if(a > b) return;
+        res.push({ from: a, to: b, len: b - a + 1, monthly: sg.monthly, card: sg.card, net: sg.net - (k[2] ? HF.cutM : 0), labels: sg.labels, ends: (b === sg.to ? sg.ends : []), half: !!k[2] });
+      });
+    });
+    return res;
+  }
   function calcTotals(q){
     var pm = q.opt.pointMode, T = { total: 0, sub: 0, multi: 0, pre: 0, point: 0, card: 0, cardM: 0, cons: 0, gift: 0, extra: 0, benefit: 0, finalP: 0,
       monthly: 0, afterCardM: 0, realM: 0, remainM: 0, preAmt: 0, maxM: 0, count: 0, multiCount: 0 };
@@ -957,6 +1022,8 @@ var NAMECARDS = [];
     });
     (q.extra || []).forEach(function(e){ T.extra += num(e.amount); });
     T.finalP = T.finalP - T.extra;
+    T.halfInfo = halfInfo(q); T.half = T.halfInfo.on ? T.halfInfo.off : 0;   // 🍀 삼세페 7개월 50% 할인
+    T.finalP = T.finalP - T.half;
     /* 💵 이벤트 리워드 1% — 최종가에 실제 차감 반영 (기준: 리워드 반영 전 혜택가 · 천원 올림) */
     T.reward = 0;
     if(q.opt.rewardOn){
@@ -967,7 +1034,7 @@ var NAMECARDS = [];
     T.pointItems = T.point;
     T.pointCommon = num(q.opt.pointCommon);
     if(T.pointCommon > 0){ T.point += T.pointCommon; T.finalP = T.finalP - T.pointCommon; }
-    T.benefit = T.sub + T.multi + T.pre + T.card + T.point + T.cons + T.gift + T.extra + T.reward;
+    T.benefit = T.sub + T.multi + T.pre + T.card + T.point + T.cons + T.gift + T.extra + T.reward + T.half;
     T.pct = T.total > 0 ? (T.benefit / T.total * 100) : 0;
     return T;
   }
@@ -1045,6 +1112,13 @@ var NAMECARDS = [];
       + '<div class="q-f"><label>일시불가 (비교용 · 선택)</label>' + ninp('opt.lumpSum', q.opt.lumpSum, '입력 시 총 구독가와 비교') + '</div>'
       + '<div class="q-f"><label>💵 이벤트 리워드</label><label class="q-inline-chk" style="margin-top:8px"><input type="checkbox" data-q="opt.rewardOn"' + (q.opt.rewardOn ? ' checked' : '') + '> 리워드 1% 반영 (최종가 차감)</label></div>'
       + '</div>';
+    var hMode = q.opt.halfMode || 'auto', hfP = halfInfo(q);
+    if(halfEmb()) h += '<div class="q-f"><label>🍀 삼세페 7개월 50% 할인 (2~8개월차)</label><div class="q-until-note">' + (hfP.on ? '적용 중 — 2~8개월차 월 <b>' + won(hfP.payM) + '</b> · 7개월 할인 -' + won(hfP.off) : '지금은 미적용') + '<br>입력 화면 [결제 조건]의 삼세페 7개월 50% 할인 칸에서 바꿉니다.</div></div>';
+    else
+    h += '<div class="q-f"><label>🍀 삼세페 7개월 50% 할인 (2~8개월차)</label><div class="q-radio">'
+      + [['auto', '자동 (1.1~2.15)'], ['on', '적용'], ['off', '미적용']].map(function(o){ return '<button type="button" data-qopt="halfMode" data-v="' + o[0] + '" class="' + (hMode === o[0] ? 'on' : '') + '">' + o[1] + '</button>'; }).join('')
+      + '</div><div class="q-until-note">' + (hfP.on ? '적용 중 — 2~8개월차 월 <b>' + won(hfP.payM) + '</b> · 7개월 할인 -' + won(hfP.off) + (hfP.manual ? ' · 직접 입력 값' : '') : '지금은 미적용' + (hMode === 'auto' ? ' — 견적 일자가 2027.1.1~2.15 일 때만 자동 적용' : ''))
+      + '<br>가전(CE) 품목만 해당 — 갤럭시(MX)는 상품 머리의 [7개월 50%] 배지를 눌러 뺍니다. 2~8개월차 금액은 견적서에서 직접 고칠 수 있고, 비우면 자동(50%)으로 돌아갑니다.</div></div>';
     var qrNc = NAMECARDS.filter(function(cd){ return cd.id === q.opt.namecardId; })[0];
     var qrPrev = qrData(q, qrNc);
     h += '<div class="q-f"><label>🔳 네임카드 QR 코드</label><select id="qQrSel" data-qopt="qrType">'
@@ -1157,6 +1231,7 @@ var NAMECARDS = [];
     h += '<div class="q-prod-h"><span class="n">' + (i + 1) + '</span><span class="m">'
       + (EDIT ? '<input class="q-in txt mhead' + (it.model ? '' : ' req') + '" data-q="' + p + 'model" value="' + esc(it.model) + '" placeholder="모델명 입력 *">' : esc(it.model)) + '</span>'
       + ((S.multi || EDIT || mOk) ? '<span class="q-mflag' + (mOk ? ' on' : '') + (EDIT ? ' click' : '') + '"' + (EDIT ? ' data-qmulti="' + i + '" title="클릭하면 다품목 해당/미해당이 전환됩니다"' : '') + '>다품목 ' + (mOk ? '해당' : '미해당') + '</span>' : '')
+      + ((!noSub && halfOn(QUOTE) && (EDIT || halfItemOk(it))) ? '<span class="q-mflag hf' + (halfItemOk(it) ? ' on' : '') + ((EDIT && !halfEmb()) ? ' click' : '') + '"' + ((EDIT && !halfEmb()) ? ' data-qhalf="' + i + '" title="클릭하면 삼세페 7개월 50% 할인 해당/미해당이 전환됩니다 (갤럭시 등 MX 품목은 미해당)"' : '') + '>7개월 50% ' + (halfItemOk(it) ? '해당' : '미해당') + '</span>' : '')
       + '<span class="c">' + esc(it.tab) + (noSub ? '' : (it.tab ? ' · ' : '') + c.m + '개월') + (it.care ? ' · ' + esc(it.care) : '') + '</span>'
       + (EDIT ? '<button type="button" class="q-x" data-qhide="' + i + '">' + (it.hidden ? '↩ 포함' : '✕ 제외') + '</button>' : '')
       + (EDIT && it.hidden && QUOTE.items.length > 1 ? '<button type="button" class="q-x" data-qremove="' + i + '">🗑 삭제</button>' : '') + '</div>';
@@ -1222,7 +1297,9 @@ var NAMECARDS = [];
     if(EDIT || c.preAmt > 0) h += '<tr><th>선납금 <span style="font-weight:500;color:#666">(계약 시 선결제)</span></th><td class="num">'
       + (EDIT ? cell(p + 'prepayAmt', c.preAmt, 'imp') : '<span style="color:#1A4FA0;font-weight:700">' + (c.preAdd > 0 ? '+' : '') + won(c.preAmt) + '</span>') + '</td></tr>';
     /* 구독 혜택가 (엑셀 E16) */
-    h += '<tr class="fin"><th>최종 혜택가' + (c.preAmt > 0 ? ' <span style="font-weight:600;font-size:.85em">(선납금 포함)</span>' : '') + '</th><td class="num">' + won(c.finalP) + (EDIT ? '<span class="q-fxnote">자동</span>' : '') + '</td></tr>';
+    var hOff = noSub ? 0 : halfItemOff(it, c, halfInfo(QUOTE));
+    if(hOff > 0) h += '<tr><th>🍀 삼세페 7개월 50% 할인 <span style="font-weight:500;color:#666">(2~8개월차)</span></th><td class="num">-' + won(hOff) + '</td></tr>';
+    h += '<tr class="fin"><th>최종 혜택가' + (c.preAmt > 0 ? ' <span style="font-weight:600;font-size:.85em">(선납금 포함)</span>' : '') + '</th><td class="num">' + won(c.finalP - hOff) + (EDIT ? '<span class="q-fxnote">자동</span>' : '') + '</td></tr>';
     h += '</table>';
 
     if(!noSub){
@@ -1401,42 +1478,55 @@ var NAMECARDS = [];
     var right = P.mixed
       ? '계약 ' + P.segs.map(function(s){ return s.to; }).join(' / ') + '개월 혼합'
       : m + '개월';
+    var HF = T.halfInfo || halfInfo(q), halfRow = '', halfNote = '';
+    if(HF.on && (HF.cutM > 0 || HF.manual || EDIT)){
+      halfRow = '<div class="q-pay-half">'
+        + '<div class="hk"><b>🍀 삼세페 7개월 50% 할인</b><span>2~8개월차 (7개월) · 1개월차는 일할 계산</span></div>'
+        + '<div><div class="k">월 할인액</div><div class="v minus">-' + won(HF.cutM) + '</div></div>'
+        + '<div><div class="k">7개월 할인 합계</div><div class="v minus">-' + won(HF.off) + '</div></div>'
+        + '<div><div class="k">9개월차부터</div><div class="v">' + won(HF.baseM) + '</div></div>'
+        + '<div class="big"><div class="k">2~8개월차 월 납부액' + (HF.manual ? ' (직접 입력)' : '') + '</div><div class="v">' + ((EDIT && !halfEmb()) ? cell('opt.halfPay', HF.payM, 'imp') : won(HF.payM)) + '</div>'
+        + '<div class="sub">' + ((EDIT && !halfEmb()) ? '직접 고칠 수 있음 · 비우면 자동(50%)' : '7개월간 통장에서 나가는 금액') + '</div></div></div>';
+      halfNote = ' 🍀 삼세페(2027.1.1~2.15 계약) 7개월 50% 할인은 2~8회차 청구분에 적용되며, 1회차는 가입일에 따라 일할 계산됩니다.';
+    }
     return '<div class="q-pay"><div class="q-pay-h">💳 고객님이 매달 내시는 금액'
       + '<span class="r">' + right + (T.count > 1 ? ' · 상품 ' + T.count + '개 합계' : '') + '</span></div>'
       + '<div class="q-pay-grid" style="grid-template-columns:repeat(' + (n - 1) + ',1fr) 1.3fr">' + cells + '</div>'
-      + '<div class="q-pay-note">' + note + '</div></div>';
+      + halfRow + '<div class="q-pay-note">' + note + halfNote + '</div></div>';
   }
   /* ★ 기간별 월 납입 안내 — 상품별 계약 기간이 다를 때만 표시
      "36개월까지는 매달 n원, 37~60개월은 매달 m원, 61~72개월은 매달 p원" */
   function tierHtml(q){
     var P = periodSegments(q);
-    if(!P.mixed) return '';
+    var HF = halfInfo(q), hOn = HF.on && HF.cutM > 0, mixed0 = P.mixed;
+    if(!P.mixed) return '';   // 계약 기간이 같으면 위 '매달 내시는 금액' 카드의 50% 줄로 충분 (한 장 유지)
+    if(hOn) P = { items: P.items, segs: halfSegs(P.segs, HF), mixed: P.mixed };
     var total = 0;
     var rows = P.segs.map(function(s, i){
       var sum = s.net * s.len;
       total += sum;
       var endTxt = (i < P.segs.length - 1 && s.ends.length) ? '<span class="end">' + s.to + '개월 종료: ' + esc(s.ends.join(', ')) + '</span>' : '';
       return '<tr>'
-        + '<td class="per">' + (i === 0 ? '1' : s.from) + ' ~ ' + s.to + '개월</td>'
+        + '<td class="per">' + (s.from === s.to ? s.from + '개월차' : (i === 0 ? '1' : s.from) + ' ~ ' + s.to + '개월') + '</td>'
         + '<td class="num">' + s.len + '개월</td>'
         + '<td class="num amt"><small>매달</small>' + won(s.net) + '</td>'
         + '<td class="num">' + won(sum) + '</td>'
-        + '<td class="its">' + esc(s.labels.join(', ')) + ' (' + s.labels.length + '개)' + endTxt + '</td>'
+        + '<td class="its">' + (s.half ? '<b style="color:#14603B">🍀 7개월 50% 할인</b> · ' : '') + esc(s.labels.join(', ')) + ' (' + s.labels.length + '개)' + endTxt + '</td>'
         + '</tr>';
     }).join('');
     var last = P.segs[P.segs.length - 1].to;
     var say = P.segs.map(function(s, i){
-      return (i === 0 ? '<b>' + s.to + '개월까지</b>는' : '<b>' + s.from + '~' + s.to + '개월</b>은') + ' 매달 <b>' + won(s.net) + '</b>';
+      return (s.from === s.to ? '<b>' + s.from + '개월차</b>는 ' : i === 0 ? '<b>' + s.to + '개월까지</b>는 매달 ' : '<b>' + s.from + '~' + s.to + '개월</b>은 매달 ') + '<b>' + won(s.net) + '</b>';
     }).join(', ') + '을 내시고, ' + last + '개월 후 모든 구독이 끝납니다.';
     return '<div class="q-tier"><div class="q-tier-h">📅 기간별 월 납입 안내'
-      + '<span class="r">상품마다 계약 기간이 달라 기간에 따라 매달 내시는 금액이 바뀝니다</span></div>'
+      + '<span class="r">' + (mixed0 ? '상품마다 계약 기간이 달라 기간에 따라 매달 내시는 금액이 바뀝니다' : '삼세페 7개월 50% 할인으로 2~8개월차에 매달 내시는 금액이 줄어듭니다') + '</span></div>'
       + '<table class="q-tbl"><colgroup><col style="width:18%"><col style="width:11%"><col style="width:22%"><col style="width:19%"><col class="c-its" style="width:30%"></colgroup>'
       + '<tr><th>기간</th><th>개월 수</th><th>매달 내시는 금액</th><th>기간 합계</th><th class="its">납부 중인 상품</th></tr>'
       + rows
       + '<tr class="tot"><td class="per" colspan="3">총 ' + last + '개월 통장 출금 합계</td><td class="num">' + won(total) + '</td><td class="its"></td></tr>'
       + '</table>'
       + '<div class="q-tier-say">' + say
-      + '<span class="n">※ 금액은 구독료 할인·제휴카드 청구할인을 반영한 통장 출금액 기준이며, 선납금·멤버십 포인트는 포함하지 않습니다.</span></div>'
+      + '<span class="n">※ 금액은 구독료 할인·제휴카드 청구할인을 반영한 통장 출금액 기준이며, 선납금·멤버십 포인트는 포함하지 않습니다.' + (hOn ? ' 삼세페 7개월 50% 할인은 2~8회차 청구분에 적용되고 1회차는 가입일에 따라 일할 계산됩니다.' : '') + '</span></div>'
       + '</div>';
   }
   function homeShort(){ return String(QUOTE_CFG.store.home || '').replace(/^https?:\/\//, '').replace(/\/$/, ''); }
@@ -1656,6 +1746,7 @@ var NAMECARDS = [];
       sumBox += srow('구독료 할인', T.sub);
       sumBox += '<tr><th>다품목 구독 할인 <span style="font-weight:500;color:#666">(대상 ' + T.multiCount + '/' + T.count + '개)</span></th><td class="num' + (T.multi > 0 ? '' : ' mut') + '">' + (T.multi > 0 ? '-' + won(T.multi) : '미해당') + '</td></tr>';
       sumBox += srow('선납 할인', T.pre);
+      sumBox += srow('🍀 삼세페 7개월 50% 할인 <span style="font-weight:500;color:#666">(2~8개월차)</span>', num(T.half));
       var pmSumTag = pm === 'replace' ? '' : ' · 별도 적립';
       if(T.pointItems > 0) sumBox += '<tr class="q-pt"><th>⭐ 삼성전자 멤버십 포인트 <span style="font-weight:500;color:#666">(상품별' + pmSumTag + ')</span></th><td class="num">-' + won(T.pointItems) + '</td></tr>';
       var PP = q.opt.pointParts || [], PPsum = PP.reduce(function(a, x){ return a + num(x.amount); }, 0);   // 입력 화면 [견적 공통 - 포인트] 이름 그대로 (2026-11-23)
@@ -1851,6 +1942,12 @@ var NAMECARDS = [];
       return;
     }
     /* 다품목 배지 토글 (견적서) */
+    var hfl = e.target.closest('[data-qhalf]');
+    if(hfl){
+      var hfi = parseInt(hfl.getAttribute('data-qhalf'), 10);
+      if(QUOTE.items[hfi]){ QUOTE.items[hfi].half = !halfItemOk(QUOTE.items[hfi]); renderAll(); }
+      return;
+    }
     var mf = e.target.closest('.q-mflag');
     if(mf && mf.getAttribute('data-qmulti')){
       var mi = parseInt(mf.getAttribute('data-qmulti'), 10);
