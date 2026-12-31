@@ -31,6 +31,13 @@ h1,h2,h3{margin:0}
 .views{display:flex;background:rgba(255,255,255,.12);border-radius:10px;padding:3px;gap:2px}
 .views button{border:0;background:transparent;color:#fff;opacity:.75;padding:6px 12px;border-radius:8px;font-weight:700;white-space:nowrap;min-height:34px}
 .views button.on{background:#fff;color:#1B2A5B;opacity:1}
+/* 견적서 양식 두 탭 (2026-12-31) — 눈에 띄게: 테두리 · 아이콘 · 수동은 노랑 */
+.views button.vq{opacity:1;background:rgba(255,255,255,.14);box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.75);font-weight:800;padding:6px 14px}
+.views button.vq.man{background:#FFD84D;color:#10244F;box-shadow:none}
+.views button.vq:hover{background:rgba(255,255,255,.3)} .views button.vq.man:hover{background:#FFE27A}
+.views button.vq.on{background:#fff;color:#1B2A5B;box-shadow:inset 0 0 0 2px #FFD84D}
+.views .vsep{align-self:center;width:1px;height:20px;background:rgba(255,255,255,.35);margin:0 2px 0 6px}
+@media(max-width:560px){ .views{flex-wrap:wrap;max-width:100%} .views button{flex:1 1 auto;padding:6px 8px} .views .vsep{display:none} .views button.vq{flex:1 1 44%} }   /* 폰 — 탭 4개가 한 줄에 안 들어가 화면이 옆으로 늘어나던 것 */
 .kinds{display:flex;background:rgba(255,255,255,.12);border-radius:10px;padding:3px;gap:2px}
 .kinds button{border:0;background:transparent;color:#fff;opacity:.75;padding:6px 12px;border-radius:8px;font-weight:700;white-space:nowrap;min-height:34px}
 .kinds button.on{background:#fff;color:#1B2A5B;opacity:1}
@@ -188,6 +195,7 @@ body.manfull #manFrame{position:fixed;inset:0;width:100vw !important;height:100v
 @media(max-width:720px){ body.manfull #manBack{top:auto;bottom:18px;left:18px;transform:none;min-height:40px;background:#0F1E3D;color:#fff} }
 #manExit{display:none} body.manfull #manExit{display:inline-flex;position:fixed;right:18px;bottom:18px;z-index:1001;background:#0F1E3D;color:#fff;border-color:#0F1E3D;font-weight:800;box-shadow:0 4px 16px rgba(0,0,0,.25)}
 body.manfull{overflow:hidden}
+body.shfull #shBack, body.manfull #manBack{display:none !important}   /* 2026-12-31 · 견적서 위 양식 탭 줄의 [← 입력 화면]으로 대신 */
 .showbar{display:flex;justify-content:flex-end;margin:0 0 8px}
 @media print{ body.pshow .top, body.pshow .bbar, body.pshow .showbar, body.pshow .noc, body.pshow #v-edit, body.pshow #v-sheet, body.pshow #v-man, body.pshow .testbar, body.pshow #toast{display:none !important}
   body.pshow, body.pshow *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
@@ -523,8 +531,9 @@ body.disp .show .sbox .sg .c:first-child:nth-last-child(n+7) b.num, body.disp .s
   <div class="views" role="tablist">
     <button class="on" data-v="edit" onclick="setView('edit')">입력</button>
     <button data-v="show" onclick="setView('show')" title="고객에게 보일 견적 화면을 이 창에서 미리 확인">고객화면 미리보기</button>
-    <button data-v="sheet" onclick="setView('sheet')" title="입력 화면의 품목 · 조건으로 자동 계산한 견적서">기존 견적서</button>
-    <button data-v="man" onclick="setView('man')" title="상품별 계산 없이 모델번호 · 기간(n개월차 ~ m개월차) · 원가 · 할인액 · 할인된 금액을 전부 직접 넣는 견적서">구독가 전체 수동</button>
+    <span class="vsep" aria-hidden="true"></span>
+    <button class="vq" data-v="sheet" onclick="setView('sheet')" title="입력 화면의 품목 · 조건으로 자동 계산한 견적서">📄 기존 견적서</button>
+    <button class="vq man" data-v="man" onclick="setView('man')" title="상품별 계산 없이 모델번호 · 기간(n개월차 ~ m개월차) · 원가 · 할인액 · 할인된 금액을 전부 직접 넣는 견적서">✍️ 구독가 전체 수동</button>
   </div>
   <button class="tb" id="btnCust" onclick="custStep()" title="고객 화면을 새 창으로 엽니다 — 고객 쪽 모니터로 옮겨 전체 화면 · 처음에는 안내 화면">안내 화면 띄우기 ⧉</button>
   <button class="tb" onclick="openList()">내역</button>
@@ -960,13 +969,15 @@ function shEscHook(){ try{ const w=$('sheetFrame').contentWindow; if(!w||w.__esc
       shFull(false); try{ window.focus(); }catch(_){} }); }catch(e){} }
 /* [구독가 전체 수동] 탭 (2026-12-31) — 견적서 양식을 ?manual=1 로 띄운다. 입력 화면의 품목 · 금액은 넘기지 않고 고객 이름 · 연락처 · 담당자만(빈칸일 때) 채워 준다 */
 let MANF_READY=false;
-function manUrl(){ return location.pathname.replace(/quote\/(test\/)?(index\.html)?$/,'')+'quote/sheet/index.html?manual=1'; }
+function manUrl(){ return location.pathname.replace(/quote\/(test\/)?(index\.html)?$/,'')+'quote/sheet/index.html?manual=1&tabs=1'; }
 function ensureManFrame(){ const f=$('manFrame'); if(!f||f.dataset.on) return; f.dataset.on='1'; f.src=manUrl(); }
 function manFull(on){ document.body.classList.toggle('manfull',!!on); }
 function postMan(){ const f=$('manFrame'); if(!f||!MANF_READY||!f.contentWindow) return; try{ f.contentWindow.postMessage({t:'mancust', d:{name:(Q.cust&&Q.cust.name)||'', phone:(Q.cust&&Q.cust.phone)||'', counselor:ME||''}}, location.origin); }catch(e){} }
-window.addEventListener('message',e=>{ if(e.origin!==location.origin) return; const d=e.data||{}; if(d.t==='manready'&&e.source===($('manFrame')||{}).contentWindow){ MANF_READY=true; postMan(); } });
+window.addEventListener('message',e=>{ if(e.origin!==location.origin) return; const d=e.data||{}; if(d.t==='manready'&&e.source===($('manFrame')||{}).contentWindow){ MANF_READY=true; postMan(); }
+  /* 틀 안 양식 탭([기존 견적서][구독가 전체 수동][← 입력 화면])을 누르면 여기서 화면을 바꾼다 (2026-12-31) */
+  if(d.t==='qgo'&&(e.source===($('manFrame')||{}).contentWindow||e.source===($('sheetFrame')||{}).contentWindow)&&['edit','sheet','man'].indexOf(d.v)>=0) setView(d.v); });
 document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&document.body.classList.contains('manfull')) manFull(false); });
-function sheetUrl(){ return location.pathname.replace(/quote\/(test\/)?(index\.html)?$/,'')+'quote/sheet/index.html?embed=1'; }
+function sheetUrl(){ return location.pathname.replace(/quote\/(test\/)?(index\.html)?$/,'')+'quote/sheet/index.html?embed=1&tabs=1'; }
 function ensureSheetFrame(){ const f=$('sheetFrame'); if(!f||f.dataset.on) return; f.dataset.on='1'; f.src=sheetUrl(); }
 window.addEventListener('message',e=>{ if(e.origin!==location.origin) return; const d=e.data||{}; if(d.t==='qready'&&e.source===($('sheetFrame')||{}).contentWindow){ SHF_READY=true; SHF_SIG=''; shEscHook(); postSheet(); if(document.body.classList.contains('shfull')) shFull(true); }
   if(d.t==='sheetopt'&&d.d&&e.source===($('sheetFrame')||{}).contentWindow){ const o=(d.d.opt)||{}, c=(d.d.cust)||{}; let ch=false;
