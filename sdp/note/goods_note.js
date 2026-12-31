@@ -8,6 +8,7 @@
    - 매장 화면 미리보기도 이 파일의 GoodsNote.html / GoodsNote.place 를 그대로 쓴다 (CFG.auto === false 면 데이터를 부르지 않음)
    ※ 문구는 글자로만 넣는다(HTML 무시). 줄바꿈 그대로 · **굵게** 는 강조색 굵은 글씨
    - 강조 상자 (2026-12-31): 제목을 ★ 로 시작하면(★ 는 화면에 안 나옴) 굵은 테두리 · 큰 글씨 · 형광펜 강조 · 넓은 버튼으로 그린다
+   - 한 줄 안내 (2027-01-01 "너무 길어 1줄로 · 색상도 혼자 영역차지가 너무 커"): 제목이 ★ 로 시작하고 본문이 비어 있으면 상자 대신 얇은 한 줄(제목 + 작은 단추 · 줄 전체가 링크)로 그린다 · 제목 안 !!글자!! 는 빨간 굵은 글씨 · 긴 제목은 말줄임
    - 버튼 주소에 {goodsNo} · {name} · {model} 을 적으면 보고 있는 상품의 번호 · 상품명 · 모델번호로 바뀐다 (문의 폼에 상품 정보를 넘길 때) */
 (function () {
   'use strict';
@@ -55,9 +56,15 @@
     '.gnote.point .gnote-title{font-size:16px;color:#111;margin-bottom:2px}' +
     '.gnote.point .gnote-body strong{font-size:1.12em;padding:0 2px;background:linear-gradient(transparent 55%,#ffd84d 55%)}' +
     '.gnote.point .gnote-btn{display:block;margin-top:8px;padding:8px 12px;border-radius:7px;font-size:14px;text-align:center}' +
+    '.gnote.point.one{margin:8px 0;padding:0;border-width:1px;border-color:#ecdcae!important;background:#fffdf6!important;box-shadow:none;font-size:14px;line-height:1.3}' +
+    '.gnote-one{display:flex;align-items:center;gap:8px;min-height:40px;padding:4px 6px 4px 12px;box-sizing:border-box;color:#222!important;text-decoration:none!important}' +
+    '.gnote-one-t{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:700;color:#222}' +
+    '.gnote-one-t strong{color:#d43f3f;font-weight:800}' +
+    '.gnote-one-b{flex:none;padding:6px 11px;border-radius:6px;background:#1757a6;color:#fff;font-size:13px;font-weight:700;line-height:1.3;white-space:nowrap}' +
+    '.gnote-one-b.kakao{background:#FEE500;color:#191919}.gnote-one-b.line{background:#fff;color:#1757a6;box-shadow:inset 0 0 0 1px #1757a6}' +
     '.gnote-ssf{display:inline-block;margin:0 0 6px;padding:2px 9px;border-radius:999px;background:#eaf7d9;color:#2c6e1a;font-size:12px;font-weight:700}' +
     '.gnote-test{position:absolute;top:6px;right:8px;padding:1px 6px;border-radius:3px;background:#ff8a00;color:#fff;font-size:11px;font-weight:700}' +
-    '@media (max-width:767px){.gnote{padding:13px 15px;font-size:13px}.gnote.plain{padding:0}.gnote-title{font-size:15px}.gnote-btn{font-size:13px}.gnote-small{font-size:12px}.gnote.point{padding:11px 12px;font-size:13px}.gnote.point .gnote-title{font-size:15px}.gnote.point .gnote-btn{font-size:13.5px;padding:8px 10px}}';
+    '@media (max-width:767px){.gnote{padding:13px 15px;font-size:13px}.gnote.plain{padding:0}.gnote-title{font-size:15px}.gnote-btn{font-size:13px}.gnote-small{font-size:12px}.gnote.point{padding:11px 12px;font-size:13px}.gnote.point .gnote-title{font-size:15px}.gnote.point .gnote-btn{font-size:13.5px;padding:8px 10px}.gnote.point.one{font-size:13px}.gnote-one{gap:6px;padding:4px 5px 4px 10px}.gnote-one-b{font-size:12.5px;padding:6px 9px}}';
 
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function safeUrl(u) { u = String(u || '').trim(); return /^(https?:\/\/|tel:|\/)/i.test(u) ? u : ''; }
@@ -98,6 +105,15 @@
     var title = String(n.title || '').replace(/^\s*★\s*/, '');
     var imgHtml = img ? '<img class="gnote-img" src="' + esc(img) + '" alt="' + esc(title) + '">' : '';
     if (imgHtml && url && !n.btn) imgHtml = '<a href="' + esc(url) + '"' + (ext ? ' target="_blank" rel="noopener noreferrer"' : '') + '>' + imgHtml + '</a>';
+    /* 한 줄 안내 — ★ 제목 + 본문 없음 (그림 없음) */
+    if (point && !String(n.body || '').trim() && !img) {
+      var tt = esc(title).replace(/!!(.+?)!!/g, '<strong>$1</strong>').replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+      var inner = '<span class="gnote-one-t">' + tt + '</span>' + (n.btn && url ? '<span class="gnote-one-b ' + esc(n.btnTone || 'blue') + '">' + esc(n.btn) + '</span>' : '');
+      return '<div class="gnote point one" data-gnote="' + esc(n.id || '') + '">' +
+        (n.test ? '<span class="gnote-test" title="상태가 test라 주소에 gnote=on 이 있을 때만 보입니다">test</span>' : '') +
+        (url ? '<a class="gnote-one" href="' + esc(url) + '"' + (ext ? ' target="_blank" rel="noopener noreferrer"' : '') + ' title="' + esc(title.replace(/!!|\*\*/g, '')) + '">' + inner + '</a>' : '<div class="gnote-one">' + inner + '</div>') +
+        '</div>';
+    }
     return '<div class="gnote' + (n.tone === 'plain' ? ' plain' : '') + (point ? ' point' : '') + '" data-gnote="' + esc(n.id || '') + '" style="background:' + t.bg + ';border-color:' + t.line + '">' +
       (n.test ? '<span class="gnote-test" title="상태가 test라 주소에 gnote=on 이 있을 때만 보입니다">test</span>' : '') +
       (point && ssfNow() ? '<span class="gnote-ssf">🍀 삼세페 진행 중 · 2. 15까지</span>' : '') +   // 2026-12-31 삼세페 기간 문의 상자 표시
