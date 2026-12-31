@@ -367,8 +367,12 @@ window.SUB_SHOP_READY = true;
     return v;
   }
   /* 카드 머리 띠 높이를 화면의 한 줄(행)마다 맞춘다 (2026-11-17) — 같은 행에서 띠 줄 수가 가장 많은 카드에 맞추고, 행에 띠가 하나도 없으면 띠 자리를 없앤다 */
+  /* 2027-01-01 첫 로딩 줄이기 — 아직 화면 가까이 오지 않아 브라우저가 그리기를 미룬 구역(sub_shop.css content-visibility:auto)은 건너뛴다.
+     그 안을 재면 미룬 계산을 억지로 다 하게 된다. 구역이 그려지기 시작할 때(아래 contentvisibilityautostatechange) · 스크롤이 멈출 때 다시 맞춘다 */
+  function cvSkipped(el) { try { return !!el.checkVisibility && el.checkVisibility() && !el.checkVisibility({ contentVisibilityAuto: true }); } catch (e) { return false; } }
   function fitBands() {
     Array.prototype.slice.call(document.querySelectorAll('.ss-grid')).forEach(function (g) {
+      if (cvSkipped(g)) return;
       var rows = {};
       Array.prototype.slice.call(g.querySelectorAll('.ss-bands')).forEach(function (b) { var c = b.closest('.ss-card') || b, k = Math.round(c.offsetTop); (rows[k] = rows[k] || []).push(b); });
       Object.keys(rows).forEach(function (k) {
@@ -380,6 +384,8 @@ window.SUB_SHOP_READY = true;
   (function () {
     var t = 0, go = function () { clearTimeout(t); t = setTimeout(fitBands, 30); };
     window.addEventListener('resize', go);
+    document.addEventListener('contentvisibilityautostatechange', function (e) { if (!e.skipped) go(); }, true);
+    var st = 0; window.addEventListener('scroll', function () { clearTimeout(st); st = setTimeout(fitBands, 200); }, { passive: true });
     if (window.MutationObserver) new MutationObserver(function (ms) {
       for (var i = 0; i < ms.length; i++) if (ms[i].type === 'childList' && ms[i].addedNodes.length) return go();
     }).observe(document.documentElement, { childList: true, subtree: true });
@@ -1331,8 +1337,16 @@ window.SUB_SHOP_READY = true;
     if (!els.length) return;
     var io = new IntersectionObserver(function (es) { es.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add('is-in'); io.unobserve(e.target); } }); }, { rootMargin: '0px 0px -8% 0px', threshold: 0.06 });
     var vh = window.innerHeight || 800;
+    /* 2027-01-01 첫 로딩 줄이기 — 자리를 먼저 다 재고 나서 한꺼번에 바꾼다 (전엔 하나 재고 하나 바꾸기를 되풀이해 그때마다 화면 전체를 다시 계산했다).
+       구역이 첫 화면 아래면 그 안의 항목은 재지 않는다 (아직 그리지 않은 구역 안을 재면 그 구역을 억지로 계산하게 된다 · sub_shop.css content-visibility) */
+    var secs = [], secTops = [];
+    var tops = els.map(function (el) {
+      var sec = el.tagName === 'LI' && el.closest ? el.closest('.ss-h2>section.ss-sec') : null;
+      if (sec) { var i = secs.indexOf(sec); if (i < 0) { i = secs.push(sec) - 1; secTops.push(sec.getBoundingClientRect().top); } if (secTops[i] >= vh) return secTops[i]; }
+      return el.getBoundingClientRect().top;
+    });
     els.forEach(function (el, k) {
-      if (el.getBoundingClientRect().top < vh) return;   // 처음 화면에 보이는 것은 그대로
+      if (tops[k] < vh) return;   // 처음 화면에 보이는 것은 그대로
       el.classList.add('lx-rv'); if (el.tagName === 'LI') el.style.transitionDelay = (Array.prototype.indexOf.call(el.parentNode.children, el) % 4) * 70 + 'ms';
       io.observe(el);
     });
