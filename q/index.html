@@ -8,6 +8,7 @@
 <link rel="preconnect" href="https://wdahskrcpjooqhwwxjiu.supabase.co" crossorigin>
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="/sdp/sub/sub_cards.js?v=270101"></script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <style>
 /* ═══ 견적서 본체 — quote_subscribe.php 와 같은 스타일을 그대로 씁니다 ═══ */
@@ -303,19 +304,41 @@ function escHtml(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;')
     if(/^(SM-|SM[A-Z]\d|NT\d|EF-|EP-|EB-)/.test(md)) return false;
     return !/(스마트폰|휴대폰|핸드폰|태블릿|워치|버즈|웨어러블|노트북|갤럭시|모바일)/.test(String(it.tab || '') + ' ' + String(it.name || ''));
   }
+  /* 반값 기간의 제휴카드 할인 (2027-01-01) — 프로모션(캐시백)은 그 달 청구되는 월 구독료가 기준(삼성카드 70만↑ 이상 구간 7만원) 이상일 때만.
+     같은 카드 품목은 청구액을 합쳐서 보고, 기준 아래면 기본 할인만 · 할인이 청구액보다 클 수 없다. 줄어든 만큼은 대상 품목의 할인액에서 뺀다 (/quote/ calcAll 과 같은 식) */
+  function halfCuts(q, rows){
+    var tb = window.SUB_CARDS || (typeof CARD !== 'undefined' ? CARD : {}), g = {}, o = { loss: 0, promo: 0 };
+    rows.forEach(function(r){ var nm = r.it.cardName; if(nm && tb[nm] && r.c.cardMonthly > 0) (g[nm] = g[nm] || []).push(r); });
+    Object.keys(g).forEach(function(nm){
+      var cd = tb[nm], a = g[nm], cut = 0, bill = 0, sum = 0, md = 0, min = 0, each = 0, base = 0;
+      a.forEach(function(r){ var t = r.it.cardTier, m = (cd.t && cd.t[t]) || 0, b = (cd.base && cd.base[t]) || m;
+        cut += r.cut; bill += Math.max(0, r.c.payM) - r.cut; sum += r.c.cardMonthly; md = Math.max(md, m); base = Math.max(base, b);
+        min = Math.max(min, (cd.minMonthly && cd.minMonthly[t]) || 0); each += Math.min(r.c.cardMonthly, b || r.c.cardMonthly); });
+      if(!(cut > 0)) return;
+      var to = sum, low = min > 0 && bill < min;
+      if(low) to = sum <= md + 1 ? Math.min(sum, base) : each;   // 한 번 할인을 품목에 나눈 값이면 합계로, 품목마다 넣은 값이면 품목별로
+      if(low && to < sum) o.promo = min;
+      var loss = Math.min(cut, Math.max(0, Math.round(sum - Math.min(to, Math.max(0, bill))))), rest = loss, h = a.filter(function(r){ return r.cut > 0; });
+      h.forEach(function(r, k){ var x = k === h.length - 1 ? rest : Math.min(rest, Math.round(loss * r.cut / cut)); r.cut -= x; rest -= x; });
+      o.loss += loss;
+    });
+    return o;
+  }
   function halfInfo(q){
     var o = { on: false, n: HALF.m2 - HALF.m1 + 1, from: HALF.m1, to: HALF.m2, cutM: 0, baseM: 0, payM: 0, off: 0, manual: false, cnt: 0, all: 0 };
     if(!q || !q.items || !q.opt || !halfOn(q)) return o;
-    var pm = q.opt.pointMode, off = 0;
+    var pm = q.opt.pointMode, off = 0, rows = [];
     q.items.forEach(function(it){
       if(it.hidden) return;
       var c = calcItem(it, pm);
       if(!(c.m > 0)) return;
+      var row = { it: it, c: c, cut: 0, n: 0 }; rows.push(row);
       o.all++; o.baseM += c.afterCardM;
       if(!halfItemOk(it)) return;
-      var cut = Math.round(Math.max(0, c.payM) * HALF.rate), n = Math.max(0, Math.min(HALF.m2, c.m) - HALF.m1 + 1);
-      o.cnt++; o.cutM += cut; off += cut * n;
+      row.cut = Math.round(Math.max(0, c.payM) * HALF.rate); row.n = Math.max(0, Math.min(HALF.m2, c.m) - HALF.m1 + 1); o.cnt++;
     });
+    var hc = halfCuts(q, rows); o.loss = hc.loss; o.promo = hc.promo; o.rows = rows;
+    rows.forEach(function(r){ o.cutM += r.cut; off += r.cut * r.n; });
     if(!o.all) return o;
     o.on = true; o.baseM = Math.round(o.baseM);
     var hp = num(q.opt.halfPay);
@@ -327,7 +350,7 @@ function escHtml(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;')
   /* 상품 한 개의 7개월 50% 할인 합계 — 2~8개월차 금액을 직접 넣었으면 자동 값 비율대로 나눈다 */
   function halfItemOff(it, c, HF){
     if(!HF || !HF.on || !(c.m > 0) || !halfItemOk(it)) return 0;
-    var v = Math.round(Math.max(0, c.payM) * HALF.rate) * Math.max(0, Math.min(HALF.m2, c.m) - HALF.m1 + 1);
+    var rw = (HF.rows || []).filter(function(r){ return r.it === it; })[0], v = rw ? rw.cut * rw.n : 0;
     return (HF.manual && HF.offAuto > 0) ? Math.round(v * HF.off / HF.offAuto) : (HF.manual ? 0 : v);
   }
   /* 기간별 월 납입 구간을 1개월차 / 2~8개월차(50%) / 9개월차~ 로 한 번 더 나눈다 */
@@ -624,6 +647,7 @@ function escHtml(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;')
         + '<div class="big"><div class="k">2~8개월차 월 납부액' + (HF.manual && !QUOTE.opt.halfAuto ? ' (직접 입력)' : '') + '</div><div class="v">' + ((EDIT && !halfEmb()) ? cell('opt.halfPay', HF.payM, 'imp') : won(HF.payM)) + '</div>'
         + '<div class="sub">' + ((EDIT && !halfEmb()) ? '직접 고칠 수 있음 · 비우면 자동(50%)' : '7개월간 통장에서 나가는 금액') + '</div></div></div>';
       halfNote = ' 🍀 삼세페(2027.1.1~2.15 계약) 7개월 50% 할인은 2~8회차 청구분에 적용되며, 1회차는 가입일에 따라 일할 계산됩니다.';
+      if(HF.loss > 0 && (!HF.manual || QUOTE.opt.halfAuto)) halfNote += ' 2~8개월차는 50% 할인된 청구액 기준으로 제휴카드 할인 월 ' + won(HF.loss) + ' 감소분 반영' + (HF.promo ? ' (월 청구액 ' + fmt(HF.promo) + '원 미만 · 카드 프로모션 제외)' : '') + '.';
     }
     return '<div class="q-pay"><div class="q-pay-h">💳 고객님이 매달 내시는 금액'
       + '<span class="r">' + m + '개월' + (T.count > 1 ? ' · 상품 ' + T.count + '개 합계' : '') + '</span></div>'
