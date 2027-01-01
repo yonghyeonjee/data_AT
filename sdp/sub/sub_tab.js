@@ -51,7 +51,18 @@ function main() {
        points = 할인 대신 받는 포인트: months × 월 구독료 (basis 가 있으면 그 약정·케어 요금제의 월 구독료 기준) · 최장 약정을 골랐을 때만 */
     special: { name: '삼세페', from: '2027-01-01', to: '2027-02-15',
       half: { m1: 2 },
+      /* 증정·구매 혜택 문구 (2027-01-01 · 1월 마케팅가이드 19장 모니터 · 23장 정수기 · 31장 청소기) — 금액 계산에는 안 들어가고 혜택 목록에만 나온다
+         cats = 품목 · models = 모델 앞글자 · re = 모델 정규식 · segs = 요금표 세그먼트 (적은 조건을 모두 만족할 때만) */
+      gifts: [
+        { text: '소모품 액세서리 2종 증정 (먼지봉투 · 다회용포)', cats: ['청소기'], re: '98CS?$' },
+        { text: 'TVING 또는 XBOX 게임패스 3개월 이용권 증정 (오디세이 · 스마트모니터 대상 모델 · 배송 완료 8~15일 뒤 문자 발송)', cats: ['모니터'], re: '^LS\\d\\d[A-Z](G|M)' },
+        { text: '카멜마운트 이동식 TV 스탠드 3,700원 구매 혜택 (신청 5. 15까지)', cats: ['모니터'], models: ['LS43FM70'] },
+        { text: '카멜마운트 초고중량 모니터암 3,700원 구매 혜택 (신청 5. 15까지)', cats: ['모니터'], models: ['LS27HG80', 'LS32HG80', 'LS57CG95'] },
+        { text: '스마트 체인지업 포인트 30만P (카운터탑 얼음 · 냉온정)', cats: ['정수기'], segs: ['카운터탑 냉온정', '얼음정수기'] }
+      ],
       points: [
+        /* 콤보+수납함 동시구매 포인트 (1월 마케팅가이드 26장 '콤보+수납함 동시구매 포인트 1월 25만P 제공' · 2027-01-01 사용자 확인: 구독에도 적용) — 정액 · 약정 기간 무관 · 1월만 */
+        { label: '삼세페 콤보+수납함', text: '삼세페 · 콤보+수납함 동시구매 포인트 25만P (1. 31 계약까지)', segs: ['세탁건조기(콤보+수납장)'], amount: 250000, maxTerm: false, to: '2027-01-31' },
         { text: '삼세페 · 3.5개월 구독료 상당 포인트 (4년 약정 · 배송 완료 7일 뒤 적립 · 2. 15 계약까지)', cats: ['갤럭시 북', '갤럭시 탭'], months: 3.5 }
       ] },
     bundle: null,   // 다품목 혜택 (mvp_264 · 스마트 패키지 품목 수별 정액 {kind:'package', tiers, min, cats, models, from, to}) — 다품목 계산기(sub_bundle.js)만 쓴다
@@ -193,13 +204,27 @@ function main() {
     var sp = specialOn(), model = (info && info.model) || state.model;
     if (!sp || !info || !sp.points) return [];
     return sp.points.filter(function (p) {
-      if (!p || !(p.months > 0)) return false;
+      if (!p || !((p.months > 0) || (p.amount > 0))) return false;
+      if (p.to && !inPeriod({ from: p.from || sp.from, to: p.to })) return false;
+      if (p.segs && p.segs.length && p.segs.indexOf(info.s) < 0) return false;
       if (p.cats && p.cats.length && p.cats.indexOf(info.cat) < 0) return false;
       if (p.models && p.models.length && !startsAny(model, p.models)) return false;
       return true;
     });
   }
   // 특정기간 할인(7개월 50%) 대상인가 — 대상이면 { m1, m2, rate }
+  function specialGifts(info) {
+    var sp = specialOn(), model = String((info && info.model) || state.model || '');
+    if (!sp || !info || !sp.gifts) return [];
+    return sp.gifts.filter(function (g) {
+      if (!g || !g.text) return false;
+      if (g.cats && g.cats.length && g.cats.indexOf(info.cat) < 0) return false;
+      if (g.segs && g.segs.length && g.segs.indexOf(info.s) < 0) return false;
+      if (g.models && g.models.length && !startsAny(model, g.models)) return false;
+      if (g.re) { try { if (!new RegExp(g.re).test(model)) return false; } catch (e) { return false; } }
+      return true;
+    });
+  }
   function halfOf(info) {
     var sp = specialOn(), h = sp && sp.half, d = info && info.sp;
     if (!h || !d || !(d[0] > 0) || !(d[1] > 0)) return null;
@@ -907,7 +932,8 @@ function main() {
     // 라이온즈 띠가 위에 있으면 아래 목록의 같은 라이온즈 문구는 뺀다 (2026-11-17 중복 정리) · 구독료 지원 행사 문구 끝에 최대 금액
     var amt = supAmt(state.model), maxM = 0, hits = promoHits(info).filter(function (p) { return !!p.text && !(lionsM && /라이온즈/.test(p.text)); });
     hits.forEach(function (p) { if (p.months > maxM) maxM = p.months; });
-    var spTexts = (r.half ? ['🍀 ' + halfName(r) + ' · ' + r.half.from + '~' + r.half.to + '개월차 월 구독료 ' + Math.round(r.half.rate * 100) + '% 할인 (2. 15 계약까지)'] : []).concat(specialPoints(info).map(function (p) { return '🍀 ' + p.text; }));
+    var sp0 = specialOn();
+    var spTexts = (r.half ? ['🍀 ' + halfName(r) + ' · ' + r.half.from + '~' + r.half.to + '개월차 월 구독료 ' + Math.round(r.half.rate * 100) + '% 할인 (2. 15 계약까지)'] : []).concat(specialPoints(info).map(function (p) { return '🍀 ' + p.text; }), specialGifts(info).map(function (g) { return '🎁 ' + (sp0 && sp0.name ? sp0.name + ' · ' : '') + g.text; }));
     var points = (POL.texts.points || []).concat(spTexts, hits.map(function (p) { return p.text + (amt && !lionsM && maxM && p.months === maxM ? ' (최대 ' + fmt(amt) + '원)' : ''); }), CFG.extraPoints || []);
     if (points.length) h += '<ul class="subtab-points">' + points.map(function (t) { return /라이온즈/.test(t) ? '<li class="is-lions"><b>🏆 라이온즈 우승 기념</b>' + esc(t.replace(/^\s*라이온즈 우승 기념\s*·?\s*/, '')) + '</li>' : '<li>' + esc(t) + '</li>'; }).join('') + '</ul>';
 
