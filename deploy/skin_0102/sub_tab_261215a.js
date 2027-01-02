@@ -50,7 +50,7 @@ function main() {
                 2027-01-01 DPS 수집분: 50% · 7개월이 붙은 모델만 (냉장고 · 오디오 · 갤럭시 북·탭은 없음 · 청소기는 전 모델)
        points = 할인 대신 받는 포인트: months × 월 구독료 (basis 가 있으면 그 약정·케어 요금제의 월 구독료 기준) · 최장 약정을 골랐을 때만 */
     special: { name: '삼세페', from: '2027-01-01', to: '2027-02-15',
-      half: { m1: 2 },
+      half: { m1: 2, inPoints: ['VR'] },   // inPoints = 모델 앞글자 — 삼성닷컴 포인트 추가분(add)이 있는 그 모델은 50% 할인을 같이 적용하지 않는다 (2027-01-02 로봇청소기 · halfOf)
       /* 증정·구매 혜택 문구 (2027-01-01 · 1월 마케팅가이드 19장 모니터 · 23장 정수기 · 31장 청소기) — 금액 계산에는 안 들어가고 혜택 목록에만 나온다
          cats = 품목 · models = 모델 앞글자 · re = 모델 정규식 · segs = 요금표 세그먼트 (적은 조건을 모두 만족할 때만) */
       gifts: [
@@ -228,6 +228,13 @@ function main() {
   function halfOf(info) {
     var sp = specialOn(), h = sp && sp.half, d = info && info.sp;
     if (!h || !d || !(d[0] > 0) || !(d[1] > 0)) return null;
+    /* 2027-01-02 사용자 결정("로봇청소기도 빼 · 삼성닷컴에 맞춰") — 로봇청소기(VR…)는 삼성닷컴이 같은 혜택을 포인트로 준다
+       (멤버십 포인트 추가분 add = 셀프케어 월 구독료 약 3.5개월분 · 10개 모델). DPS 값(50% · 7개월)까지 적용하면 혜택이 두 번이라
+       삼성닷컴에 add 가 있는 모델은 할인을 빼고 포인트만 남긴다. add 가 없거나 값이 없는(est) 모델은 DPS 값 그대로. */
+    if (h.inPoints && h.inPoints.length) {
+      var hm = (info && info.model) || state.model, hp = startsAny(hm, h.inPoints) ? modelPointOf(hm) : null;
+      if (hp && !hp.est && +hp.add > 0) return null;
+    }
     var m1 = +h.m1 > 0 ? +h.m1 : 2;
     return { m1: m1, m2: m1 + d[1] - 1, rate: d[0] / 100 };
   }
