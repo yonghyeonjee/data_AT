@@ -235,12 +235,14 @@ function main() {
   function pointsOf(info, plan) {
     var ps = pointPromos(info); if (!ps.length) return null;
     var model = (info && info.model) || state.model, my = maxYears(info), best = null;
+    var spList = (POL.special && POL.special.points) || [];
     ps.forEach(function (p) {
       if (p.maxTerm !== false && plan[0] !== my) return;
       var bp = plan;   // basis: 금액을 정하는 기준 요금제 (예: 셀프케어 5년형) — 없으면 고른 요금제
       if (p.basis) { bp = null; info.p.forEach(function (x) { if (!bp && x[0] === p.basis.years && String(x[1]).indexOf(p.basis.care) === 0) bp = x; }); if (!bp) return; }
       var amt = (p.amounts && +p.amounts[model]) || (+p.amount) || (p.months > 0 ? Math.round(p.months * bp[3]) : 0);
-      if (amt > 0 && (!best || amt > best.amt)) best = { amt: amt, months: p.label ? 0 : (+p.months || 0), label: p.label || '', text: p.text || '', maxTerm: p.maxTerm !== false };
+      if (amt > 0 && (!best || amt > best.amt)) best = { amt: amt, months: p.label ? 0 : (+p.months || 0), label: p.label || '', text: p.text || '', maxTerm: p.maxTerm !== false,
+        sp: !p.label && p.months > 0 && spList.indexOf(p) >= 0 };   // sp = 기간 한정 행사의 '개월 수 × 월 구독료' 포인트 (갤럭시 북·탭 3.5개월)
     });
     return best;
   }
@@ -303,6 +305,14 @@ function main() {
     r.pointBase = plan[4] > 0 ? plan[4] : total;
     var mpt = memberPoints(info && info.model, r.pointBase);
     r.mpoints = mpt ? mpt.amt : 0; r.mpointsInfo = mpt; r.mpointsAsk = !!(mpt && mpt.est);
+    /* 2027-01-02 이중 계산 고침 — 갤럭시 북·탭의 3.5개월 구독료 상당 포인트는 삼성닷컴에서 받아 온 멤버십 포인트의 추가분(add)에 이미 들어 있다
+       (2027-01-02 자료: 탭 27 · 북 28 모델 전부 add = 3.5 × 월 구독료). 그대로 더하면 7개월치가 된다 (SM-X620NLBEKOO 401,995P → 본사 시뮬레이션 261,540P).
+       add 가 행사 포인트의 9할 이상이면 행사 포인트는 따로 더하지 않고 r.ptIncl 에만 남긴다 (표기용).
+       사용자 결정(2027-01-02): 포인트는 삼성닷컴 값에 맞춘다 · 삼성닷컴에 값이 없는 모델(est)은 계산해 보이지 않고 '문의 후 확인' → 그 모델은 행사 포인트도 뺀다 (r.ptAsk).
+       멤버십 포인트 자료가 아예 없는 모델만 전처럼 행사 포인트를 계산한다. */
+    r.ptIncl = null; r.ptAsk = false;
+    if (pt && pt.sp && mpt && !mpt.est && +mpt.add > 0 && +mpt.add >= Math.round(pt.amt * 0.9)) { r.ptIncl = pt; r.points = 0; r.pointsInfo = null; }
+    else if (pt && pt.sp && mpt && mpt.est) { r.ptAsk = true; r.points = 0; r.pointsInfo = null; }
     r.pointsAll = r.points + r.mpoints;
     r.expectedNet = r.expected - r.pointsAll;
     // 포인트 사용 방법 (2026-11-04) — 포인트 유지기간 CFG.pointValidMonths(기본 36개월) 안에 다 쓰는 것으로 계산
@@ -776,7 +786,7 @@ function main() {
         (y === maxYear ? '<i class="subtab-rec">추천</i>' : '') + '<b>' + y + '년</b><span>' + (y * 12) + '개월</span>', 'subtab-opt--center');
     });
     var pps = pointPromos(info);
-    if (pps.length && !r.points) {
+    if (pps.length && !r.points && !r.ptIncl && !r.ptAsk) {
       var pm = 0, plab = ''; pps.forEach(function (p) { if (p.label) plab = p.label; else if (p.months > pm) pm = +p.months; });
       h += '<p class="subtab-sub subtab-sub--point">★ ' + maxYear + '년 약정 선택 시 ' + (plab ? esc(plab) + ' ' : pm ? pm + '개월 구독료 상당 ' : '') + '포인트를 지원받을 수 있습니다.</p>';
     }
@@ -879,7 +889,7 @@ function main() {
       ptOpt(r, 'cash', '차감 없이 포인트로 받기', '매달 월 ' + fmt(r.finalMonthly) + '원 결제 · ' + fmt(r.pointsAll) + 'P 적립') + ptHelpBox(r) + '</div><dl class="subtab-sum">';
     if (r.points) h += row(r.pointsInfo.label ? esc(r.pointsInfo.label) + ' 포인트' : (r.pointsInfo.months ? r.pointsInfo.months + '개월 구독료 상당 ' : '') + '포인트 지원', sg + fmt(r.points) + (cash ? 'P' : '원'), 'is-blue is-point');
     if (r.mpointsAsk) h += row('적립 예정 멤버십 포인트', '문의 후 확인', 'is-point is-mpoint');
-    if (r.mpoints) h += row('적립 예정 멤버십 포인트 <small>제품구독료 ' + fmt(r.pointBase) + '원 × ' + r.mpointsInfo.pct + '%' + (r.mpointsInfo.add ? ' + ' + fmt(r.mpointsInfo.add) + 'P' : '') + ' (실제 계산은 예상보다 적거나 많을 수 있습니다.)</small>', sg + fmt(r.mpoints) + 'P', 'is-blue is-point is-mpoint');
+    if (r.mpoints) h += row('적립 예정 멤버십 포인트 <small>제품구독료 ' + fmt(r.pointBase) + '원 × ' + r.mpointsInfo.pct + '%' + (r.mpointsInfo.add ? ' + ' + (r.ptIncl && r.ptIncl.months ? r.ptIncl.months + '개월 구독료 상당 ' : '') + fmt(r.mpointsInfo.add) + 'P' : '') + ' (실제 계산은 예상보다 적거나 많을 수 있습니다.)</small>', sg + fmt(r.mpoints) + 'P', 'is-blue is-point is-mpoint');
     if (r.pointsAll && !cash) {
       h += row('포인트 구독료로 사용한 실제 구독료', fmt(r.netTotal) + '원', 'is-total');
       h += ptRows(r);
