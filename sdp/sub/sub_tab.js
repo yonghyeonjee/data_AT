@@ -310,9 +310,15 @@ function main() {
        add 가 행사 포인트의 9할 이상이면 행사 포인트는 따로 더하지 않고 r.ptIncl 에만 남긴다 (표기용).
        사용자 결정(2027-01-02): 포인트는 삼성닷컴 값에 맞춘다 · 삼성닷컴에 값이 없는 모델(est)은 계산해 보이지 않고 '문의 후 확인' → 그 모델은 행사 포인트도 뺀다 (r.ptAsk).
        멤버십 포인트 자료가 아예 없는 모델만 전처럼 행사 포인트를 계산한다. */
-    r.ptIncl = null; r.ptAsk = false;
-    if (pt && pt.sp && mpt && !mpt.est && +mpt.add > 0 && +mpt.add >= Math.round(pt.amt * 0.9)) { r.ptIncl = pt; r.points = 0; r.pointsInfo = null; }
-    else if (pt && pt.sp && mpt && mpt.est) { r.ptAsk = true; r.points = 0; r.pointsInfo = null; }
+    /* 2027-01-02 저녁 사용자 방침 — 혜택이 적게 보이더라도 과대하게 나오지 않게: 포인트 숫자는 삼성닷컴 값 하나만.
+       삼성닷컴 값이 있으면 행사 포인트(가이드 · DPS 기준 — 콤보+수납함 25만P 포함)는 더하지 않는다 (r.ptOnly 에만 남김 · 삼성닷컴 상품 화면은 370,006P 만 보여 주는데 620,006P 로 나오던 것).
+       삼성닷컴에 값이 없으면(est) 행사 포인트도 빼고 '문의 후 확인'. 멤버십 포인트 자료가 아예 없는 모델만 행사 포인트를 계산한다 (지금은 그런 모델 없음). */
+    r.ptIncl = null; r.ptAsk = false; r.ptOnly = null;
+    if (pt && mpt && !mpt.est) {
+      if (pt.sp && +mpt.add > 0 && +mpt.add >= Math.round(pt.amt * 0.9)) r.ptIncl = pt; else r.ptOnly = pt;
+      r.points = 0; r.pointsInfo = null;
+    }
+    else if (pt && mpt && mpt.est) { r.ptAsk = true; r.points = 0; r.pointsInfo = null; }
     r.pointsAll = r.points + r.mpoints;
     r.expectedNet = r.expected - r.pointsAll;
     // 포인트 사용 방법 (2026-11-04) — 포인트 유지기간 CFG.pointValidMonths(기본 36개월) 안에 다 쓰는 것으로 계산
@@ -786,7 +792,7 @@ function main() {
         (y === maxYear ? '<i class="subtab-rec">추천</i>' : '') + '<b>' + y + '년</b><span>' + (y * 12) + '개월</span>', 'subtab-opt--center');
     });
     var pps = pointPromos(info);
-    if (pps.length && !r.points && !r.ptIncl && !r.ptAsk) {
+    if (pps.length && !r.points && !r.ptIncl && !r.ptAsk && !r.ptOnly) {
       var pm = 0, plab = ''; pps.forEach(function (p) { if (p.label) plab = p.label; else if (p.months > pm) pm = +p.months; });
       h += '<p class="subtab-sub subtab-sub--point">★ ' + maxYear + '년 약정 선택 시 ' + (plab ? esc(plab) + ' ' : pm ? pm + '개월 구독료 상당 ' : '') + '포인트를 지원받을 수 있습니다.</p>';
     }
@@ -943,7 +949,7 @@ function main() {
     var amt = supAmt(state.model), maxM = 0, hits = promoHits(info).filter(function (p) { return !!p.text && !(lionsM && /라이온즈/.test(p.text)); });
     hits.forEach(function (p) { if (p.months > maxM) maxM = p.months; });
     var sp0 = specialOn();
-    var spTexts = (r.half ? ['🍀 ' + halfName(r) + ' · ' + r.half.from + '~' + r.half.to + '개월차 월 구독료 ' + Math.round(r.half.rate * 100) + '% 할인 (2. 15 계약까지)'] : []).concat(specialPoints(info).map(function (p) { return '🍀 ' + p.text; }), specialGifts(info).map(function (g) { return '🎁 ' + (sp0 && sp0.name ? sp0.name + ' · ' : '') + g.text; }));
+    var spTexts = (r.half ? ['🍀 ' + halfName(r) + ' · ' + r.half.from + '~' + r.half.to + '개월차 월 구독료 ' + Math.round(r.half.rate * 100) + '% 할인 (2. 15 계약까지)'] : []).concat(specialPoints(info).map(function (p) { return '🍀 ' + p.text + ((r.ptOnly || r.ptAsk) ? ' · 위 금액에는 넣지 않음 (매장 문의)' : ''); }), specialGifts(info).map(function (g) { return '🎁 ' + (sp0 && sp0.name ? sp0.name + ' · ' : '') + g.text; }));
     var points = (POL.texts.points || []).concat(spTexts, hits.map(function (p) { return p.text + (amt && !lionsM && maxM && p.months === maxM ? ' (최대 ' + fmt(amt) + '원)' : ''); }), CFG.extraPoints || []);
     if (points.length) h += '<ul class="subtab-points">' + points.map(function (t) { return /라이온즈/.test(t) ? '<li class="is-lions"><b>🏆 라이온즈 우승 기념</b>' + esc(t.replace(/^\s*라이온즈 우승 기념\s*·?\s*/, '')) + '</li>' : '<li>' + esc(t) + '</li>'; }).join('') + '</ul>';
 
